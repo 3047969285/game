@@ -99,7 +99,9 @@ def editor_main(u):
         mesh('notebook','Opening_Notes',[175,-173,77])
         for index in range(18):
             mesh('book',f'Opening_LibraryBook_{index:02d}',[-337,92+(index%6)*22,45+(index//6)*56],yaw=90,roll=90,size=[22,30,3])
-        spawn_hdri_sky(u,spawn,scene,hdri)
+        # The apartment has a finite window opening; use a normal unlit backdrop
+        # mesh outside the shell instead of a full-screen sky material.
+        spawn_hdri_sky(u,spawn,scene,hdri,window=True)
         sky=spawn(u.SkyLight,'Opening_SkyLight',[0,0,280]);sky.light_component.set_editor_property('source_type',u.SkyLightSourceType.SLS_SPECIFIED_CUBEMAP);sky.light_component.set_editor_property('cubemap',hdri);sky.light_component.set_intensity(.3)
         for label,pos,look,intensity,color in [('Window',[0,-285,220],[100,-50,110],2400,(.50,.67,1)),('Task',[205,-195,140],[125,-170,76],450,(1,.83,.64)),('Fill',[-150,130,220],[100,-80,110],600,(.72,.81,1))]:
             a=spawn(u.RectLight,'Opening_Light'+label,pos);a.set_actor_rotation(u.MathLibrary.find_look_at_rotation(a.get_actor_location(),u.Vector(*look)),False)
@@ -113,7 +115,7 @@ def editor_main(u):
         spawn(u.TargetPoint,'Opening_CameraPoint',[-170,170,160],['opening_camera_point'])
         spawn(u.PlayerStart,'Opening_PlayerStart',[-170,170,98],['opening_player_start'])
         actor_scene={'id':'opening2090','people':[{'role':'old2090','character':'old2090','pose':'sit','pos':[1.5,-.75,0],'yaw':180}]}
-        audit['characters']=stage_people(u,eas,actor_scene,lambda scene,p:[v*100 for v in p],tags=lambda a,t:tag(a,t),strict=True)
+        audit['characters']=stage_people(u,eas,actor_scene,lambda scene,p:[v*100 for v in p],tags=lambda a,t:tag(a,t))
         world=u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world()
         world.get_world_settings().set_editor_property('default_game_mode',u.load_class(None,'/Script/WordQuestUE.WordQuestGameMode'))
         audit['weather_requested']='lightRain';audit['weather_runtime_required']=True

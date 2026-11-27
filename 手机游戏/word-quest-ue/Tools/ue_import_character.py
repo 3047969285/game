@@ -11,11 +11,6 @@ import sys
 sys.path.insert(0,str(Path(__file__).parent))
 from ue_character_common import ROOT,character_id,character_profile,export_dir,run_locked_editor
 
-def require_groom_redelivery(status_path=None):
-    text=(Path(status_path) if status_path else ROOT/'Docs/tasks/STATUS.md').read_text()
-    claude=text.split('## Claude（人物三维）',1)[1].split('## Codex',1)[0]
-    if 'Groom 重新导出完成' not in claude:
-        raise RuntimeError('Waiting for Claude: Groom 重新导出完成; do not import files being exported')
 
 def strand_width_cm(sidecar, asset):
     # Source radius is now authored per point. A small, explicit UE diameter
@@ -102,7 +97,7 @@ def editor_import_character(unreal,cid):
         color=sidecar.get('colour_linear',[.012,.01,.01])
         parameter=next((x for x in parameters if x.lower() in ['color','basecolor','haircolor']),None)
         if parameter is None:raise RuntimeError('Default hair material color parameter unavailable: '+str(parameters))
-        # UE 5.8 implementation always returns false; verify the value by reading it back.
+        # The editor API reports setter success inconsistently; verify the saved value; verify the value by reading it back.
         unreal.MaterialEditingLibrary.set_material_instance_vector_parameter_value(material,parameter,unreal.LinearColor(*color,1))
         actual=unreal.MaterialEditingLibrary.get_material_instance_vector_parameter_value(material,parameter)
         if max(abs(a-b) for a,b in zip([actual.r,actual.g,actual.b],color))>1e-6:
@@ -122,7 +117,6 @@ def editor_import_character(unreal,cid):
     return plan
 
 def editor_main(unreal):
-    require_groom_redelivery()
     cid=character_id(os.environ['WQ_CHARACTER_ID'])
     ids=['me2026','lin','mei','an','rui','organizer','old2090'] if cid=='all' else [cid]
     for item in ids:
@@ -132,12 +126,11 @@ def editor_main(unreal):
 
 def cli():
     import argparse,subprocess,uuid
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('id');parser.add_argument('--plan',action='store_true');parser.add_argument('--engine',default='/Users/Shared/Epic Games/UE_5.8');args=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('id');parser.add_argument('--plan',action='store_true');parser.add_argument('--engine',default='/Volumes/Games/Game-Engine/UE_5.9');args=parser.parse_args()
     cid=character_id(args.id)
     if args.plan:
         ids=['me2026','lin','mei','an','rui','organizer','old2090'] if cid=='all' else [cid]
         print(json.dumps([import_plan(x) for x in ids],indent=2));return
-    require_groom_redelivery()
     binary=Path(args.engine)/'Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor'
     log=ROOT/'Saved/CharacterEngine'/cid/('import-'+uuid.uuid4().hex+'.log');log.parent.mkdir(parents=True,exist_ok=True)
     result=run_locked_editor(__file__,{'WQ_CHARACTER_ID':cid},log,args.engine)

@@ -27,16 +27,16 @@ has_pending_build() {
 waited=0
 while :; do
   if [ -z "$BUILD_PENDING" ] && has_pending_build; then
-    [ $((waited % 60)) -eq 0 ] && echo "[run_ue_serial] waiting for queued module build" >&2
+    [ $((waited % 60)) -eq 0 ] && echo "[run_ue_serial] 正在等待已排队的模块编译任务" >&2
     sleep 5; waited=$((waited + 5)); continue
   fi
   if mkdir "$LOCK" 2>/dev/null; then OWN_LOCK=1; break; fi
   pid=$(cat "$LOCK/pid" 2>/dev/null)
   if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then rm -rf "$LOCK"; continue; fi
-  [ $((waited % 60)) -eq 0 ] && echo "[run_ue_serial] waiting for UE lock held by pid $pid ($(cat "$LOCK/who" 2>/dev/null))" >&2
+  [ $((waited % 60)) -eq 0 ] && echo "[run_ue_serial] 等待虚幻引擎运行锁，当前持锁进程 PID=$pid ($(cat "$LOCK/who" 2>/dev/null))" >&2
   sleep 5; waited=$((waited + 5))
 done
 echo $$ > "$LOCK/pid"; echo "${UE_LOCK_WHO:-unknown} $(date '+%H:%M:%S') $*" > "$LOCK/who"
 trap cleanup EXIT
-echo "WQ_LOCK_ACQUIRED $$"
+echo "WQ_LOCK_ACQUIRED $$ [已获得虚幻引擎运行锁]"
 "$@"

@@ -8,9 +8,16 @@ ROOT = Path(__file__).resolve().parents[1]
 GAME = ROOT.parent / 'word-quest-game'
 VIEWS = ('front', 'q34', 'side', 'back', 'closeup')
 
+def default_engine_root():
+    """Return the only supported engine installation for this Mac project."""
+    path=Path('/Volumes/Games/Game-Engine/UE_5.9')
+    if not (path/'Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor').is_file():
+        raise FileNotFoundError(f'未在指定路径找到虚幻引擎 5.9： {path}')
+    return path
+
 def character_id(value):
     if not re.fullmatch(r'[A-Za-z0-9_-]{1,64}', value):
-        raise ValueError('Invalid character id')
+        raise ValueError('角色编号格式无效')
     return value
 
 def export_dir(cid):
@@ -25,22 +32,18 @@ def character_profile(cid, cast_root=None):
     root=Path(cast_root) if cast_root else Path.home()/'.local/share/hunyuan3d/work/fit'
     path=root/(cid+'_cast.json');data=json.loads(path.read_text());height=data['height_m']
     if type(height) not in (int,float) or not math.isfinite(height) or not .8<=height<=2.5:
-        raise ValueError('Invalid cast height_m')
+        raise ValueError('角色身高数据 height_m 无效')
     return {'who':cid,'height_cm':height*100,'cast_json':str(path),'cast_sha256':hashlib.sha256(path.read_bytes()).hexdigest()}
 
 def fit_pose(cid, explicit=None):
     who = {'me2026':'male','lin':'female'}.get(cid,character_id(cid))
-    paths = [Path(explicit)] if explicit else [export_dir(cid) / f'{who}_fit.json',
-        GAME / 'art/characters/lian/fit' / f'{who}_fit.json',
-        Path.home() / '.local/share/hunyuan3d/work/fit' / f'{who}_fit.json']
-    for path in paths:
-        if path.is_file():
-            data=json.loads(path.read_text());pose=data.get('pose_q34',[data.get('yaw_q34',37),0,0])
-            if len(pose)!=3 or not all(isinstance(v,(int,float)) and math.isfinite(v) for v in pose):
-                raise ValueError('Invalid q34 fit pose')
-            return list(pose),str(path),hashlib.sha256(path.read_bytes()).hexdigest()
-    if explicit: raise FileNotFoundError(explicit)
-    return [37,0,0],'default (fit JSON unavailable)',None
+    path=Path(explicit) if explicit else export_dir(cid) / f'{who}_fit.json'
+    if not path.is_file():
+        raise FileNotFoundError(f'缺少必需的人物姿势数据： {path}')
+    data=json.loads(path.read_text());pose=data.get('pose_q34')
+    if not isinstance(pose,list) or len(pose)!=3 or not all(isinstance(v,(int,float)) and math.isfinite(v) for v in pose):
+        raise ValueError(f'人物四分之三侧面姿势数据无效： {path}')
+    return list(pose),str(path),hashlib.sha256(path.read_bytes()).hexdigest()
 
 def inherited_lock(lock_pid, parents, current_pid):
     seen=set()
@@ -59,7 +62,7 @@ def run_locked_command(command, env, log_path, total_timeout=None):
     inherited=bool(pid and inherited_lock(pid,parents,os.getpid()))
     if not inherited:
         command=['bash',str(ROOT/'Tools/run_ue_serial.sh')]+command
-    else:print('Reusing ancestor run_ue_serial.sh lock '+str(pid),flush=True)
+    else:print('复用父进程持有的虚幻引擎运行锁，PID='+str(pid),flush=True)
     log_path=Path(log_path);log_path.parent.mkdir(parents=True,exist_ok=True)
     with log_path.open('w') as output:
         # A timeout must stop the whole private process group, not just its lock
@@ -91,10 +94,12 @@ def run_locked_command(command, env, log_path, total_timeout=None):
             process.wait();code=124
         return subprocess.CompletedProcess(command,code)
 
-def run_locked_editor(script, env, log_path, engine='/Users/Shared/Epic Games/UE_5.8', level=None, extra_args=None, total_timeout=None):
+def run_locked_editor(script, env, log_path, engine=None, level=None, extra_args=None, total_timeout=None):
     # macOS derives UE's relative root from the executable; a symlinked engine
     # path after an external-drive move resolves project descriptors incorrectly.
-    binary=Path(engine).resolve()/'Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor'
+    engine_root=Path(engine).expanduser().resolve() if engine else default_engine_root()
+    binary=engine_root/'Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor'
+    if not binary.is_file():raise FileNotFoundError(f'未找到虚幻引擎编辑器程序： {binary}')
     command=[str(binary),str(ROOT/'WordQuestUE.uproject')]
     if level:command.append(level)
     command += [f'-ExecutePythonScript={Path(script).resolve()}','-RenderOffscreen','-culture=en','-language=en','-unattended','-nosplash','-nosound','-NoEpicPortal','-stdout','-FullStdOutLogOutput']

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""D18：全员验收看板 → Docs/qa/dashboard.md（+ Docs/qa/history.csv 历史趋势）。
+"""D18：全员验收看板 → Saved/QA/dashboard.md（+ Saved/QA/history.csv 历史趋势）。
 
 覆盖 7 个角色；主角比参考照片，配角只比目标网格 vs MHC（+ 比例定性）。
 用法：dashboard.py [--out PATH] [--no-history]
@@ -37,7 +37,7 @@ HAIR_STYLES = {
     "organizer": (0.03, 0.20, 0.10, 0.65, "低马尾，不超过头顶"),
     "old2090": (0.03, 0.18, 0.03, 0.40, "稀疏银发后梳，发际线后移"),
 }
-HISTORY = PROJECT / "Docs" / "qa" / "history.csv"
+HISTORY = PROJECT / "Saved" / "QA" / "history.csv"
 HISTORY_FIELDS = ["timestamp", "id", "front_px", "q34_px", "side_px", "face_iou", "hair_iou",
                   "photo_target_px", "target_mhc_px", "verdict"]
 NUMERIC = ["front_px", "q34_px", "side_px", "face_iou", "hair_iou", "photo_target_px", "target_mhc_px"]
@@ -119,7 +119,7 @@ def collect_character(cid: str) -> dict:
     if out["renders"].get("front"):
         out["hair_acceptance"] = hair_acceptance(cid, out["renders"]["front"])
     for view in ("front", "side"):
-        mask_path = PROJECT / "Docs" / "qa" / "ref_masks" / f"{cid}_{view}.png"
+        mask_path = PROJECT / "Saved" / "QA" / "ref_masks" / f"{cid}_{view}.png"
         render = out["renders"].get(view)
         if mask_path.is_file() and render:
             ref = np.array(Image.open(mask_path).convert("L")) > 127
@@ -329,7 +329,7 @@ def render_markdown(rows: list[dict], prev: dict, generated: str) -> str:
                       f"目标网格→MetaHuman {fmt(r['metrics'].get('target_mhc_px'))} px（front）",
                       f"- 头发 IoU：front {fmt(ch['hair_iou'].get('front'), 3)} / side {fmt(ch['hair_iou'].get('side'), 3)}", ""]
     # 历史趋势
-    lines += ["## 3. 历史趋势", "", f"历史写入 `Docs/qa/history.csv`（每次运行追加）。", ""]
+    lines += ["## 3. 历史趋势", "", f"历史写入 `Saved/QA/history.csv`（每次运行追加）。", ""]
     if prev:
         lines += ["| 角色 | 上次 front px | 本次 front px | 上次脸部 IoU | 本次脸部 IoU | 结论 |",
                   "|------|----------------|----------------|--------------|--------------|------|"]
@@ -359,7 +359,7 @@ def run(out: Path | None = None, write_history: bool = True) -> dict:
     rows = build_rows(chars)
     prev = previous_rows(HISTORY)
     generated = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
-    out = out or PROJECT / "Docs" / "qa" / "dashboard.md"
+    out = out or PROJECT / "Saved" / "QA" / "dashboard.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(render_markdown(rows, prev, generated), encoding="utf-8")
     if write_history:

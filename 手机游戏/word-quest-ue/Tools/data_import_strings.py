@@ -1,6 +1,6 @@
 """D14：UI 本地化字符串表 → Content/Data/loc/ui_strings.csv，并导入 UE StringTable `/Game/Data/ST_UI`。
 
-来源：D12 学习界面清单；旧 Web 界面中文审计已冻结到 SourceAssets/Migration/web-ui-audit.json。
+来源：本文件的 CURATED 双语文案。
 注意：按 Docs/tasks/ue-run-rules.md，所有 UE 进程必须通过 Tools/run_ue_serial.sh 串行启动；
 StringTable 资产导入必须用完整编辑器 -ExecutePythonScript，不能在 commandlet + -nullrhi 下做
 （2026-10-21 曾在 UAssetToolsImpl::ImportAssetsInternal 触发 SharedPointer.h:1133 断言崩溃）。
@@ -14,10 +14,8 @@ import re
 from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[1]
-SOURCE_AUDIT = PROJECT / "SourceAssets" / "Migration" / "web-ui-audit.json"
 OUT_DIR = PROJECT / "Content" / "Data" / "loc"
 OUT_CSV = OUT_DIR / "ui_strings.csv"
-AUDIT = OUT_DIR / "ui_strings_audit.json"
 FIELDS = ["key", "zh", "en"]
 
 # 人工整理：key 与 D12 界面清单一致；英文翻译面向 UE 显示（简洁）。
@@ -112,12 +110,6 @@ CURATED: list[tuple[str, str, str]] = [
 ]
 
 
-def collect_source_strings() -> dict:
-    """返回退役前的历史界面审计；UE 新增字符串由 CURATED 维护。"""
-    result = json.loads(SOURCE_AUDIT.read_text(encoding="utf-8"))
-    return {**result, "sourceStatus": "archived-web-client"}
-
-
 def write_csv(rows) -> Path:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     with OUT_CSV.open("w", encoding="utf-8-sig", newline="") as fh:
@@ -144,7 +136,7 @@ def write_st_csv() -> Path:
 
 
 def ue_import_datatable() -> dict:
-    """headless 可用的兜底：DT_UIStrings（JsonObjectWrapper，列 JsonString = {"zh","en"}）。"""
+    """Import the curated bilingual strings into the required UE DataTable."""
     import unreal
     row_struct = unreal.load_object(None, "/Script/JsonUtilities.JsonObjectWrapper")
     factory = unreal.DataTableFactory()
@@ -184,15 +176,10 @@ def main(argv=None) -> int:
     assert all(zh.strip() and en.strip() for _, zh, en in CURATED)
     path = write_csv(CURATED)
     st_path = write_st_csv()
-    audit = collect_source_strings()
-    AUDIT.write_text(json.dumps(audit, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"[D14] rows={len(CURATED)} -> {path} (ST 格式: {st_path}); audit={json.dumps(audit, ensure_ascii=False)[:160]}")
+    print(f"[D14] rows={len(CURATED)} -> {path} (ST 格式: {st_path})")
     if not args.data_only:
-        try:
-            print("[D14] UE:", ue_import_datatable())
-            print("[D14] ST_UI 导入交给 Codex：用完整编辑器 + Tools/run_ue_serial.sh（见 Docs/data/ui-strings.md）")
-        except ImportError:
-            print("[D14] unreal not available; CSV written only")
+        print("[D14] UE:", ue_import_datatable())
+        print("[D14] ST_UI import requires the full editor and Tools/run_ue_serial.sh (see Docs/data/ui-strings.md)")
     return 0
 
 

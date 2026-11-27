@@ -44,7 +44,7 @@ def require_references(data,section=None):
 
 if __name__=='__main__':
     import argparse
-    parser=argparse.ArgumentParser();parser.add_argument('--unit',type=int);parser.add_argument('--report',default='Docs/qa/textbook-references-round4.json');args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--unit',type=int);parser.add_argument('--report',default='Saved/QA/textbook-references-round4.json');args=parser.parse_args()
     reports=[reference_audit(read_unit(n)) for n in ([args.unit] if args.unit else range(1,7))]
     path=ROOT/args.report;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(json.dumps(reports,ensure_ascii=False,indent=2))
     for row in reports:print('unit',row['unit'],row['status'],'errors',len(row['errors']))

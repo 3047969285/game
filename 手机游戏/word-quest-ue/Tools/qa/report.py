@@ -95,7 +95,7 @@ def main(argv=None) -> int:
         raise SystemExit(f"unknown id: {args.id} (use me2026|lin)")
     prof = PROFILES[cid]
     render_dir = Path(args.render_dir).expanduser() if args.render_dir else PROJECT / "Saved" / "Compare" / cid
-    out_md = Path(args.out).expanduser() if args.out else PROJECT / "Docs" / "qa" / f"{cid}-report.md"
+    out_md = Path(args.out).expanduser() if args.out else PROJECT / "Saved" / "QA" / f"{cid}-report.md"
     img_dir = out_md.parent / cid
     rows = []      # (检查项, 数值, 阈值, 判定, 说明)
     images = []    # markdown image lines

@@ -100,7 +100,7 @@ if __name__=='__main__':
  try:import unreal
  except ImportError:
   sys.path.insert(0,str(ROOT/'Tools'));from ue_character_common import run_locked_editor
-  log=ROOT/'Saved/Round5/physics-setup.log';result=run_locked_editor(__file__,{},log,engine='/Volumes/Games/Game-Engine/Epic Games/UE_5.8',total_timeout=600)
+  log=ROOT/'Saved/Round5/physics-setup.log';result=run_locked_editor(__file__,{},log,engine='/Volumes/Games/Game-Engine/UE_5.9',total_timeout=600)
   if result.returncode or 'WQ_OFFLINE_PHYSICS_CONFIGURED' not in log.read_text(errors='replace'):raise SystemExit('C16 setup failed; see '+str(log))
  else:
   try:editor_main(unreal)

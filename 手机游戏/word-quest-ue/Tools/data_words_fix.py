@@ -6,8 +6,8 @@
   python3 Tools/data_words_fix.py --write
   python3 Tools/data_words_fix.py --write --reference <清理后的词表.json> --cmudict <cmudict.dict>
 
-产物：Content/Data/textbook/rw3/words.csv（--write），Docs/qa/words-fix-report.json。
-音标来源：CMUdict（美式，ARPAbet→IPA）；CMU 未收词用 --reference 的音标兜底，仍没有则留空并在报告里列出。
+产物：Content/Data/textbook/rw3/words.csv（--write），Saved/QA/words-fix-report.json。
+音标来源：CMUdict（美式，ARPAbet→IPA）或明确登记的人工词条；未收词留空并在报告里列出。
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORDS = ROOT / "Content/Data/textbook/rw3/words.csv"
-REPORT = ROOT / "Docs/qa/words-fix-report.json"
+REPORT = ROOT / "Saved/QA/words-fix-report.json"
 CMU_URL = "https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict"
 
 # 18 个"课文中找不到"的词：OCR 拼写/词性修正（reflective/periodic/infinite/masted/conceive 靠匹配器修正保留）
@@ -173,8 +173,6 @@ def main(argv=None) -> int:
         ipa, source = ipa_for(word, cmu)
         if not ipa and MANUAL_IPA.get(word.lower()):
             ipa, source = MANUAL_IPA[word.lower()], "manual"
-        if not ipa and ref and (ref.get("phonetic") or "").strip():
-            ipa, source = ref["phonetic"].strip(), "reference"
         report["ipa_sources"][source] = report["ipa_sources"].get(source, 0) + 1
         if not ipa:
             report["phonetic_missing"].append(word)

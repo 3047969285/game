@@ -6,7 +6,7 @@ meaning, long press "remembers" it. Concrete nouns may additionally sit on an ob
 This script fills scene["text_words"] = [{"word", "form", "paragraph", "sentence"}] in
 Content/Data/memory/textbook_scenes/unitNN.json from the full text in Content/Data/textbook/rw3/articles/unitNN.json
 and the word list Content/Data/textbook/rw3/words.csv. Words the text never uses (OCR-garbled entries, or words
-only in exercises) are listed in Docs/qa/text-words-unmatched.md instead of being guessed onto a scene.
+only in exercises) are listed in Saved/QA/text-words-unmatched.md instead of being guessed onto a scene.
 
 Usage: python3 Tools/scene_text_words.py [--check]     (--check: report only, write nothing)
 Idempotent: text_words is recomputed from scratch on every run.
@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCENES = ROOT / "Content/Data/memory/textbook_scenes"
 ARTICLES = ROOT / "Content/Data/textbook/rw3/articles"
 WORDS = ROOT / "Content/Data/textbook/rw3/words.csv"
-REPORT = ROOT / "Docs/qa/text-words-unmatched.md"
+REPORT = ROOT / "Saved/QA/text-words-unmatched.md"
 SECTION = {"A": "section_a", "B": "section_b", "C": "section_c"}
 DERIVED = {"conceive": ["inconceivable"]}   # 教材词表收录 conceive，课文只用派生形式 inconceivable
 IRREGULAR = {"be": "is|are|was|were|been|being", "go": "went|gone|goes", "take": "took|taken|takes|taking",
@@ -115,6 +115,7 @@ def run(check=False):
              "| 单元 | 段 | 词 | 词性 | 说明 |", "|------|----|----|------|------|"]
     lines += [f"| {w['unit']} | {w['section']} | {w['word']} | {w['pos']} | {w.get('note', '课文中未出现')} |" for w in unmatched]
     if not check:
+        REPORT.parent.mkdir(parents=True, exist_ok=True)
         REPORT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"TEXT_WORDS placed {placed}/{total}, unmatched {len(unmatched)}")
     return placed, total, unmatched

@@ -5,7 +5,7 @@ from ue_character_common import ROOT,run_locked_command
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--engine',default='/Users/Shared/Epic Games/UE_5.8')
+    parser.add_argument('--engine',default='/Volumes/Games/Game-Engine/UE_5.9')
     args=parser.parse_args()
     log=ROOT/'Saved/CharacterEngine/build.log'
     command=[str(Path(args.engine)/'Engine/Build/BatchFiles/Mac/Build.sh'),'WordQuestUEEditor','Mac','Development',str(ROOT/'WordQuestUE.uproject'),'-WaitMutex','-NoHotReloadFromIDE','-MaxParallelActions=2']

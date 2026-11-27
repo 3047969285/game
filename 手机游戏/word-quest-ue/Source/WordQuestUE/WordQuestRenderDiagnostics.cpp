@@ -5,8 +5,10 @@
 #include "RenderUtils.h"
 #include "HAL/IConsoleManager.h"
 #include "Engine/SceneCapture2D.h"
+#include "Engine/PostProcessVolume.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
 #include "InputCoreTypes.h"
@@ -44,7 +46,25 @@ TMap<FString,float> UWordQuestRenderDiagnostics::ViewExposure(UObject* Context)
  if(!View)return Result;
  const float Exposure=View->GetLastEyeAdaptationExposure();
  Result.Add(TEXT("available"),Exposure>0.f?1.f:0.f);Result.Add(TEXT("exposure_scale"),Exposure);Result.Add(TEXT("average_luminance"),View->GetLastAverageSceneLuminance());
+ Result.Add(TEXT("exposure_speed_up"),View->FinalPostProcessSettings.AutoExposureSpeedUp);
+ Result.Add(TEXT("exposure_speed_down"),View->FinalPostProcessSettings.AutoExposureSpeedDown);
+ Result.Add(TEXT("exposure_bias"),View->FinalPostProcessSettings.AutoExposureBias);
+ Result.Add(TEXT("exposure_physical_camera"),View->FinalPostProcessSettings.AutoExposureApplyPhysicalCameraExposure?1.f:0.f);
+ Result.Add(TEXT("exposure_method"),static_cast<float>(View->FinalPostProcessSettings.AutoExposureMethod));
  return Result;
+}
+
+void UWordQuestRenderDiagnostics::ConfigureAdaptiveExposure(APostProcessVolume* Volume)
+{
+ if(!IsValid(Volume))return;
+ auto& Settings=Volume->Settings;
+ Settings.bOverride_AutoExposureMethod=true;
+ Settings.AutoExposureMethod=EAutoExposureMethod::AEM_Histogram;
+ Settings.bOverride_AutoExposureApplyPhysicalCameraExposure=true;
+ Settings.AutoExposureApplyPhysicalCameraExposure=true;
+ // Speed is owned by the active camera; this volume must not pin adaptation.
+ Settings.bOverride_AutoExposureSpeedUp=false;
+ Settings.bOverride_AutoExposureSpeedDown=false;
 }
 
 TMap<FString,FString> UWordQuestRenderDiagnostics::Capabilities(){
@@ -73,11 +93,17 @@ bool UWordQuestRenderDiagnostics::RequestWorldCapture(UObject* WorldContext,int3
  FString Path=FPaths::ConvertRelativePathToFull(AbsolutePath);FPaths::CollapseRelativeDirectories(Path);
  const FString Root=FPaths::ConvertRelativePathToFull(FPaths::ProjectDir());
  if(!World||!PC||Width<64||Height<64||Width>4096||Height>4096||
-    !(Path.StartsWith(Root+TEXT("Docs/qa/"))||Path.StartsWith(Root+TEXT("Saved/")))||!Path.EndsWith(TEXT(".png")))return false;
+    !Path.StartsWith(Root+TEXT("Saved/"))||!Path.EndsWith(TEXT(".png")))return false;
  FVector Location;FRotator Rotation;PC->GetPlayerViewPoint(Location,Rotation);
  FActorSpawnParameters Params;Params.ObjectFlags|=RF_Transient;Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
  auto* Actor=World->SpawnActor<ASceneCapture2D>(Location,Rotation,Params);if(!Actor)return false;
  auto* Capture=Actor->GetCaptureComponent2D();auto* Target=NewObject<UTextureRenderTarget2D>(Actor);
+ // SceneCapture is not owned by the player, so owner-only visibility does not
+ // hide the first-person body's head as it does in the real player viewport.
+ // Hide that body actor explicitly in diagnostic captures to avoid a false
+ // close-range ghost silhouette in screenshot evidence.
+ for(TActorIterator<AActor> It(World);It;++It)
+  if(It->ActorHasTag(TEXT("first_person_body")))Capture->HiddenActors.Add(*It);
  Target->RenderTargetFormat=ETextureRenderTargetFormat::RTF_RGBA8;Target->ClearColor=FLinearColor::Transparent;
  Target->InitAutoFormat(Width,Height);Target->UpdateResourceImmediate(true);
  Capture->TextureTarget=Target;Capture->CaptureSource=ESceneCaptureSource::SCS_FinalColorLDR;
@@ -100,10 +126,10 @@ bool UWordQuestRenderDiagnostics::RequestWorldCapture(UObject* WorldContext,int3
    for(FColor& Pixel:Pixels)Pixel.A=255;
    TArray64<uint8> PNG;FImageUtils::PNGCompressImageArray(Width,Height,Pixels,PNG);
    IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path),true);
-   if(FFileHelper::SaveArrayToFile(PNG,*Path)){UE_LOG(LogTemp,Display,TEXT("WQ_WORLD_CAPTURE_SAVED %s %dx%d frames=%d"),*Path,Width,Height,Frames);}
-   else{UE_LOG(LogTemp,Error,TEXT("WQ_WORLD_CAPTURE_WRITE_FAILED %s"),*Path);}
+   if(FFileHelper::SaveArrayToFile(PNG,*Path)){UE_LOG(LogTemp,Display,TEXT("WQ_WORLD_CAPTURE_SAVED 场景截图已保存：%s，尺寸=%dx%d，采样帧数=%d"),*Path,Width,Height,Frames);}
+   else{UE_LOG(LogTemp,Error,TEXT("WQ_WORLD_CAPTURE_WRITE_FAILED 场景截图写入失败：%s"),*Path);}
   }
-  else{UE_LOG(LogTemp,Error,TEXT("WQ_WORLD_CAPTURE_READBACK_FAILED %s"),*Path);}
+  else{UE_LOG(LogTemp,Error,TEXT("WQ_WORLD_CAPTURE_READBACK_FAILED 场景截图读取失败：%s"),*Path);}
   Live->Destroy();return false;
  }));
  return true;

@@ -1,4 +1,4 @@
-"""Claude · lead characters v2 (Docs/qa/leads-likeness-v2.md).
+"""Claude · lead characters v2.
 
 v1 dragged the MetaHuman mesh onto 2D photo landmarks and broke the 3D structure. v2 stays inside
 the MetaHuman face model: blend the coefficients of Epic's presets, then dress (skin, eyes, makeup,
@@ -48,12 +48,12 @@ def coefficients(mh, character):
     return [float(x) for x in res]
 
 
-def head_center(actor, fallback):
+def head_center(actor):
     for comp in actor.get_components_by_class(unreal.SkeletalMeshComponent):
         if comp.get_bone_index("FACIAL_L_Eye") >= 0:
             eye = comp.get_socket_location("FACIAL_L_Eye")
             return unreal.Vector(0, eye.y, eye.z - 3)
-    return fallback
+    raise RuntimeError(f"MetaHuman has no FACIAL_L_Eye socket: {actor.get_path_name()}")
 
 
 # ---------------------------------------------------------------- build helpers
@@ -270,7 +270,7 @@ def survey(mh):
             cls = unreal.load_class(None, name + "_C" if "." in name else f"{name}.{name.rsplit('/', 1)[-1]}_C")
             a = eas.spawn_actor_from_class(cls, unreal.Vector(0, 0, 0))
             st["actor"], st["char"], st["coeffs"] = a, None, []
-            rig.set_editor_property("head_center_cm", head_center(a, unreal.Vector(0, 0, 160)))
+            rig.set_editor_property("head_center_cm", head_center(a))
             rig.configure_views()
             for comp in rig.get_editor_property("views"):
                 pp = comp.get_editor_property("post_process_settings")
@@ -289,7 +289,7 @@ def survey(mh):
         st["actor"] = a
         if render and os.environ.get("CHARV2_NOGROOM") != "1":     # shape reviews skip the (headless-unreliable) grooms
             attach_grooms(rig, a, name)
-        rig.set_editor_property("head_center_cm", head_center(a, unreal.Vector(0, 0, 160)))
+        rig.set_editor_property("head_center_cm", head_center(a))
         rig.configure_views()
         for comp in rig.get_editor_property("views"):
             pp = comp.get_editor_property("post_process_settings")

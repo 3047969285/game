@@ -16,7 +16,7 @@ struct FWordQuestNpcSpeechSettings
 namespace WordQuestNpcSpeech
 {
  /** Configures and activates a UE TextToSpeech custom channel; no text or credentials are logged.
-  * Returns channel creation success. Report distinguishes an exact named voice from fallback.
+  * Returns channel creation success. Missing named voices are reported as errors.
   * Do not subsequently SetRateOnChannel(.48): it would overwrite the persona rate.
   */
  bool ConfigureChannel(UTextToSpeechEngineSubsystem* TTS,FName Channel,const FString& Role,FString& Report);

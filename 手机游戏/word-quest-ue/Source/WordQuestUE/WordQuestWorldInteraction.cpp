@@ -1,5 +1,8 @@
 #include "WordQuestWorldInteraction.h"
 #include "WordQuestMemoryDirector.h"
+#include "WordQuestFirstPersonCharacter.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Sound/SoundWave.h"
 #include "WordQuestNpcDirector.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -14,7 +17,6 @@
 #include "Materials/MaterialInterface.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "PhysicsEngine/PhysicsConstraintComponent.h"
-#include "Sound/SoundWaveProcedural.h"
 #include "Engine/StaticMeshActor.h"
 #include "PhysicsEngine/PhysicsHandleComponent.h"
 #include "Sound/SoundBase.h"
@@ -45,50 +47,34 @@ UWordQuestWorldInteraction::UWordQuestWorldInteraction()
 {
  PrimaryComponentTick.bCanEverTick=true;PrimaryComponentTick.TickGroup=TG_PostUpdateWork;
 }
-namespace
-{
-USoundWaveProcedural* MakeContactPlaceholder(UObject* Outer,FName Material)
-{
- const FString Name=Material.ToString();
- USoundWaveProcedural* Wave=NewObject<USoundWaveProcedural>(Outer);
- Wave->SetSampleRate(48000);Wave->NumChannels=1;Wave->Duration=.22f;Wave->SoundGroup=SOUNDGROUP_Effects;
- const int32 Count=10560;TArray<int16> Samples;Samples.SetNumUninitialized(Count);
- FRandomStream Noise(Name.IsEmpty()?17:FCrc::StrCrc32(*Name));
- float Base=180.f,Bright=.35f,Decay=13.f;
- if(Name.Contains(TEXT("metal"))){Base=880.f;Bright=.55f;Decay=9.f;}
- else if(Name.Contains(TEXT("ceramic"))||Name.Contains(TEXT("glass"))){Base=2400.f;Bright=.7f;Decay=18.f;}
- else if(Name.Contains(TEXT("paper"))||Name.Contains(TEXT("fabric"))){Base=90.f;Bright=.85f;Decay=26.f;}
- else if(Name.Contains(TEXT("plastic"))){Base=520.f;Bright=.5f;Decay=15.f;}
- else if(Name.Contains(TEXT("stone"))){Base=260.f;Bright=.6f;Decay=20.f;}
- for(int32 I=0;I<Count;I++)
- {
-  const float T=float(I)/48000.f;const float Env=FMath::Exp(-Decay*T);
-  const float Tone=FMath::Sin(2.f*PI*Base*T)*.55f+FMath::Sin(2.f*PI*Base*1.71f*T)*.25f;
-  const float Grain=(Noise.FRand()*2.f-1.f)*Bright;
-  Samples[I]=int16(FMath::Clamp((Tone+Grain)*Env,.0f,1.f)*32767.f*.32f);
- }
- Wave->QueueAudio(reinterpret_cast<const uint8*>(Samples.GetData()),Samples.Num()*sizeof(int16));
- return Wave;
-}
-}
-
 void UWordQuestWorldInteraction::BeginPlay()
 {
  Super::BeginPlay();
  Handle=NewObject<UPhysicsHandleComponent>(GetOwner(),TEXT("MemoryPhysicsHandle"));Handle->RegisterComponent();
  Handle->SetLinearStiffness(900.f);Handle->SetLinearDamping(100.f);Handle->SetAngularStiffness(900.f);Handle->SetAngularDamping(100.f);Handle->SetInterpolationSpeed(12.f);
  HintMaterial=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Memory/Physics/M_InteractionHint.M_InteractionHint"));
- // C16 placeholder contact audio: material-specific procedural sounds, no authored assets yet.
- for(const TCHAR* MaterialName:{TEXT("wood"),TEXT("metal"),TEXT("ceramic"),TEXT("glass"),TEXT("paper"),TEXT("fabric"),TEXT("plastic"),TEXT("stone"),TEXT("generic")})
- {
-  const FName Key(MaterialName);
-  if(!ContactSounds.Contains(Key)||!ContactSounds.FindRef(Key))ContactSounds.Add(Key,MakeContactPlaceholder(this,Key));
- }
  // Room shell actors carry interaction semantics independently of the legacy physics setup.
  // The delivered window is fixed until an authored movable sash is available.
  for(TActorIterator<AActor> It(GetWorld());It;++It)
  {
   AActor* Actor=*It;
+  if(Actor->ActorHasTag(TEXT("step_surface:carpet"))) CarpetSurfaces.Add(Actor);
+  if(Actor->ActorHasTag(TEXT("step_surface:wood")))
+  {
+   if(WoodSteps.IsEmpty())
+   {
+    const auto Sound=[](const TCHAR* Name)
+    {
+     const FString Path=FString::Printf(TEXT("/Game/Memory/Audio/OfflineDay/%s.%s"),Name,Name);
+     USoundWave* Wave=LoadObject<USoundWave>(nullptr,*Path);
+     if(!Wave) UE_LOG(LogTemp,Error,TEXT("WQ 客厅音频资产缺失：%s"),*Path);
+     return Wave;
+    };
+    WoodSteps={Sound(TEXT("S_FloorWood_01")),Sound(TEXT("S_FloorWood_02")),Sound(TEXT("S_FloorWood_03"))};
+    CarpetSteps={Sound(TEXT("S_Rug_01")),Sound(TEXT("S_Rug_02")),Sound(TEXT("S_Rug_03"))};
+    if(!ContactSounds.Contains(TEXT("wood"))) ContactSounds.Add(TEXT("wood"),Sound(TEXT("S_WoodContact")));
+   }
+  }
   if(Actor->ActorHasTag(TEXT("arch:floor")))
   {
    FVector Centre,Extent;Actor->GetActorBounds(false,Centre,Extent);
@@ -125,19 +111,14 @@ void UWordQuestWorldInteraction::PrepareBody(AActor* Actor)
  const UBodySetup* Setup=Mesh->GetStaticMesh()->GetBodySetup();
  const bool bSourceCollision=Setup&&Setup->AggGeom.GetElementCount()>0&&Setup->CollisionTraceFlag!=CTF_UseComplexAsSimple;
  Mesh->SetMobility(EComponentMobility::Movable);Mesh->SetSimulatePhysics(false);
- UPrimitiveComponent* Body=Mesh;
  if(!bSourceCollision)
  {
-  auto* Proxy=NewObject<UBoxComponent>(Actor,TEXT("MemoryCollisionBody"));Actor->AddInstanceComponent(Proxy);
-  Proxy->SetMobility(EComponentMobility::Movable);Proxy->SetBoxExtent(Extent.ComponentMax(FVector(.45f)),false);
-  Proxy->SetHiddenInGame(true,false);Proxy->RegisterComponent();Proxy->SetWorldLocation(Centre);
-  Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);Actor->SetRootComponent(Proxy);Mesh->AttachToComponent(Proxy,FAttachmentTransformRules::KeepWorldTransform);
-  Body=Proxy;Actor->Tags.AddUnique(TEXT("needs_convex_collision"));Actor->Tags.AddUnique(TEXT("physics_collision:box_proxy"));
+  Actor->Tags.AddUnique(TEXT("physics_error:missing_source_collision"));
+  UE_LOG(LogTemp,Error,TEXT("WQ_PHYSICS_ASSET_ERROR 物理资源错误：物体=%s，模型=%s，必须配置简单或凸面碰撞体"),*GetNameSafe(Actor),*GetNameSafe(Mesh->GetStaticMesh()));
+  return;
  }
- else
- {
-  Actor->Tags.Remove(TEXT("needs_convex_collision"));Actor->Tags.AddUnique(TEXT("physics_collision:source_simple"));
- }
+ Actor->Tags.Remove(TEXT("needs_convex_collision"));Actor->Tags.Remove(TEXT("physics_error:missing_source_collision"));Actor->Tags.AddUnique(TEXT("physics_collision:source_simple"));
+ UPrimitiveComponent* Body=Mesh;
  Body->SetCollisionProfileName(TEXT("PhysicsActor"));Body->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
  Body->SetCollisionResponseToAllChannels(ECR_Block);Body->SetCollisionResponseToChannel(ECC_Camera,ECR_Ignore);
  Body->SetGenerateOverlapEvents(false);Body->SetNotifyRigidBodyCollision(true);Body->SetLinearDamping(.6f);Body->SetAngularDamping(2.f);Body->SetUseCCD(true);
@@ -230,7 +211,16 @@ void UWordQuestWorldInteraction::TickComponent(float Dt,ELevelTick TickType,FAct
 
   }
  }
- if(!IsAvailable()){Gate=TEXT("gated");ReleaseHeld();ClearFocus();bTouchDown=false;bTouchHolding=false;bInspecting=false;return;}
+ const bool bAvailable=IsAvailable();
+ if(auto* Pawn=Cast<AWordQuestFirstPersonCharacter>(PC->GetPawn()))
+ {
+  const uint32 Step=Pawn->GetWalkingStepSerial();
+  if(WalkingPawn.Get()==Pawn&&Step!=LastWalkingStep&&bAvailable) EmitFootstep();
+  WalkingPawn=Pawn;
+  LastWalkingStep=Step;
+ }
+ else WalkingPawn.Reset();
+ if(!bAvailable){Gate=TEXT("gated");ReleaseHeld();ClearFocus();bTouchDown=false;bTouchHolding=false;bInspecting=false;return;}
  Gate=TEXT("ready");FVector Eye;FRotator Aim;PC->GetPlayerViewPoint(Eye,Aim);
  FCollisionQueryParams Query(SCENE_QUERY_STAT(MemoryInteract),false);Query.AddIgnoredActor(GetOwner());if(PC->GetPawn())Query.AddIgnoredActor(PC->GetPawn());if(PC->GetViewTarget())Query.AddIgnoredActor(PC->GetViewTarget());
  FVector RayStart=Eye,RayDirection=Aim.Vector();
@@ -333,8 +323,9 @@ void UWordQuestWorldInteraction::Contact(FName Material,const FVector& Position,
 {
  OnSurfaceContact.Broadcast(Material,Position,Impulse);
  ++ContactEvents;LastContactMaterial=Material;
- auto* Sound=ContactSounds.Find(Material);if(!Sound||!*Sound)Sound=ContactSounds.Find(TEXT("generic"));
+ auto* Sound=ContactSounds.Find(Material);
  if(Sound&&*Sound)UGameplayStatics::PlaySoundAtLocation(this,*Sound,Position,FMath::Clamp(Impulse/100.f,.08f,.65f));
+ else UE_LOG(LogTemp,Error,TEXT("WQ_CONTACT_SOUND_MISSING 接触音效缺失：材质=%s，未配置对应音效"),*Material.ToString());
 }
 void UWordQuestWorldInteraction::Hit(UPrimitiveComponent* Component,AActor* Other,UPrimitiveComponent* OtherComponent,FVector NormalImpulse,const FHitResult& Result)
 {
@@ -349,15 +340,43 @@ void UWordQuestWorldInteraction::ProbeFocusActor(AActor* Actor)
 }
 void UWordQuestWorldInteraction::EmitFootstep()
 {
- auto* PC=UGameplayStatics::GetPlayerController(this,0);if(!PC||!IsAvailable())return;FVector Eye;FRotator Aim;PC->GetPlayerViewPoint(Eye,Aim);
- FCollisionQueryParams Query(SCENE_QUERY_STAT(MemoryFootstep),false);if(PC->GetPawn())Query.AddIgnoredActor(PC->GetPawn());if(PC->GetViewTarget())Query.AddIgnoredActor(PC->GetViewTarget());FHitResult Ground;
- if(GetWorld()->LineTraceSingleByChannel(Ground,Eye,Eye-FVector(0,0,230),ECC_Visibility,Query))
- {FString Material=Tagged(Ground.GetActor(),TEXT("physics_material:"));Contact(FName(Material.IsEmpty()?TEXT("wood"):*Material),Ground.ImpactPoint,20.f);}
+ auto* PC=UGameplayStatics::GetPlayerController(this,0);
+ auto* Pawn=PC?Cast<AWordQuestFirstPersonCharacter>(PC->GetPawn()):nullptr;
+ if(!Pawn||!IsAvailable()||!Pawn->GetCharacterMovement()->IsMovingOnGround()) return;
+ const FHitResult& Ground=Pawn->GetCharacterMovement()->CurrentFloor.HitResult;
+ const AActor* Floor=Ground.GetActor();
+ if(!Floor) return;
+ bool bCarpet=Floor->ActorHasTag(TEXT("step_surface:carpet"));
+ if(!bCarpet&&!Floor->ActorHasTag(TEXT("step_surface:wood"))) return;
+
+ const FVector Point(Pawn->GetActorLocation().X,Pawn->GetActorLocation().Y,Ground.ImpactPoint.Z);
+ for(int32 Index=0;!bCarpet&&Index<CarpetSurfaces.Num();++Index)
+ {
+  const auto* Rug=Cast<AStaticMeshActor>(CarpetSurfaces[Index].Get());
+  if(!Rug||Rug->IsHidden()) continue;
+  const auto* Mesh=Rug->GetStaticMeshComponent();
+  if(!Mesh||!Mesh->GetStaticMesh()) continue;
+  const FVector Local=Mesh->GetComponentTransform().InverseTransformPosition(Point);
+  const FBox Bounds=Mesh->GetStaticMesh()->GetBoundingBox();
+  if(Local.X>=Bounds.Min.X&&Local.X<=Bounds.Max.X&&Local.Y>=Bounds.Min.Y&&Local.Y<=Bounds.Max.Y
+     &&FMath::Abs(Mesh->Bounds.Origin.Z-Point.Z)<5.f)
+  {
+   bCarpet=true;
+  }
+ }
+ const auto& Steps=bCarpet?CarpetSteps:WoodSteps;
+ if(!Steps.IsEmpty()&&Steps[FootstepEvents%Steps.Num()])
+ {
+  UGameplayStatics::PlaySoundAtLocation(this,Steps[FootstepEvents%Steps.Num()],Point,bCarpet?.28f:.35f);
+  ++FootstepEvents;
+  LastStepMaterial=bCarpet?TEXT("carpet"):TEXT("wood");
+  OnSurfaceContact.Broadcast(LastStepMaterial,Point,20.f);
+ }
 }
 FString UWordQuestWorldInteraction::GetInteractionState()const
 {
- int32 SourceCount=0,ProxyCount=0;for(const auto& Body:Bodies)if(IsValid(Body.Get())){SourceCount+=Body->GetOwner()->ActorHasTag(TEXT("physics_collision:source_simple"));ProxyCount+=Body->GetOwner()->ActorHasTag(TEXT("physics_collision:box_proxy"));}
+ int32 SourceCount=0;for(const auto& Body:Bodies)if(IsValid(Body.Get()))SourceCount+=Body->GetOwner()->ActorHasTag(TEXT("physics_collision:source_simple"));
  int32 Flying=0;double MaxSpeed=0.;FString FlyingNames;   // Claude: name the offenders so a physics FAIL is diagnosable
 for(const auto& BodyRef:Bodies){auto* Body=BodyRef.Get();if(!Body)continue;const double Z=Body->GetComponentLocation().Z;const double Speed=Body->GetPhysicsLinearVelocity().Size();MaxSpeed=FMath::Max(MaxSpeed,Speed);const FTransform* Initial=SpawnTransforms.Find(Body->GetOwner());if(Z<-5.||Z>1000.||Body->GetComponentLocation().ContainsNaN()||(Initial&&FVector::DistSquared(Body->GetComponentLocation(),Initial->GetLocation())>FMath::Square(1800.f))){++Flying;if(Flying<=3)FlyingNames+=FString::Printf(TEXT("%s@%.0f,"),*GetNameSafe(Body->GetOwner()),Z);};}
- return FString::Printf(TEXT("gate=%s focused=%s gaze=%.2f held=%s bodies=%d source_collision=%d proxy_collision=%d joints=%d inspecting=%d grabs=%d drops=%d throws=%d pushes=%d toggles=%d audio=%d contact_events=%d contact_material=%s max_body_speed=%.1f flying=%d flying_bodies=%s"),*Gate,*GetNameSafe(Focused.Get()),GazeClock,*GetNameSafe(Held.Get()),Bodies.Num(),SourceCount,ProxyCount,Constraints.Num(),bInspecting,GrabCount,DropCount,ThrowCount,PushCount,ConstraintCount,ContactSounds.Num(),ContactEvents,*LastContactMaterial.ToString(),MaxSpeed,Flying,*FlyingNames);
+ return FString::Printf(TEXT("gate=%s focused=%s gaze=%.2f held=%s bodies=%d source_collision=%d joints=%d inspecting=%d grabs=%d drops=%d throws=%d pushes=%d toggles=%d audio=%d contact_events=%d contact_material=%s footsteps=%d step_material=%s max_body_speed=%.1f flying=%d flying_bodies=%s"),*Gate,*GetNameSafe(Focused.Get()),GazeClock,*GetNameSafe(Held.Get()),Bodies.Num(),SourceCount,Constraints.Num(),bInspecting,GrabCount,DropCount,ThrowCount,PushCount,ConstraintCount,ContactSounds.Num(),ContactEvents,*LastContactMaterial.ToString(),FootstepEvents,*LastStepMaterial.ToString(),MaxSpeed,Flying,*FlyingNames);
 }

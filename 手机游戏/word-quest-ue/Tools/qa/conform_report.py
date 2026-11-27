@@ -3,7 +3,7 @@
 
 用法：conform_report.py <id>
 
-输出 Docs/qa/<id>-conform-diff.md：
+输出 Saved/QA/<id>-conform-diff.md：
   - 每视图：关键点分区误差（MediaPipe）、脸部/头部剪影 IoU、差异热图、颈部左右不对称
   - 分段结论：照片→目标网格（D11 参考对比）vs 目标网格→MetaHuman（本次 target vs MHC）
 """
@@ -141,7 +141,7 @@ def collect(cid: str) -> dict:
     base = PROJECT / "Saved" / "Compare" / cid
     cap = base / "capture.json"
     capture = json.loads(cap.read_text(encoding="utf-8")) if cap.is_file() else {}
-    img_dir = PROJECT / "Docs" / "qa" / f"{cid}_conform"
+    img_dir = PROJECT / "Saved" / "QA" / f"{cid}_conform"
     views = {}
     for view in VIEWS:
         target = base / f"target_{view}.png"
@@ -201,7 +201,7 @@ def region_table(landmarks: dict) -> list[str]:
 
 
 def write_report(cid: str, data: dict, out_md: Path) -> Path:
-    img_dir = PROJECT / "Docs" / "qa" / f"{cid}_conform"
+    img_dir = PROJECT / "Saved" / "QA" / f"{cid}_conform"
     lines = [
         f"# {cid} 拟合误差诊断（目标网格 vs MetaHuman / MHC）",
         "",
@@ -255,7 +255,7 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     cid = {"male": "me2026", "female": "lin"}.get(args.id, args.id)
     data = collect(cid)
-    out = Path(args.out).expanduser() if args.out else PROJECT / "Docs" / "qa" / f"{cid}-conform-diff.md"
+    out = Path(args.out).expanduser() if args.out else PROJECT / "Saved" / "QA" / f"{cid}-conform-diff.md"
     write_report(cid, data, out)
     ok = sum(1 for v in data["views"].values() if v["status"] == "OK")
     print(json.dumps({"report": str(out), "views_compared": ok}, ensure_ascii=False))

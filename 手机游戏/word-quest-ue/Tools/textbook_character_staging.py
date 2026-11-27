@@ -15,12 +15,26 @@ ROOT = Path(__file__).resolve().parents[1]
 CAST = ('me2026', 'lin', 'mei', 'an', 'rui', 'organizer', 'old2090', 'paul', 'maria', 'jason', 'jack')
 WHO = {'me2026': 'male', 'lin': 'female'}
 ALIASES = {'me': 'me2026', 'male': 'me2026', 'female': 'lin'}
-SNAPSHOT_VERSION = "skin_v3"
+ASSEMBLED_HERO_BLUEPRINTS = {
+    'me2026': '/Game/MetaHumans/v2/me2026s_v2/BP_me2026s_v2',
+    'lin': '/Game/MetaHumans/v2/lins_v2/BP_lins_v2',
+}
+OFFLINE_DAY_CAST_BLUEPRINTS = {
+    cid: f'/Game/MetaHumans/{cid}/BP_{cid}' for cid in ('paul', 'maria', 'jason', 'jack')
+}
+SNAPSHOT_VERSION = "skin_v4"
 _TEMPLATES = {}
+WARDROBE_MATERIALS = {
+    cid: {
+        "shirt": f"/Game/Memory/Materials/Characters/MI_CharacterCloth_{cid}_shirt",
+        "lower": f"/Game/Memory/Materials/Characters/MI_CharacterCloth_{cid}_lower",
+    }
+    for cid in ("paul", "maria", "jason", "jack")
+}
 
 
 def resolve_cast(person):
-    """Keep story role separate from the actor, and disclose generic stand-ins."""
+    """Resolve only explicitly authored character mappings."""
     role = str(person.get('role', ''))
     if not re.fullmatch(r'[A-Za-z0-9_-]+', role):
         raise ValueError('Unsafe/empty person role: ' + role)
@@ -28,15 +42,12 @@ def resolve_cast(person):
     if explicit is not None:
         if explicit not in CAST:
             raise ValueError('Unknown explicit MetaHuman: ' + str(explicit))
-        return explicit, False
+        return explicit
     if role in CAST:
-        return role, False
+        return role
     if role in ALIASES:
-        return ALIASES[role], role not in ('me', 'male', 'female')
-    # The cast has seven authored faces; do not suggest arbitrary story people
-    # are new fitted identities. An explicit cast_standin tag keeps QA honest.
-    candidates = ('mei', 'an', 'rui', 'organizer')
-    return candidates[int(hashlib.sha256(role.encode()).hexdigest()[:8], 16) % len(candidates)], True
+        return ALIASES[role]
+    raise ValueError('No explicit MetaHuman mapping for story role: ' + role)
 
 
 def source_signature(cid, root=ROOT):
@@ -46,16 +57,16 @@ def source_signature(cid, root=ROOT):
     return path, hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def person_tags(scene, person, cid, source, standin=False):
+def person_tags(scene, person, cid, source):
     result = ['textbook_generated', 'set:' + scene['id'], 'actor:' + person['role'],
-              'character:' + cid, 'layer:' + person.get('layer', 'always'),
+              'character:' + cid, 'instance:' + person['role'], 'layer:' + person.get('layer', 'always'),
               'pose:' + person.get('pose', 'stand'), 'source:' + source, 'memory_speaker']
     if source == 'MHC_snapshot':
         result.append('needs_rig')
+    if cid in ASSEMBLED_HERO_BLUEPRINTS:
+        result.append('protagonist')
     if person.get('pose', 'stand') not in ('stand', 'idle'):
         result.append('needs_pose:' + person['pose'])
-    if standin:
-        result.append('cast_standin')
     return list(dict.fromkeys(result))
 
 
@@ -187,7 +198,7 @@ def _attach_head(u, child, body_actor):
                               u.AttachmentRule.KEEP_WORLD, u.AttachmentRule.KEEP_WORLD, False)
 
 
-def _capture_template(u, preview, snapshot):
+def _capture_template(u, preview, snapshot, cid):
     components = [c for c in preview.get_components_by_class(u.SkeletalMeshComponent)
                   if c.get_skeletal_mesh_asset()]
     if not components:
@@ -195,18 +206,35 @@ def _capture_template(u, preview, snapshot):
     # Body root first: face/teeth/eyes preserve their preview-space transforms.
     components.sort(key=lambda c: (0 if 'body' in str(c.get_name()).lower() else 1, str(c.get_name())))
     parts = []
+    wardrobe = set()
     for index, component in enumerate(components):
         name = str(component.get_name())
         mesh = snapshot.clone(component.get_skeletal_mesh_asset(), 'SK_' + name)
         materials = []
         for slot, material in enumerate(component.get_materials()):
+            material_path = _asset_path(material)
+            if "DefaultGarment" in material_path:
+                if cid not in WARDROBE_MATERIALS:
+                    raise RuntimeError("MetaHuman 默认衣料缺少明确角色服装映射：" + cid)
+                garment = "shirt" if "_Shirt" in material_path else "lower" if "_Short" in material_path else None
+                if garment is None:
+                    raise RuntimeError("无法识别 MetaHuman 默认衣料部位：" + material_path)
+                replacement_path = WARDROBE_MATERIALS[cid][garment]
+                replacement = u.load_asset(replacement_path)
+                if replacement is None:
+                    raise FileNotFoundError("缺少已制作的角色服装材质：" + replacement_path)
+                material = replacement
+                wardrobe.add(garment)
             materials.append(_asset_path(snapshot.clone(material, f'MI_{name}_{slot}')) if material else None)
         loc, rot, scale = component.get_world_location(), component.get_world_rotation(), component.get_world_scale()
         parts.append({'name': name, 'mesh': _asset_path(mesh), 'materials': materials,
                       'location': [loc.x, loc.y, loc.z], 'rotation': [rot.pitch, rot.yaw, rot.roll],
                       'scale': [scale.x, scale.y, scale.z],
                       'face': component.get_bone_index('FACIAL_L_Eye') >= 0})
-    return {'parts': parts, 'snapshot_assets': snapshot.paths}
+    if wardrobe != {"shirt", "lower"}:
+        raise RuntimeError(f"MetaHuman 衣料槽未完整映射：{cid}，已映射={sorted(wardrobe)}")
+    return {'parts': parts, 'snapshot_assets': snapshot.paths,
+            'wardrobe_materials': WARDROBE_MATERIALS[cid]}
 
 
 def _spawn_snapshot(u, eas, template, base_tags, set_tags):
@@ -224,13 +252,45 @@ def _spawn_snapshot(u, eas, template, base_tags, set_tags):
             root = actor
             values = base_tags
         else:
-            _attach_head(u, actor, root)
+            _attach(u, actor, root)
             values = [x for x in base_tags if not x.startswith('actor:')] + ['character_part:' + part['name']]
+            if not part['face']:
+                child_body = actor.skeletal_mesh_component
+                root_body = root.skeletal_mesh_component
+                child_body.set_leader_pose_component(root_body, True)
         if part['face']:
             values = list(values) + ['memory_face']
         _set_tags(u, actor, values, set_tags)
         parts.append(actor)
     return root, parts
+
+
+def _apply_authored_wardrobe(u, actor, cid):
+    """Replace only explicitly identified default-garment slots on an assembled cast Blueprint."""
+    if cid not in WARDROBE_MATERIALS:
+        raise RuntimeError("缺少角色服装配置：" + cid)
+    resolved = {}
+    for component in actor.get_components_by_class(u.SkeletalMeshComponent):
+        for slot, current in enumerate(component.get_materials()):
+            path = _asset_path(current)
+            for garment, expected_path in WARDROBE_MATERIALS[cid].items():
+                if path == expected_path or path.startswith(expected_path + '.'):
+                    resolved[garment] = expected_path
+                    break
+            if "DefaultGarment" not in path:
+                continue
+            garment = "shirt" if "_Shirt" in path else "lower" if "_Short" in path else None
+            if garment is None:
+                raise RuntimeError("无法识别默认服装部位：" + path)
+            replacement_path = WARDROBE_MATERIALS[cid][garment]
+            replacement = u.load_asset(replacement_path)
+            if replacement is None:
+                raise FileNotFoundError("缺少已制作的角色服装材质：" + replacement_path)
+            component.set_material(slot, replacement)
+            resolved[garment] = replacement_path
+    if set(resolved) != {"shirt", "lower"}:
+        raise RuntimeError(f"角色服装槽未完整应用：{cid}，已应用={sorted(resolved)}")
+    return resolved
 
 
 def _template(u, mh, character, cid, digest):
@@ -255,7 +315,7 @@ def _template(u, mh, character, cid, digest):
             helper = u.get_default_object(u.WordQuestRefCameraRig)
             if not helper.use_preview_skin(character):
                 raise RuntimeError('Cannot display MHC authored skin')
-        data = _capture_template(u, preview, snapshot)
+        data = _capture_template(u, preview, snapshot, cid)
     manifest.parent.mkdir(parents=True, exist_ok=True)
     manifest.write_text(json.dumps(data, indent=2), encoding='utf-8')
     _TEMPLATES[key] = data
@@ -265,12 +325,18 @@ def _template(u, mh, character, cid, digest):
 def _stage_grooms(u, eas, cid, root, base_tags, set_tags):
     who = WHO.get(cid, cid)
     paths = []
+    required = {'groom'} | ({'brows'} if cid in ('me2026', 'lin') else set())
     for kind in ('groom', 'brows'):
+        if kind == 'brows' and kind not in required:
+            continue
         path = f'/Game/Blueprints/Characters/Imported/{cid}/{who}_{kind}'
         if not u.EditorAssetLibrary.does_asset_exist(path):
-            continue
+            raise FileNotFoundError('Required character Groom asset is missing: ' + path)
+        groom = u.load_asset(path)
+        if groom is None:
+            raise RuntimeError('Could not load character Groom asset: ' + path)
         actor = eas.spawn_actor_from_class(u.GroomActor, u.Vector())
-        actor.groom_component.set_groom_asset(u.load_asset(path))
+        actor.groom_component.set_groom_asset(groom)
         _attach_head(u, actor, root)
         actor.set_actor_label(root.get_actor_label() + '_' + kind)
         values = [x for x in base_tags if not x.startswith('actor:')] + [
@@ -281,61 +347,260 @@ def _stage_grooms(u, eas, cid, root, base_tags, set_tags):
 
 
 POSES = '/Game/Memory/Characters/Poses'
-POSE_ALIAS = {'stand_idle': 'stand', 'walk': 'stand', 'sit_laptop': 'sit_laptop', 'type': 'sit_type'}
+SEATED_IDLE_CLIPS = {'sit_chess_reach', 'sit_chess_listen', 'sit_read_book'}
+POSE_ALIAS = {
+    'stand_idle': 'stand', 'walk': 'stand', 'run': 'stand', 'stand_wait': 'stand',
+    'stand_sell': 'stand', 'cook': 'stand', 'cook_hectic': 'stand', 'wash_dishes': 'stand',
+    'sit_chess': 'sit', 'sit_drive': 'sit', 'sit_game': 'sit', 'sit_listen': 'sit',
+    'sit_look_up': 'sit', 'sit_talk': 'sit', 'sit_watch': 'sit', 'play_swing': 'sit',
+    'sit_text_under_table': 'sit_read', 'sit_headphones': 'sit', 'sit_laptop': 'sit_laptop',
+    'sit_video_call': 'sit_tablet', 'sit_browse': 'sit_tablet', 'type': 'sit_type',
+    'stand_look_up': 'stand_look', 'stand_point': 'stand_look', 'stand_talk': 'stand_look',
+    'stand_watch': 'stand_look',
+    'talk': 'stand_look', 'walk_phone': 'stand_phone', 'scan_pay': 'stand_phone',
+    'scan_bike': 'stand_phone',
+}
 
 
-def _assembled_bp(u, cid):
-    """Blueprint produced by Tools/char_assemble.py under /Game/MetaHumans/<id>/ (None if not assembled yet)."""
-    folder = f'/Game/MetaHumans/{cid}'
-    if not u.EditorAssetLibrary.does_directory_exist(folder):
-        return None
-    bps = sorted(a.split('.')[0] for a in u.EditorAssetLibrary.list_assets(folder, recursive=True)
-                 if a.split('/')[-1].startswith('BP_'))
-    return bps[0] if bps else None
+# Apply story direction only where the original generic poses were reused
+# for a different intent. Key by role because some faces appear repeatedly.
+UNIT01_GAZE = {
+    'u01a_s1': {'paul': 'sit_read_book', 'maria': 'sit_attentive_left', 'jason': 'sit_chess_reach', 'jack': 'sit_chess_listen'},
+    'u01a_s2': {'jason': 'sit_screen_level', 'jack': 'sit_phone_glance'},
+    'u01a_s3': {'executive_1': 'sit_attentive_right', 'executive_2': 'sit_converse',
+                'executive_3': 'sit_attentive_left', 'executive_5': 'sit_attentive_right'},
+    'u01a_s4': {'student_1': 'sit_screen_level', 'engineer_2': 'sit_screen_level'},
+    'u01a_s5': {'associate_0': 'sit_screen_level', 'associate_2': 'sit_screen_level',
+                'associate_4': 'sit_screen_level', 'associate_5': 'sit_attentive_left'},
+    'u01a_s6': {'friend_a': 'sit_converse', 'friend_b': 'sit_attentive_right'},
+    'u01a_s7': {'family_a': 'sit_attentive_left', 'family_b': 'sit_converse',
+                'driver': 'sit_screen_level', 'passenger': 'sit_attentive_right',
+                'colleague_a': 'sit_attentive_left', 'colleague_b': 'sit_attentive_right'},
+    'u01a_s8': {'paul': 'sit_upward', 'maria': 'sit_upward',
+                'jason': 'sit_attentive_left', 'jack': 'sit_attentive_right'},
+    'u01b_s2': {'pupil_1': 'sit_upward', 'pupil_2': 'sit_attentive_right'},
+    'u01b_s3': {'child_1': 'sit_screen_level', 'child_2': 'sit_attentive_left', 'child_3': 'sit_upward'},
+    'u01b_s4': {'sibling_1': 'sit_upward', 'sibling_2': 'sit_converse'},
+    'u01b_s5': {'worker_1': 'sit_screen_level', 'remote_worker': 'sit_screen_level'},
+    'u01b_s8': {'me': 'stand_upward'},
+    'u01c_s4': {'me': 'sit_attentive_left'},
+    'u01c_s5': {'me': 'stand_upward'},
+    'u01c_s6': {'me': 'sit_screen_level'},
+}
+
+
+def select_scene_pose(scene_id, role, authored_pose):
+    return UNIT01_GAZE.get(scene_id, {}).get(role, authored_pose)
+
+
+def refresh_character_pose(u, actors):
+    """Refresh MetaHuman face and clothing meshes after editor-only pose evaluation."""
+    for actor in actors:
+        for component in actor.get_components_by_class(u.SkeletalMeshComponent):
+            component.set_update_animation_in_editor(True)
+
+def freeze_face_meshes(u, actors):
+    """Disable the face graph before applying the same authored pose as the body."""
+    for actor in actors:
+        for component in actor.get_components_by_class(u.SkeletalMeshComponent):
+            mesh=component.get_skeletal_mesh_asset()
+            if not mesh or not any(part in str(mesh.get_name()) for part in ('FaceMesh', 'SK_Face')):
+                continue
+            component.set_editor_property('anim_class',None)
+            component.set_editor_property('animation_mode',u.AnimationMode.ANIMATION_SINGLE_NODE)
+            component.set_update_animation_in_editor(True)
 
 
 def _apply_pose(u, root, pose):
-    """Play the authored one-frame pose (Tools/props/pose_author.py) on the body; the MetaHuman face AnimBP copies
-    the head from the body. Editor-time update is on so SceneCapture stills and the showcase film see the pose."""
+    """Apply one authored pose to the body and its face so stills cannot split the head from the neck."""
     name = POSE_ALIAS.get(pose, pose)
     path = f'{POSES}/A_MH_{name}'
     if not u.EditorAssetLibrary.does_asset_exist(path):
-        path = f'{POSES}/A_MH_sit' if pose.startswith('sit') else f'{POSES}/A_MH_stand'
+        raise FileNotFoundError('Required character pose is missing: ' + path)
     anim = u.load_asset(path)
-    bodies = [c for c in root.get_components_by_class(u.SkeletalMeshComponent) if 'body' in str(c.get_name()).lower()]
+    freeze_face_meshes(u,[root])
+    components = [c for c in root.get_components_by_class(u.SkeletalMeshComponent)
+                  if c.get_skeletal_mesh_asset()]
+    bodies = [c for c in components if 'body' in str(c.get_name()).lower()]
     if not bodies and hasattr(root, 'skeletal_mesh_component'):      # MHC snapshot: the root actor IS the body
         bodies = [root.skeletal_mesh_component]
-    for body in bodies[:1]:
-        if not u.WordQuestCharacterStagingLibrary.evaluate_preview_pose(body,anim):
-            raise RuntimeError('Pose skeleton incompatible or evaluation failed: '+path)
-    return path if bodies else None
+    if not bodies:
+        raise RuntimeError('Character has no skeletal body to pose: ' + root.get_path_name())
+    pose_components = list(bodies[:1])
+    pose_components.extend(c for c in components if 'FaceMesh' in str(c.get_skeletal_mesh_asset().get_name()))
+    for component in pose_components:
+        if not u.WordQuestCharacterStagingLibrary.evaluate_preview_pose(component,anim):
+            raise RuntimeError('Pose skeleton incompatible or evaluation failed: '+path+' on '+str(component.get_name()))
+    refresh_character_pose(u,[root])
+    if name in SEATED_IDLE_CLIPS:
+        if anim.get_play_length() < 2.0:
+            raise RuntimeError('坐姿动画缺少完整循环：' + path)
+        for component in pose_components:
+            component.override_animation_data(anim, True, True, 0., 1.)
+            component.stop()
+            component.set_update_animation_in_editor(False)
+    return path
 
 
-def stage_people(u, eas, scene, world_cm, tags=None, strict=True):
-    """Build persistent actor snapshots. Return evidence; never save author assets.
+def _apply_snapshot_face_pose(u, actor, pose):
+    """Pose a face snapshot in body-root space; face geometry is not a head-bone attachment."""
+    path = f'{POSES}/A_MH_{POSE_ALIAS.get(pose, pose)}'
+    if not u.EditorAssetLibrary.does_asset_exist(path):
+        raise FileNotFoundError('Required character face pose is missing: ' + path)
+    anim = u.load_asset(path)
+    components = [c for c in actor.get_components_by_class(u.SkeletalMeshComponent)
+                  if c.get_skeletal_mesh_asset() and 'Face' in str(c.get_skeletal_mesh_asset().get_name())]
+    if len(components) != 1:
+        raise RuntimeError('Expected exactly one face snapshot mesh: ' + actor.get_path_name())
+    freeze_face_meshes(u, [actor])
+    if not u.WordQuestCharacterStagingLibrary.evaluate_preview_pose(components[0], anim):
+        raise RuntimeError('Pose skeleton incompatible or evaluation failed: '+path+' on '+str(actor.get_path_name()))
+    refresh_character_pose(u, [actor])
+    return path
+
+
+def share_snapshot_torso_pose(u, body, face, actor_id):
+    """Keep the neck, clavicles and chest on the same component-space pose."""
+    common = ('spine_05', 'clavicle_l', 'clavicle_r', 'neck_01', 'neck_02', 'head')
+    anchors = [bone for bone in common
+               if body.get_bone_index(bone) >= 0 and face.get_bone_index(bone) >= 0]
+    if 'head' not in anchors or 'neck_01' not in anchors or len(anchors) < 3:
+        raise RuntimeError(f'脸和身体缺少接缝处的公共骨骼：{actor_id}/{anchors}')
+    face.set_editor_property('anim_class', None)
+    face.set_leader_pose_component(body, True, False)
+    errors = [(face.get_socket_location(bone) - body.get_socket_location(bone)).length()
+              for bone in anchors]
+    residual = max(errors)
+    if residual > .5:
+        raise RuntimeError(f'颈肩公共骨骼尚未对齐：{actor_id}，误差 {residual:.2f} cm')
+    return residual
+
+
+def refresh_scene_characters(u, actors, scene_id):
+    """Pose saved actors and align the independently evaluated face to its body."""
+    selected = [actor for actor in actors if actor.actor_has_tag('set:' + scene_id)]
+
+    def identity(actor, prefix):
+        return next((str(tag)[len(prefix):] for tag in actor.tags
+                     if str(tag).startswith(prefix)), None)
+
+    faces = {}
+    for part in selected:
+        if not part.actor_has_tag('memory_face'):
+            continue
+        instance = identity(part, 'instance:')
+        if not instance:
+            # Older saved sets lack instance tags on faces. Migrate using
+            # their stored parent actor, never by model name or proximity.
+            parent = part.get_attach_parent_actor()
+            if (parent is None or not parent.actor_has_tag('set:' + scene_id)
+                    or identity(parent, 'character:') != identity(part, 'character:')):
+                raise RuntimeError(f'脸部缺少已保存的演员归属：{scene_id}/{part.get_actor_label()}')
+            instance = identity(parent, 'actor:')
+            if instance:
+                part.set_editor_property('tags', [*part.tags, u.Name('instance:' + instance)])
+        if not instance or instance in faces:
+            raise RuntimeError(f'脸部缺少唯一演员标识：{scene_id}/{instance}')
+        faces[instance] = part
+
+    from textbook_hair_fit import (
+        FIT_TAG, GROOM_FITS, SCALP_TAG, SCALP_STYLES, bind_complete_style, fit_snapshot_hair, install_mei_style,
+    )
+    hair = {}
+    for part in selected:
+        if not part.actor_has_tag('character_part:groom'):
+            continue
+        owner = part.get_attach_parent_actor()
+        if owner and (part.actor_has_tag(FIT_TAG) or part.actor_has_tag(SCALP_TAG)):
+            owner = owner.get_attach_parent_actor()
+        instance = identity(owner, 'actor:') if owner else None
+        if not instance or instance in hair:
+            raise RuntimeError(f'发型缺少唯一的角色父级：{scene_id}/{part.get_actor_label()}')
+        hair[instance] = part
+
+    aligned = []
+    for actor in selected:
+        role = identity(actor, 'actor:')
+        if not role:
+            continue
+        character = identity(actor, 'character:')
+        pose = select_scene_pose(scene_id, role, identity(actor, 'pose:') or 'stand')
+        if character in WARDROBE_MATERIALS:
+            _apply_authored_wardrobe(u, actor, character)
+        _apply_pose(u, actor, pose)
+        if not actor.actor_has_tag('source:MHC_snapshot'):
+            continue
+        face = faces.pop(role, None)
+        if face is None or identity(face, 'character:') != character:
+            raise RuntimeError(f'找不到属于该演员的脸部：{scene_id}/{role}')
+        face.detach_from_actor(u.DetachmentRule.KEEP_WORLD)
+        _attach(u, face, actor)
+        face.set_actor_location(actor.get_actor_location(), False, False)
+        face.set_actor_rotation(actor.get_actor_rotation(), False)
+        face.set_actor_scale3d(actor.get_actor_scale3d())
+        body_mesh = actor.skeletal_mesh_component
+        face_mesh = face.skeletal_mesh_component
+        if scene_id.startswith('u01'):
+            residual = share_snapshot_torso_pose(u, body_mesh, face_mesh, f'{scene_id}/{role}')
+            report = {'role': role, 'pose': pose, 'pose_source': 'body_leader', 'residual_cm': residual}
+        else:
+            _apply_snapshot_face_pose(u, face, pose)
+            if any(mesh.get_bone_index('head') < 0 for mesh in (body_mesh, face_mesh)):
+                raise RuntimeError(f'头部骨骼缺失：{scene_id}/{role}')
+            delta = body_mesh.get_socket_location('head') - face_mesh.get_socket_location('head')
+            face.set_actor_location(face.get_actor_location() + delta, False, False)
+            residual = (body_mesh.get_socket_location('head') - face_mesh.get_socket_location('head')).length()
+            if residual > .5:
+                raise RuntimeError(f'脸部对齐失败：{scene_id}/{role}，残差 {residual:.2f} cm')
+            report = {'role': role, 'pose': pose, 'offset_cm': delta.length(), 'residual_cm': residual}
+        if character in GROOM_FITS:
+            groom = hair.pop(role, None)
+            if groom is None:
+                raise RuntimeError(f'未找到演员发型：{scene_id}/{role}')
+            if scene_id.startswith('u01') and character == 'mei':
+                report['hair_fit'] = install_mei_style(u, groom, face)
+            elif scene_id.startswith('u01') and character in SCALP_STYLES:
+                report['hair_fit'] = bind_complete_style(u, groom, face, character)
+            else:
+                report['hair_fit'] = fit_snapshot_hair(u, groom, face, character)
+        aligned.append(report)
+    if faces:
+        raise RuntimeError(f'场景存在无法归属的脸部：{scene_id}/{sorted(faces)}')
+    refresh_character_pose(u, selected)
+    return aligned
+
+
+def stage_people(u, eas, scene, world_cm, tags=None):
+    """Build persistent actor snapshots and fail on any missing or invalid character asset.
 
     ``world_cm(scene, local_position)`` is the builder's existing conversion.
-    A failure leaves a TargetPoint with explicit missing tags, never a cylinder.
+    No proxy actor is created when character staging fails.
     """
     report = {'scene': scene['id'], 'people': [], 'errors': []}
     mh = None
     for index, person in enumerate(scene.get('people', [])):
-        cid, standin = resolve_cast(person)
-        # prefer the assembled MetaHuman (Tools/char_assemble.py, rigged: face follows the posed body), then the
-        # older project BP, then the static MHC snapshot
-        bp = _assembled_bp(u, cid) or f'/Game/Blueprints/Characters/BP_{cid}'
+        cid = resolve_cast(person)
+        hero_bp = cid in ASSEMBLED_HERO_BLUEPRINTS
+        bp = ASSEMBLED_HERO_BLUEPRINTS.get(cid, '')
+        if scene['id'] == 'u01a_s1' and cid in OFFLINE_DAY_CAST_BLUEPRINTS:
+            bp = OFFLINE_DAY_CAST_BLUEPRINTS[cid]
         cls = u.load_class(None, bp + '.' + bp.split('/')[-1] + '_C') if u.EditorAssetLibrary.does_asset_exist(bp) else None
         if cls and hasattr(u, 'WordQuestAnimationPreview') and isinstance(u.get_default_object(cls), u.WordQuestAnimationPreview):
             cls = None
-        source = 'BP' if cls else 'MHC_snapshot'
-        base_tags = person_tags(scene, person, cid, source, standin)
+        source = 'AssembledHeroBP' if hero_bp else ('BP' if cls else 'MHC_snapshot')
+        base_tags = person_tags(scene, person, cid, source)
         record = {'role': person['role'], 'character': cid, 'source': source,
-                  'standin': standin, 'requested_pose': person.get('pose', 'stand'),
-                  'needs_rig': cls is None, 'source_asset': bp, 'snapshot_assets': [], 'grooms': []}
+                  'requested_pose': person.get('pose', 'stand'),
+                  'needs_rig': cls is None and not hero_bp, 'source_asset': bp, 'snapshot_assets': [], 'grooms': []}
         root = None
+        parts = []
         try:
+            if bp and not cls:
+                raise RuntimeError('Assembled character Blueprint unavailable: ' + bp)
             if cls:
                 root = eas.spawn_actor_from_class(cls, u.Vector(*world_cm(scene, person['pos'])))
+                if cid in WARDROBE_MATERIALS:
+                    record['wardrobe_materials'] = _apply_authored_wardrobe(u, root, cid)
                 _set_tags(u, root, base_tags, tags)
             else:
                 owned, digest = source_signature(cid)
@@ -356,6 +621,12 @@ def stage_people(u, eas, scene, world_cm, tags=None, strict=True):
                 root.set_actor_label(f"ACTOR_{scene['id']}_{index:02d}_{person['role']}")
                 record['grooms'] = _stage_grooms(u, eas, cid, root, base_tags, tags)
                 record['pose_asset'] = _apply_pose(u, root, person.get('pose', 'stand'))   # after head attachments
+                for part in parts:
+                    if part is not root and part.actor_has_tag('memory_face'):
+                        part.set_actor_location(root.get_actor_location(), False, False)
+                        part.set_actor_rotation(root.get_actor_rotation(), False)
+                        part.set_actor_scale3d(root.get_actor_scale3d())
+                        record['pose_asset'] = _apply_snapshot_face_pose(u, part, person.get('pose', 'stand'))
             root.set_actor_label(f"ACTOR_{scene['id']}_{index:02d}_{person['role']}")
             if cls:
                 record['pose_asset'] = _apply_pose(u, root, person.get('pose', 'stand'))
@@ -371,10 +642,6 @@ def stage_people(u, eas, scene, world_cm, tags=None, strict=True):
                 # never leave a half-staged person behind: failed BPs used to pile up at the set origin
                 # (two heads / four arms in the 11-02 review)
                 eas.destroy_actor(root)
-            marker = eas.spawn_actor_from_class(u.TargetPoint, u.Vector(*world_cm(scene, person['pos'])))
-            marker.set_actor_label(f"MISSING_PERSON_{scene['id']}_{index:02d}_{person['role']}")
-            _set_tags(u, marker, base_tags + ['needs_final_character', 'character_staging_failed'], tags)
-            if strict:
-                raise RuntimeError(error) from exc
+            raise RuntimeError(error) from exc
         report['people'].append(record)
     return report

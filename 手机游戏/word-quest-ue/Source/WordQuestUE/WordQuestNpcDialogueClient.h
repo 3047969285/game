@@ -32,7 +32,7 @@ private:
  bool StartRequest(bool Repair);
  void Receive(const TArray<uint8>& Data,uint64 Ticket);
  void Complete(bool bSuccess,int32 HttpCode,uint64 Ticket);
- void Fallback(const FString& Code);
+ void Fail(const FString& Code);
  void Publish();
  void SaveMemory();
  void SettleBudget();
@@ -40,13 +40,13 @@ private:
  FString Role,Scene,DisplayName,SystemPrompt,State=TEXT("unconfigured"),VisibleText,PlayerTurn;
  FString Secret,RepairReply;
  TArray<FString> TargetWords,TurnFocus;
- TArray<FString> FallbackLines,Suggestions;
+ TArray<FString> Suggestions;
  TArray<TPair<FString,FString>> History;
  FWordQuestNpcSseDecoder Decoder;
  TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> Request;
  FTimerHandle Deadline;
  uint64 Generation=0;
  double Started=0,FirstTokenMs=-1,FirstVisibleMs=-1;
- int32 LastTokens=0,ReservedTokens=0,HistoryRounds=6,FallbackIndex=0,RetryCount=0,TurnIndex=0;
+ int32 LastTokens=0,ReservedTokens=0,HistoryRounds=6,RetryCount=0,TurnIndex=0;
  bool bBusy=false,bConfigured=false,bUsageKnown=false;
 };

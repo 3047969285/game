@@ -13,3 +13,9 @@ Build/
 *.suo
 *.xcodeproj
 *.xcworkspace
+
+# Local editor and Python artifacts
+.DS_Store
+__pycache__/
+.pytest_cache/
+*.py[cod]

@@ -285,15 +285,20 @@ def editor_main(u):
                         role = "Normal"
                         texture.set_editor_property("srgb", False)
                         texture.set_editor_property("compression_settings", u.TextureCompressionSettings.TC_NORMALMAP)
+                        texture.set_editor_property("lod_group", u.TextureGroup.TEXTUREGROUP_WORLD_NORMAL_MAP)
                     elif any(s in token for s in ("_arm", "occlusionroughnessmetallic", "orm")):
                         role = "ARM"
                         texture.set_editor_property("srgb", False)
                         texture.set_editor_property("compression_settings", u.TextureCompressionSettings.TC_MASKS)
+                        texture.set_editor_property("lod_group", u.TextureGroup.TEXTUREGROUP_WORLD)
                     elif any(s in token for s in ("diff", "diffuse", "basecolor", "base_color", "color")):
                         role = "BaseColor"
                         texture.set_editor_property("srgb", True)
+                        texture.set_editor_property("compression_settings", u.TextureCompressionSettings.TC_DEFAULT)
+                        texture.set_editor_property("lod_group", u.TextureGroup.TEXTUREGROUP_WORLD)
                     else:
                         continue
+                    texture.set_editor_property("mip_gen_settings", u.TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP)
                     u.EditorAssetLibrary.save_loaded_asset(texture)
                     by_role.setdefault(role, texture)
                 imported_textures[name] = by_role
@@ -352,31 +357,7 @@ def editor_main(u):
                     assets = [u.load_asset(p) for p in u.EditorAssetLibrary.list_assets(folder, recursive=True, include_folder=False)]
                     cubes = [asset for asset in assets if asset and isinstance(asset, u.TextureCube) and name.lower() in asset.get_name().lower()]
                 if not cubes:
-                    latlong = [asset for asset in assets if asset and isinstance(asset, u.Texture2D) and name.lower() in asset.get_name().lower()]
-                    if not latlong:
-                        raise RuntimeError("Interchange produced neither TextureCube nor HDR Texture2D; imported=" + repr(paths))
-                    texture = latlong[0]
-                    texture.set_editor_property("srgb", False)
-                    texture.set_editor_property("compression_settings", u.TextureCompressionSettings.TC_HDR)
-                    u.EditorAssetLibrary.save_loaded_asset(texture)
-                    fallback_id = "urban_courtyard" if name == "urban_street_01" else None
-                    fallback_path = None
-                    if fallback_id:
-                        fallback_source = source_path(manifest[fallback_id])
-                        fallback_path = "/Game/PolyHaven/HDRI/" + fallback_source.stem
-                        fallback_cube = u.load_asset(fallback_path)
-                        if not isinstance(fallback_cube, u.TextureCube):
-                            fallback_path = None
-                    if not fallback_path:
-                        raise RuntimeError("Interchange produced a 2D equirectangular HDR with no valid TextureCube fallback")
-                    texture_path = texture.get_path_name().split(".")[0]
-                    report["items"][name] = {
-                        "type": "hdri_2d_with_cubemap_fallback", "source": str(source.relative_to(ROOT)),
-                        "assets": paths, "asset": texture_path, "cubemap_asset": fallback_path,
-                    }
-                    report["warnings"].append({"name": name, "warning": "UE 5.8 Interchange kept this source as Texture2D; the daylight SkyLight uses the CC0 urban_courtyard cubemap."})
-                    log(f"hdri {name}: imported as Texture2D; cubemap fallback={fallback_path}")
-                    continue
+                    raise RuntimeError("Interchange did not produce the required TextureCube; imported=" + repr(paths))
                 cube = cubes[0]
                 cube.set_editor_property("srgb", False)
                 cube.set_editor_property("compression_settings", u.TextureCompressionSettings.TC_HDR)
@@ -505,21 +486,8 @@ def editor_main(u):
             record = report["items"].get(name, {})
             if record.get("type") == "hdri":
                 data["hdris_imported"][name] = record["asset"]
-            elif record.get("cubemap_asset"):
-                data["hdris_imported"][name] = record["cubemap_asset"]
             else:
-                source = source_path(item)
-                existing = u.load_asset("/Game/PolyHaven/HDRI/" + source.stem)
-                if isinstance(existing, u.TextureCube):
-                    data["hdris_imported"][name] = existing.get_path_name().split(".")[0]
-                elif name == "urban_street_01":
-                    # The 2D HDR remains imported and usable as source art; use
-                    # the nearest daylight cubemap for SkyLight until UE imports it as a cube.
-                    courtyard = source_path(manifest["urban_courtyard"])
-                    fallback = u.load_asset("/Game/PolyHaven/HDRI/" + courtyard.stem)
-                    if isinstance(fallback, u.TextureCube):
-                        data["hdris_imported"][name] = fallback.get_path_name().split(".")[0]
-                        report["warnings"].append({"name": name, "warning": "SkyLight uses urban_courtyard TextureCube fallback; source HDR imported as Texture2D."})
+                raise RuntimeError(f"Required imported TextureCube missing for HDRI {name}")
 
         clutter_ids = data.get("clutter_polyhaven", [])
         clutter_ids = clutter_ids.values() if isinstance(clutter_ids, dict) else clutter_ids

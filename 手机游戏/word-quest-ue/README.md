@@ -1,30 +1,34 @@
-# Word Quest UE5 · 大学英语读写3
+# Word Quest UE
 
-「大学英语读写3」学习软件的 Unreal Engine 5.8 客户端（先做读写3，四六级暂不接入）。
+《大学英语读写3》沉浸式学习游戏，当前工程使用 Unreal Engine 5.9，目标平台为 macOS。
 
-## 状态
+## 开发与启动
 
-当前唯一客户端是本 UE5.8 工程；旧 Web 客户端已退役。数据、剧情、角色与场景迁移持续推进，任务进度见 `Docs/tasks/STATUS.md`。
+本工程以源码形式保留。首次打开前，在工程根目录通过项目锁编译编辑器模块。构建和启动共用同一个锁。引擎安装目录不同的机器可以调整 `WQ_ENGINE`。
 
-所有编辑器启动、导入、渲染及 C++ 编译必须遵守 `Docs/tasks/ue-run-rules.md`，通过共享锁运行。例如：
-
-```bash
-UE_LOCK_WHO=codex Tools/run_ue_serial.sh \
-  "/Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" \
-  "$PWD/WordQuestUE.uproject"
+```sh
+WQ_ENGINE="/Volumes/Games/Game-Engine/UE_5.9"
+UE_LOCK_WHO=local Tools/run_ue_serial.sh "$WQ_ENGINE/Engine/Build/BatchFiles/Mac/Build.sh" \
+  WordQuestUEEditor Mac Development "-project=$PWD/WordQuestUE.uproject" \
+  -NoPCH -MaxParallelActions=2 -NoHotReloadFromIDE
+UE_LOCK_WHO=local Tools/run_ue_serial.sh \
+  "$WQ_ENGINE/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" \
+  "$PWD/WordQuestUE.uproject" -log
 ```
 
-## 目录
+默认地图由 `Config/DefaultEngine.ini` 指定。要从 2090 回忆序幕试玩，在编辑器中打开 `/Game/Maps/L_Opening2090` 并按 Play。
 
-- `Config/`：引擎/游戏/输入配置（Lumen、虚拟阴影、宏曝光关闭、Enhanced Input）
-- `Tools/bootstrap_project.py`：编辑器 Python 脚本，创建 `/Game/Maps/L_Main` 并导入
-  `public/models/heroes/*.glb`（来自 Blender 英雄流水线）
-- `Docs/ue5-migration-plan.md`：从 Three.js 客户端迁移的功能清单与里程碑
+## 工程目录
 
-## 数据来源
+| 路径 | 用途 |
+| --- | --- |
+| `WordQuestUE.uproject`、`Config/` | UE 版本、插件、默认地图与项目配置 |
+| `Source/` | C++ 游戏逻辑、编辑器及游戏目标 |
+| `Content/` | 可编辑的 UE 地图、蓝图、人物、材质、音频，以及运行时读取的教材和场景数据 |
+| `SourceArt/` | Blender/UE 重建所需的模型、贴图、动作及导入源数据 |
+| `Tools/` | 导入、教材数据转换、关卡搭建与可复用的验收工具源码 |
+| `Docs/` | 需求、数据契约、架构、制作规范及第三方许可 |
 
-学习数据仍由 `手机游戏/word-quest`（Python 数据工程）与
-`手机游戏/word-quest-game/public/data` 生成；UE5 端通过 `Tools/import_data.py`
-把 JSON 导入 UE。旧目录仅为源资料，已移除 Web 入口和运行环境。剧情权威数据为 `Content/Data/memory/acts.json`；`python3 Tools/data_export_acts.py --check` 无需 Node 即可校验。
+教材场景由 `Tools/build_textbook_scene.py --unit N` 读取 `Content/Data/memory/textbook_scenes/` 并生成 `/Game/Memory/Scenes/Uxx/L_Uxx_A/B/C`。生成的截图、报告和诊断记录放在 `Saved/`。编译产物为 `Binaries/` 和 `Intermediate/`，缓存位于 `DerivedDataCache/`。玩家笔记和对话状态放在 `Saved/Player/`。
 
-退役范围和验证见 `Docs/web-retirement.md`。
+[运行时架构](Docs/architecture/technical-architecture.md) · [Mac 切片需求](Docs/requirements/mac-learning-slice.md) · [制作规范](Docs/standards/game-production-standard.md) · [UE 串行运行规则](Docs/tasks/ue-run-rules.md) · [素材许可](Docs/licenses/third-party-assets.md)

@@ -51,9 +51,6 @@ def get_or_create_datatable(row_struct):
 def import_rows(dt, row_struct):
     ok = unreal.DataTableFunctionLibrary.fill_data_table_from_csv_file(dt, str(CSV_PATH), row_struct)
     log(f"fill_data_table_from_csv_file -> {ok}")
-    if not ok:
-        ok = dt.fill_from_csv_file(str(CSV_PATH))
-        log(f"fallback dt.fill_from_csv_file -> {ok}")
     unreal.EditorAssetLibrary.save_loaded_asset(dt)
     return ok
 

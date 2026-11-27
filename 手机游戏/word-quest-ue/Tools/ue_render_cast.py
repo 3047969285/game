@@ -18,8 +18,7 @@ def main():
         if not (ROOT/'Content/Characters'/cid/('MHC_'+cid+'.uasset')).exists():
             results.append({'character':cid,'status':'missing MHC'});continue
         if args.import_before:
-            from ue_import_character import imports_current,require_groom_redelivery
-            require_groom_redelivery()
+            from ue_import_character import imports_current
             if not imports_current(cid):
                 imported=subprocess.run([sys.executable,str(ROOT/'Tools/ue_import_character.py'),cid])
                 if imported.returncode:

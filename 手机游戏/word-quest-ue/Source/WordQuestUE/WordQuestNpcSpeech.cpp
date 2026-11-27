@@ -21,21 +21,17 @@ bool WordQuestNpcSpeech::ConfigureChannel(UTextToSpeechEngineSubsystem* TTS,FNam
  if(TTS->DoesChannelExist(Channel))TTS->RemoveChannel(Channel);
 #if PLATFORM_MAC
  auto Factory=MakeMacFactory(Settings,Report);
- if(Factory.IsValid())
- {
-  auto Previous=ITextToSpeechModule::Get().GetCustomFactory();
-  ITextToSpeechModule::Get().SetCustomFactory(Factory.ToSharedRef());
-  TTS->AddCustomChannel(Channel);
-  // Restore another plugin's factory. When none existed, our last factory is safe:
-  // channels already hold their own independent native synthesizer and settings.
-  if(Previous.IsValid())ITextToSpeechModule::Get().SetCustomFactory(Previous.ToSharedRef());
-  if(!TTS->DoesChannelExist(Channel)){Report=TEXT("native_channel_failed");return false;}
-  TTS->ActivateChannel(Channel);TTS->SetVolumeOnChannel(Channel,.85f);
-  return true;
- }
+ if(!Factory.IsValid())return false;
+ auto Previous=ITextToSpeechModule::Get().GetCustomFactory();
+ ITextToSpeechModule::Get().SetCustomFactory(Factory.ToSharedRef());
+ TTS->AddCustomChannel(Channel);
+ if(Previous.IsValid())ITextToSpeechModule::Get().SetCustomFactory(Previous.ToSharedRef());
+ if(!TTS->DoesChannelExist(Channel)){Report=TEXT("native_channel_failed");return false;}
+ TTS->ActivateChannel(Channel);TTS->SetVolumeOnChannel(Channel,.85f);
+ return true;
+#else
+ Report=TEXT("named_voice_unavailable_on_platform");return false;
 #endif
- TTS->AddDefaultChannel(Channel);TTS->ActivateChannel(Channel);TTS->SetRateOnChannel(Channel,Settings.NormalizedRate());TTS->SetVolumeOnChannel(Channel,.85f);
- Report=TEXT("platform_default_fallback: named_voice_and_pitch_unavailable");return TTS->DoesChannelExist(Channel);
 }
 TArray<FString> WordQuestNpcSpeech::InstalledVoices()
 {

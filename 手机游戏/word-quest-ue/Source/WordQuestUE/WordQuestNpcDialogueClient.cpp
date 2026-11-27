@@ -61,9 +61,9 @@ namespace
    }
   }
   Key.TrimStartAndEndInline();Base.TrimStartAndEndInline();
-  if(Base.IsEmpty())Base=TEXT("https://api.deepseek.com");while(Base.EndsWith(TEXT("/")))Base.LeftChopInline(1);
+  while(Base.EndsWith(TEXT("/")))Base.LeftChopInline(1);
   const bool LocalMock=Base.StartsWith(TEXT("http://127.0.0.1:"))&&Key==TEXT("mock-local-only");
-  return !Key.IsEmpty()&&!Key.Contains(TEXT("\r"))&&!Key.Contains(TEXT("\n"))&&!Base.Contains(TEXT("@"))&&!Base.Contains(TEXT("?"))&&!Base.Contains(TEXT("#"))&&(Base.StartsWith(TEXT("https://"))||LocalMock);
+  return !Key.IsEmpty()&&!Base.IsEmpty()&&!Model.IsEmpty()&&!Key.Contains(TEXT("\r"))&&!Key.Contains(TEXT("\n"))&&!Base.Contains(TEXT("@"))&&!Base.Contains(TEXT("?"))&&!Base.Contains(TEXT("#"))&&(Base.StartsWith(TEXT("https://"))||LocalMock);
 #endif
  }
 }
@@ -75,9 +75,7 @@ bool UWordQuestNpcDialogueClient::Configure(const FString& InRole,const FString&
  auto Persona=ReadJson(FPaths::ProjectContentDir()/TEXT("Data/npc/personas")/(Role+TEXT(".json")));
  FString Template;if(!Persona||!FFileHelper::LoadFileToString(Template,*(FPaths::ProjectContentDir()/TEXT("Data/npc/prompts/system_template.md"))))return false;
  if(StringField(Persona,TEXT("role"))!=Role){State=TEXT("persona_role_mismatch");return false;}
- const TArray<TSharedPtr<FJsonValue>>* Lines=nullptr;FallbackLines.Reset();
- if(Persona->TryGetArrayField(TEXT("fallback_lines"),Lines))for(const auto& Line:*Lines)if(Line->Type==EJson::String&&!Line->AsString().TrimStartAndEnd().IsEmpty())FallbackLines.Add(Line->AsString().Left(1200));
- DisplayName=StringField(Persona,TEXT("display_name"));if(DisplayName.IsEmpty()||FallbackLines.IsEmpty()){State=TEXT("persona_incomplete");return false;}
+ DisplayName=StringField(Persona,TEXT("display_name"));if(DisplayName.IsEmpty()){State=TEXT("persona_incomplete");return false;}
  // Include the entire data contract even when a template uses unfamiliar placeholders.
  auto Expand=[&](const FString& Name,const FString& Value){Template.ReplaceInline(*(TEXT("{{")+Name+TEXT("}}")),*Value);};
  auto ObjectField=[](const TSharedPtr<FJsonObject>& Object,const FString& Name){const TSharedPtr<FJsonObject>* Value=nullptr;return Object&&Object->TryGetObjectField(Name,Value)?*Value:TSharedPtr<FJsonObject>();};
@@ -121,17 +119,17 @@ bool UWordQuestNpcDialogueClient::Submit(const FString& Input)
 }
 bool UWordQuestNpcDialogueClient::StartRequest(bool Repair)
 {
- const float Remaining=8.f-float(FPlatformTime::Seconds()-Started);if(Remaining<=.05f){Fallback(TEXT("timeout"));return false;}
+ const float Remaining=8.f-float(FPlatformTime::Seconds()-Started);if(Remaining<=.05f){Fail(TEXT("timeout"));return false;}
  Decoder=FWordQuestNpcSseDecoder();LastTokens=0;bUsageKnown=false;
- FString Base,Model;if(!ReadCredentials(Secret,Base,Model)){Fallback(TEXT("credentials_unavailable"));return false;}
+ FString Base,Model;if(!ReadCredentials(Secret,Base,Model)){Fail(TEXT("credentials_unavailable"));return false;}
  PlayerTurn=Safe(PlayerTurn);
  TArray<TSharedPtr<FJsonValue>> Messages;
  auto Add=[&](const FString& Who,const FString& Text){auto M=MakeShared<FJsonObject>();M->SetStringField(TEXT("role"),Who);M->SetStringField(TEXT("content"),Safe(Text));Messages.Add(MakeShared<FJsonValueObject>(M));};
  FString Prompt=SystemPrompt;Prompt.ReplaceInline(TEXT("{{focus_words}}"),*FString::Join(TurnFocus,TEXT(", ")));Prompt.ReplaceInline(TEXT("{{other_words}}"),*FString::Join(TargetWords,TEXT(", ")));Add(TEXT("system"),Prompt);for(const auto& Turn:History){Add(TEXT("user"),Turn.Key);Add(TEXT("assistant"),Turn.Value);}Add(TEXT("user"),PlayerTurn+TEXT("\n\nReply in character in 1–3 sentences. End with exactly one final line: @@META {\"used_words\":[],\"correction\":null,\"suggested_replies\":[\"first reply\",\"second reply\",\"third reply\"]}."));
  if(Repair){Add(TEXT("assistant"),RepairReply);Add(TEXT("user"),TEXT("Repeat the reply in character. Use the focus words naturally. Finish with exactly one final line: @@META {\"used_words\":[],\"correction\":null,\"suggested_replies\":[\"first reply\",\"second reply\",\"third reply\"]}. Correct any unsupported claim about knowing the future."));}
- auto Body=MakeShared<FJsonObject>();if(Model.IsEmpty())Model=TEXT("deepseek-chat");Body->SetStringField(TEXT("model"),Model);Body->SetBoolField(TEXT("stream"),true);Body->SetNumberField(TEXT("max_tokens"),OutputLimit);Body->SetArrayField(TEXT("messages"),Messages);auto Options=MakeShared<FJsonObject>();Options->SetBoolField(TEXT("include_usage"),true);Body->SetObjectField(TEXT("stream_options"),Options);
+ auto Body=MakeShared<FJsonObject>();Body->SetStringField(TEXT("model"),Model);Body->SetBoolField(TEXT("stream"),true);Body->SetNumberField(TEXT("max_tokens"),OutputLimit);Body->SetArrayField(TEXT("messages"),Messages);auto Options=MakeShared<FJsonObject>();Options->SetBoolField(TEXT("include_usage"),true);Body->SetObjectField(TEXT("stream_options"),Options);
  const FString Payload=ToJson(Body);ReservedTokens=(FTCHARToUTF8(*Payload).Length()+2)/3+OutputLimit+128;
- const FString BKey=BudgetKey(this,Scene);if(SceneSpent.FindOrAdd(BKey)+ReservedTokens>BudgetLimit){ReservedTokens=0;Fallback(TEXT("scene_budget_exhausted"));return false;}SceneSpent.FindOrAdd(BKey)+=ReservedTokens;
+ const FString BKey=BudgetKey(this,Scene);if(SceneSpent.FindOrAdd(BKey)+ReservedTokens>BudgetLimit){ReservedTokens=0;Fail(TEXT("scene_budget_exhausted"));return false;}SceneSpent.FindOrAdd(BKey)+=ReservedTokens;
  Request=FHttpModule::Get().CreateRequest();Request->SetURL(Base+TEXT("/chat/completions"));Request->SetVerb(TEXT("POST"));Request->SetHeader(TEXT("Content-Type"),TEXT("application/json"));Request->SetHeader(TEXT("Authorization"),TEXT("Bearer ")+Secret);Request->SetContentAsString(Payload);Request->SetTimeout(Remaining);Request->SetDelegateThreadPolicy(EHttpRequestDelegateThreadPolicy::CompleteOnGameThread);
  const uint64 Ticket=++Generation;TWeakObjectPtr<UWordQuestNpcDialogueClient> Weak(this);
  Request->SetResponseBodyReceiveStreamDelegateV2(FHttpRequestStreamDelegateV2::CreateLambda([Weak,Ticket](void* Ptr,int64& Length)
@@ -141,13 +139,13 @@ bool UWordQuestNpcDialogueClient::StartRequest(bool Repair)
  }));
  Request->OnProcessRequestComplete().BindLambda([Weak,Ticket](FHttpRequestPtr Req,FHttpResponsePtr Response,bool Success){if(auto* Self=Weak.Get())Self->Complete(Success,Response.IsValid()?Response->GetResponseCode():0,Ticket);});
  bBusy=true;State=TEXT("streaming");
- if(auto* World=GetWorld())World->GetTimerManager().SetTimer(Deadline,FTimerDelegate::CreateWeakLambda(this,[this,Ticket](){if(bBusy&&Generation==Ticket)Fallback(TEXT("timeout"));}),Remaining,false);
- if(!Request->ProcessRequest()){Fallback(TEXT("transport_unavailable"));return false;}return true;
+ if(auto* World=GetWorld())World->GetTimerManager().SetTimer(Deadline,FTimerDelegate::CreateWeakLambda(this,[this,Ticket](){if(bBusy&&Generation==Ticket)Fail(TEXT("timeout"));}),Remaining,false);
+ if(!Request->ProcessRequest()){Fail(TEXT("transport_unavailable"));return false;}return true;
 }
 void UWordQuestNpcDialogueClient::Receive(const TArray<uint8>& Data,uint64 Ticket)
 {
  if(Ticket!=Generation||!bBusy)return;
- const auto Deltas=Decoder.Push(Data);if(Decoder.Text.Len()>16000){Fallback(TEXT("response_limit"));return;}
+ const auto Deltas=Decoder.Push(Data);if(Decoder.Text.Len()>16000){Fail(TEXT("response_limit"));return;}
  if(!Deltas.IsEmpty()&&FirstTokenMs<0)FirstTokenMs=(FPlatformTime::Seconds()-Started)*1000.;
  Publish();
 }
@@ -160,10 +158,10 @@ void UWordQuestNpcDialogueClient::Publish()
 void UWordQuestNpcDialogueClient::Complete(bool Success,int32 HttpCode,uint64 Ticket)
 {
  if(Ticket!=Generation||!bBusy)return;
- if(!Success){Fallback(TEXT("transport_failed"));return;}
- if(HttpCode<200||HttpCode>=300){Fallback(HttpCode==401?TEXT("authentication_failed"):TEXT("http_error"));return;}
- if(!Decoder.bDone){Fallback(TEXT("stream_incomplete"));return;}
- if(Decoder.bMalformed||Decoder.Text.IsEmpty()){Fallback(TEXT("stream_invalid"));return;}
+ if(!Success){Fail(TEXT("transport_failed"));return;}
+ if(HttpCode<200||HttpCode>=300){Fail(HttpCode==401?TEXT("authentication_failed"):TEXT("http_error"));return;}
+ if(!Decoder.bDone){Fail(TEXT("stream_incomplete"));return;}
+ if(Decoder.bMalformed||Decoder.Text.IsEmpty()){Fail(TEXT("stream_invalid"));return;}
  Publish();FWordQuestNpcReply Parsed;
  if(!FWordQuestNpcReply::Parse(Decoder.Text,Parsed))
  {
@@ -173,16 +171,7 @@ void UWordQuestNpcDialogueClient::Complete(bool Success,int32 HttpCode,uint64 Ti
    ++RetryCount;RepairReply=Safe(Decoder.Text.Left(8000));Request.Reset();if(auto* World=GetWorld())World->GetTimerManager().ClearTimer(Deadline);
    StartRequest(true);return;
   }
-  // Claude 11-02: a clean spoken answer whose metadata line is missing or malformed is still shown (no
-  // suggestions this turn) — the online test lost good replies to canned fallbacks. Future claims and empty
-  // replies still fall back.
-  if(Parsed.Error!=TEXT("future_claim")&&Parsed.Error!=TEXT("empty_reply")&&!Parsed.Spoken.IsEmpty())
-  {
-   VisibleText=Safe(Parsed.Spoken);Suggestions.Reset();
-   LastTokens=Decoder.TotalTokens;bUsageKnown=LastTokens>0;SettleBudget();History.Emplace(PlayerTurn,VisibleText);while(History.Num()>HistoryRounds)History.RemoveAt(0);SaveMemory();
-   bBusy=false;State=TEXT("complete_without_metadata:")+Parsed.Error;if(auto* World=GetWorld())World->GetTimerManager().ClearTimer(Deadline);Request.Reset();Secret.Reset();OnFinished.Broadcast(Role,State);return;
-  }
-  Fallback(Parsed.Error==TEXT("future_claim")?TEXT("future_claim"):TEXT("invalid_metadata:")+Parsed.Error);return;   // keep the cause visible
+  Fail(TEXT("invalid_metadata:")+Parsed.Error);return;
  }
  VisibleText=Safe(Parsed.Spoken);Suggestions.Reset();for(const FString& Reply:Parsed.SuggestedReplies)Suggestions.Add(Safe(Reply));
  LastTokens=Decoder.TotalTokens;bUsageKnown=LastTokens>0;State=TEXT("complete");SettleBudget();History.Emplace(PlayerTurn,VisibleText);while(History.Num()>HistoryRounds)History.RemoveAt(0);SaveMemory();
@@ -196,10 +185,10 @@ void UWordQuestNpcDialogueClient::SettleBudget()
  auto Audit=MakeShared<FJsonObject>();Audit->SetStringField(TEXT("role"),Role);Audit->SetStringField(TEXT("scene"),Scene);Audit->SetStringField(TEXT("status"),State);Audit->SetNumberField(TEXT("tokens"),bUsageKnown?LastTokens:ReservedTokens);Audit->SetBoolField(TEXT("estimated"),!bUsageKnown);Audit->SetNumberField(TEXT("first_token_ms"),FirstTokenMs);Audit->SetNumberField(TEXT("scene_tokens"),Spent);
  FFileHelper::SaveStringToFile(ToJson(Audit)+TEXT("\n"),*Path,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),FILEWRITE_Append);ReservedTokens=0;
 }
-void UWordQuestNpcDialogueClient::Fallback(const FString& Code)
+void UWordQuestNpcDialogueClient::Fail(const FString& Code)
 {
  ++Generation;if(Request){Request->OnProcessRequestComplete().Unbind();Request->CancelRequest();Request.Reset();}if(auto* World=GetWorld())World->GetTimerManager().ClearTimer(Deadline);
- State=TEXT("fallback:")+Code;SettleBudget();bBusy=false;Suggestions.Reset();VisibleText=FallbackLines.IsEmpty()?FString():Safe(FallbackLines[FallbackIndex++%FallbackLines.Num()]);Secret.Reset();OnText.Broadcast(Role,VisibleText);OnFinished.Broadcast(Role,State);
+ State=TEXT("error:")+Code;UE_LOG(LogTemp,Error,TEXT("NPC 对话请求失败：角色=%s 场景=%s 状态=%s"),*Role,*Scene,*State);SettleBudget();bBusy=false;Suggestions.Reset();VisibleText.Reset();Secret.Reset();OnText.Broadcast(Role,VisibleText);OnFinished.Broadcast(Role,State);
 }
 void UWordQuestNpcDialogueClient::SaveMemory()
 {

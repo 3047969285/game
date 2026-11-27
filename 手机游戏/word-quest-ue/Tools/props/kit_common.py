@@ -25,7 +25,7 @@ import bmesh
 HERE = os.path.dirname(os.path.abspath(__file__))
 UE_ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT_FBX = os.path.join(UE_ROOT, "SourceArt", "Props")
-OUT_PREVIEW = os.path.join(OUT_FBX, "preview")
+OUT_PREVIEW = os.path.join(UE_ROOT, "Saved", "QA", "PropPreviews", "Kit")
 
 
 def reset():

@@ -127,13 +127,14 @@ TSharedPtr<ITextToSpeechFactory> WordQuestNpcSpeech::MakeMacFactory(FWordQuestNp
    const FString Name=FromNative(Voice.name),Language=FromNative(Voice.language),Id=FromNative(Voice.identifier);
    if(!Language.StartsWith(TEXT("en")))continue;
    const bool Match=Name.Equals(Settings.Name,ESearchCase::IgnoreCase)||Name.StartsWith(Settings.Name+TEXT(" ("),ESearchCase::IgnoreCase);
-   const int32 Score=(Match?1000:0)+(Language==TEXT("en-US")?40:0)+int32(Voice.quality)*10;
+   if(!Match)continue;
+   const int32 Score=(Language==TEXT("en-US")?40:0)+int32(Voice.quality)*10;
    if(Score<Best||(Score==Best&&!Chosen.VoiceIdentifier.IsEmpty()&&Id>=Chosen.VoiceIdentifier))continue;
    Best=Score;Chosen.VoiceIdentifier=Id;Chosen.ActualName=Name;Chosen.Language=Language;Chosen.bExactVoice=Match;
   }
  }});
  if(Chosen.VoiceIdentifier.IsEmpty()){Report=TEXT("native_no_installed_english_voice");return nullptr;}
- Report=FString::Printf(TEXT("%s requested=%s actual=%s language=%s wpm=%.0f normalized_rate=%.3f pitch=%.0f multiplier=%.3f"),Chosen.bExactVoice?TEXT("native_named"):TEXT("native_english_fallback"),*Settings.Name,*Chosen.ActualName,*Chosen.Language,Chosen.WordsPerMinute,Chosen.NormalizedRate(),Chosen.Pitch,Chosen.PitchMultiplier());
+ Report=FString::Printf(TEXT("native_named requested=%s actual=%s language=%s wpm=%.0f normalized_rate=%.3f pitch=%.0f multiplier=%.3f"),*Settings.Name,*Chosen.ActualName,*Chosen.Language,Chosen.WordsPerMinute,Chosen.NormalizedRate(),Chosen.Pitch,Chosen.PitchMultiplier());
  return MakeShared<FWordQuestNamedSpeechFactory>(Chosen);
 }
 TArray<FString> WordQuestNpcSpeech::MacInstalledVoices()

@@ -12,6 +12,7 @@ import shutil
 import uuid
 sys.path.insert(0,str(Path(__file__).parent))
 from ue_character_common import ROOT,VIEWS,character_id,fit_pose,character_profile,inherited_lock,run_locked_editor
+from acceptance_resolution import CHARACTER_SIZE
 
 def editor_main(unreal):
     unreal.EditorPythonScripting.set_keep_python_script_alive(True)
@@ -50,14 +51,7 @@ def editor_main(unreal):
         except Exception:
             mh.remove_object_to_edit(edited);raise
     else:
-        if os.environ.get('WQ_COMPARE_REQUIRE_MHC')=='1':raise RuntimeError('Required MHC missing: '+mh_path)
-        who=profile['who']
-        source_asset=f'/Game/Characters/{cid}/Source/{who}_body';source='Source'
-        if not unreal.EditorAssetLibrary.does_asset_exist(source_asset):raise RuntimeError('No renderable assembled character, MHC or source body: '+source_asset)
-        mesh=unreal.load_asset(source_asset)
-        actor=eas.spawn_actor_from_class(unreal.StaticMeshActor if isinstance(mesh,unreal.StaticMesh) else unreal.SkeletalMeshActor,unreal.Vector())
-        if isinstance(mesh,unreal.StaticMesh):actor.static_mesh_component.set_static_mesh(mesh)
-        else:actor.skeletal_mesh_component.set_skeletal_mesh_asset(mesh)
+        raise RuntimeError('No renderable assembled character, Blueprint or MHC: '+cid)
     def cleanup():
         if edited is not None:mh.remove_object_to_edit(edited)
         else:eas.destroy_actor(actor)
@@ -106,7 +100,7 @@ def editor_main(unreal):
     for component in rig.get_editor_property('views'):
         pp=component.get_editor_property('post_process_settings');pp.set_editor_property('auto_exposure_bias',-9.5);component.set_editor_property('post_process_settings',pp)
     state={'frame':0,'view':0,'started':time.monotonic(),'bindings_ready':False};out=ROOT/'Saved/Compare'/cid;out.mkdir(parents=True,exist_ok=True)
-    report={'run_id':run_id,'status':'complete','character':cid,'character_profile':profile,'source':source,'source_asset':source_asset,'source_preview':source=='Source','unrigged_preview':source=='MHC','preview_material':'Authored' if source=='MHC' else 'asset','authored_skin_mode':authored_skin_mode,'skin_materials':skin_materials,'groom_assets':groom_assets,'groom_binding':os.environ.get('WQ_GROOM_ATTACHMENT','skin')+' transient FaceMesh' if groom_assets else None,'fit_json':fit,'fit_sha256':fit_hash,'q34_pose':pose,'resolution':[1024,1024],'projection':'orthographic','exposure_ev100_equivalent':9.5,'head_center_cm':str(head),'views':{}}
+    report={'run_id':run_id,'status':'complete','character':cid,'character_profile':profile,'source':source,'source_asset':source_asset,'source_preview':source=='Source','unrigged_preview':source=='MHC','preview_material':'Authored' if source=='MHC' else 'asset','authored_skin_mode':authored_skin_mode,'skin_materials':skin_materials,'groom_assets':groom_assets,'groom_binding':os.environ.get('WQ_GROOM_ATTACHMENT','skin')+' transient FaceMesh' if groom_assets else None,'fit_json':fit,'fit_sha256':fit_hash,'q34_pose':pose,'resolution':list(CHARACTER_SIZE),'projection':'orthographic','exposure_ev100_equivalent':9.5,'head_center_cm':str(head),'views':{}}
     report['groom_geometry']=groom_geometry
     report['topology_display_replaced']=topology_display_replaced
     report['hair_triangle_strips']=unreal.SystemLibrary.get_console_variable_int_value('r.HairStrands.Strands.UseTriangleStrips')
@@ -164,10 +158,10 @@ def validate_capture(folder, require_mhc=False):
     capture=json.loads((folder/'capture.json').read_text())
     if capture.get('status')!='complete':raise RuntimeError('Incomplete capture')
     if require_mhc and capture.get('source')!='MHC':raise RuntimeError('MHC capture required')
-    if capture.get('resolution')!=[1024,1024]:raise RuntimeError('Wrong capture resolution')
+    if capture.get('resolution')!=list(CHARACTER_SIZE):raise RuntimeError('Wrong capture resolution')
     for view in VIEWS:
         data=(folder/(view+'.png')).read_bytes()
-        if len(data)<24 or data[:8]!=b'\x89PNG\r\n\x1a\n' or struct.unpack('>II',data[16:24])!=(1024,1024):
+        if len(data)<24 or data[:8]!=b'\x89PNG\r\n\x1a\n' or struct.unpack('>II',data[16:24])!=CHARACTER_SIZE:
             raise RuntimeError('Invalid comparison PNG: '+view)
         width=capture['views'][view]['ortho_width']
         if abs(width-(25 if view=='closeup' else 40))>.01:raise RuntimeError('Wrong portrait framing: '+view)
@@ -175,7 +169,7 @@ def validate_capture(folder, require_mhc=False):
 
 def cli():
     import argparse,subprocess,struct
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('id');parser.add_argument('--fit-json');parser.add_argument('--grooms',action='store_true');parser.add_argument('--triangle-list',action='store_true',help='Diagnostic startup override for Metal hair strip artifacts');parser.add_argument('--groom-attachment',choices=['skin','rigid'],default='skin');parser.add_argument('--require-mhc',action='store_true');parser.add_argument('--engine',default='/Users/Shared/Epic Games/UE_5.8');args=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('id');parser.add_argument('--fit-json');parser.add_argument('--grooms',action='store_true');parser.add_argument('--triangle-list',action='store_true',help='Diagnostic startup override for Metal hair strip artifacts');parser.add_argument('--groom-attachment',choices=['skin','rigid'],default='skin');parser.add_argument('--require-mhc',action='store_true');parser.add_argument('--engine',default='/Volumes/Games/Game-Engine/UE_5.9');args=parser.parse_args()
     cid=character_id(args.id);env=dict(os.environ,WQ_CHARACTER_ID=cid,UE_LOCK_WHO='codex')
     if args.require_mhc:env['WQ_COMPARE_REQUIRE_MHC']='1'
     if args.grooms:env['WQ_COMPARE_GROOMS']='1';env['WQ_GROOM_ATTACHMENT']=args.groom_attachment

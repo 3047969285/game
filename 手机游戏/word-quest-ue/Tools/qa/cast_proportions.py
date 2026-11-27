@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """D19：配角（及主角校准）脸部比例测量 —— 从 MHC 渲染 + MediaPipe 468 点算比例。
 
-用法：cast_proportions.py [--out Docs/qa/cast-proportions.json] [ids...]
+用法：cast_proportions.py [--out Saved/QA/cast-proportions.json] [ids...]
 
 输出比例（以脸宽/脸长为基准）：
   face_lw          脸长 / 脸宽（颧骨）
@@ -192,7 +192,7 @@ def measure(cid: str) -> dict:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("ids", nargs="*", default=None)
-    ap.add_argument("--out", default=str(PROJECT / "Docs" / "qa" / "cast-proportions.json"))
+    ap.add_argument("--out", default=str(PROJECT / "Saved" / "QA" / "cast-proportions.json"))
     args = ap.parse_args(argv)
     ids = args.ids or (PROTAGONISTS + CAST_IDS)
     rows = [measure(cid) for cid in ids]

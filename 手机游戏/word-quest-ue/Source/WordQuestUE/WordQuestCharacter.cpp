@@ -42,11 +42,11 @@ AWordQuestCharacter::AWordQuestCharacter()
 		GetMesh()->SetRelativeLocation(FVector(0.f, 0.f, -96.f));
 		GetMesh()->SetRelativeRotation(FRotator(0.f, 0.f, 0.f));
 		GetMesh()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
-		UE_LOG(LogTemp, Warning, TEXT("[WordQuest] hero mesh assigned"));
+		UE_LOG(LogTemp, Warning, TEXT("[WordQuest] 主角模型已加载"));
 	}
 	else
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[WordQuest] hero mesh NOT found, capsule only"));
+		UE_LOG(LogTemp, Warning, TEXT("[WordQuest] 未找到主角模型，当前只有碰撞胶囊"));
 	}
 }
 

@@ -171,7 +171,7 @@ def cli():
     from ue_character_common import run_locked_editor
     log = ROOT / "Saved/YTU/import.log"
     log.parent.mkdir(parents=True, exist_ok=True)
-    r = run_locked_editor(__file__, {}, log, engine="/Volumes/Games/Game-Engine/Epic Games/UE_5.8", total_timeout=3000)
+    r = run_locked_editor(__file__, {}, log, engine="/Volumes/Games/Game-Engine/UE_5.9", total_timeout=3000)
     text = log.read_text(errors="replace")
     expected = "WQ_YTU_GROUND_REPAIRED" if os.environ.get("WQ_YTU_REPAIR_GROUND") == "1" else "WQ_YTU_IMPORT_DONE"
     if r.returncode or expected not in text:

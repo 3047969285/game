@@ -18,7 +18,7 @@ void AWordQuestHUD::BeginPlay()
 	Super::BeginPlay();
 	Rng.Initialize(2026);
 	const FString MapName = GetWorld() ? GetWorld()->GetMapName() : FString();
-	UE_LOG(LogTemp, Warning, TEXT("[memory-hud] begin map=%s"), *MapName);
+	UE_LOG(LogTemp, Warning, TEXT("[记忆界面] 开始运行，关卡=%s"), *MapName);
 	if (MapName.Contains(TEXT("Unit01")))
 	{
 		LoadMemoryScene(TEXT("unit01_section_a"));
@@ -303,7 +303,7 @@ void AWordQuestHUD::LoadMemoryScene(const FString& SceneId)
 	bMemoryMode = MemoryLines.Num() > 0;
 	MemoryClock = 0.f; MemoryIndex = 0;
 	LoadMemoryWords();
-	UE_LOG(LogTemp, Warning, TEXT("[memory-hud] loaded %d lines / %d words from %s"), MemoryLines.Num(), MemoryWords.Num(), *SceneId);
+	UE_LOG(LogTemp, Warning, TEXT("[记忆界面] 已加载 %d 句课文、%d 个单词，场景=%s"), MemoryLines.Num(), MemoryWords.Num(), *SceneId);
 }
 
 void AWordQuestHUD::DrawMemoryHUD(float CanvasW, float CanvasH, UFont* BodyFont, UFont* SmallFont)

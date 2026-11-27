@@ -4,7 +4,7 @@
 Offline day 的四位家庭成员（paul/maria/jason/jack）是手写人设，此脚本只补齐其余 `people[].role`。
 每个角色输出 Content/Data/npc/personas/<role>.json，字段同 deepseek-round10.md 的 D29 规范：
 基本信息 / appearance（character 七选一）/ personality / voice / scene_ids + schedule / backstory /
-knowledge / teaching / boundaries / fallback_lines。
+knowledge / teaching / boundaries。
 
 用法：python3 Tools/data_npc_personas.py [--force]
 """
@@ -229,11 +229,6 @@ def main():
                          "level": "B1–B2",
                          "correction_style": "Repeats the correct phrase naturally inside their own answer, once, and keeps the conversation moving without saying 'wrong'."},
             "boundaries": BOUNDARIES,
-            "fallback_lines": ["Sorry, I didn't catch that — say it again?",
-                               "It's busy today, isn't it?",
-                               "I'm in the middle of something, but I can talk for a minute.",
-                               "What do you think about all this?",
-                               "Let's keep it simple — one step at a time."],
         }
         path = OUT / (role + ".json")
         if path.exists() and not args.force:

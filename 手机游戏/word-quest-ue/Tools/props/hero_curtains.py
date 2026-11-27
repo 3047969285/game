@@ -1,7 +1,7 @@
 """Build the Unit 1 living-room linen curtains as a final, high-density hero prop.
 
 Run only while Unreal is closed (16 GB shared-memory workstation):
-  /Applications/Blender.app/Contents/MacOS/Blender -b -P Tools/props/hero_curtains.py
+  HERO_DEVICE=CPU /Applications/Blender.app/Contents/MacOS/Blender -b -P Tools/props/hero_curtains.py
 
 The paired panels use the local X/Z plane; local +Y faces the camera and becomes room-facing
 after the room dressing's 90-degree yaw. Linen uses the project's Poly Haven CC0 rough_linen
@@ -21,27 +21,40 @@ HEIGHT = 2.40
 TOP_Z = 0.025
 ROD_Z = 2.48
 ROD_Y = 0.105
-GRID_U = 176
-GRID_V = 160
+GRID_U = 128
+GRID_V = 126
 PANELS = (
-    {"side": -1, "centre": -1.08, "width": 0.82},
-    {"side": 1, "centre": 1.08, "width": 0.82},
+    {"side": -1, "centre": -1.07, "width": 0.84, "tie": 0.47, "seed": 0.64, "folds": 7.1},
+    {"side": 1, "centre": 1.11, "width": 0.86, "tie": 0.53, "seed": 2.24, "folds": 6.2},
 )
 
 
 def cloth_point(panel, t, v, front_offset=0.0):
     """Sample a soft, gathered linen panel in local metres."""
     side = panel["side"]
-    gather = math.exp(-((v - 0.45) / 0.075) ** 2)
-    header = math.exp(-((v - 0.94) / 0.105) ** 2)
-    width = panel["width"] * (1.0 - 0.20 * gather)
-    x = panel["centre"] + (t - 0.5) * width + side * 0.06 * gather
-    phase = 2.0 * math.pi * 11.0 * t + 0.28 * math.sin(2.0 * math.pi * v + side * 0.3)
-    fold = math.cos(phase)
-    pleat = 0.030 + 0.018 * gather + 0.012 * header + 0.007 * (1.0 - v)
-    y = ROD_Y - 0.018 + pleat * fold + 0.006 * math.sin(phase * 0.48 + v * 2.0)
-    y += front_offset
-    z = TOP_Z + HEIGHT * v + 0.004 * math.sin(phase * 0.4) * math.sin(math.pi * v)
+    seed = panel["seed"]
+    gather = math.exp(-((v - panel["tie"]) / 0.15) ** 2)
+    header = math.exp(-((1.0 - v) / 0.15) ** 2)
+    slack = math.sin(math.pi * v) ** 2
+    width = panel["width"] * (1.0 - 0.32 * gather)
+    x = panel["centre"] + (t - 0.5) * width + side * 0.12 * gather
+    # The top stays under fixed hooks. The free lower panels skew and fan
+    # at different rates because each tie gathers a different part of the cloth.
+    drop = 1.0 - v
+    x += .037 * drop**1.65 * math.sin(5.1 * t + seed)
+    x += .026 * slack * math.sin(8.2 * t + 2.7 * v + seed)
+    fold_offset = .047 * math.sin(4.7 * t + seed)
+    fold_offset += .016 * math.sin(12.0 * t + seed)
+    fold_offset += .062 * math.sin(math.pi * v) * math.sin(6.8 * t - 3.9 * v + seed)
+    fold_offset += .045 * drop**1.9 * math.sin(6.2 * t + 2.0 + seed)
+    phase = math.tau * panel["folds"] * (t + fold_offset)
+    depth = .019 + .011 * header + .011 * drop - .010 * gather
+    depth *= .80 + .26 * math.sin(15.4 * t + 2.1 * v + seed) + .25 * math.cos(5.2 * t - 3.0 * v)
+    y = ROD_Y - .012 + depth * (math.cos(phase) + .11 * math.cos(2 * phase + seed))
+    y += .030 * slack * math.sin(5.9 * t - 1.4 * v + seed)
+    y += .013 * drop**3 * math.sin(10.0 * t + seed) + front_offset
+    hem = drop**6 * (.010 * math.sin(8.4 * t + seed) + .003 * math.sin(17. * t + 1.4*seed))
+    z = TOP_Z + HEIGHT * v + hem + .012 * slack * math.sin(7.0 * t - 2.0 * v + seed)
     return (x, y, z)
 
 
@@ -92,7 +105,7 @@ def _cloth_shell(panel, material, index):
     columns, rows = GRID_U, GRID_V
     count = (columns + 1) * (rows + 1)
     vertices = []
-    for offset in (0.0, -0.012):
+    for offset in (0.0, -0.0015):
         for j in range(rows + 1):
             v = j / rows
             for i in range(columns + 1):
@@ -120,14 +133,14 @@ def _cloth_shell(panel, material, index):
     return _mesh_object(f"curtain_panel_{index}", vertices, faces, material)
 
 
-def _front_strip(panel, name, material, t0, t1, v0, v1, offset=0.014, u_steps=176, v_steps=10):
+def _front_strip(panel, name, material, t0, t1, v0, v1, offset=0.0016, u_steps=128, v_steps=10, slope=0.0):
     """A stitched, gently raised fabric strip sampled directly from the curtain surface."""
     vertices, faces = [], []
     for j in range(v_steps + 1):
         v = v0 + (v1 - v0) * j / v_steps
         for i in range(u_steps + 1):
             t = t0 + (t1 - t0) * i / u_steps
-            vertices.append(cloth_point(panel, t, v, offset))
+            vertices.append(cloth_point(panel, t, v + slope * (t - 0.5), offset))
     for j in range(v_steps):
         for i in range(u_steps):
             a = j * (u_steps + 1) + i
@@ -140,10 +153,10 @@ def _tab(panel, name, material, t, index):
     """Short linen hanger tab connects each curtain header to its metal eyelet."""
     cx, cy, _ = cloth_point(panel, t, 0.99, 0.004)
     half = 0.021
-    z0, z1 = 2.395, 2.465
+    z0, z1 = 2.395, ROD_Z - 0.017
     vertices = [
         (cx - half, cy, z0), (cx + half, cy, z0),
-        (cx - half, cy, z1), (cx + half, cy, z1),
+        (cx - half, ROD_Y + 0.004, z1), (cx + half, ROD_Y + 0.004, z1),
     ]
     faces = [(0, 2, 3, 1)]
     return _mesh_object(f"{name}_{index}", vertices, faces, material, smooth=False)
@@ -151,8 +164,10 @@ def _tab(panel, name, material, t, index):
 
 def build():
     reset()
-    linen = pbr("linen", "#D9C9A9", rough=0.91, grain=0.03, dirt=0.22, bump=0.06,
-                scan="rough_linen", scan_size=0.28, scan_tint="#F2DFA8")
+    cycles = bpy.context.scene.cycles
+    cycles.device = os.environ.get("HERO_DEVICE", cycles.device)
+    linen = pbr("linen", "#D4C3AA", rough=0.91, grain=0.028, dirt=0.18, bump=0.045,
+                scan="rough_linen", scan_size=0.28, scan_tint="#DFC4A0")
     tieback = pbr("tieback", "#A18E6E", rough=0.88, grain=0.02, dirt=0.18, bump=0.05,
                   scan="rough_linen", scan_size=0.22, scan_tint="#E2CF9F")
     hardware = pbr("hardware", "#625A4F", rough=0.32, metal=0.82, grain=0.025,
@@ -160,11 +175,11 @@ def build():
 
     for index, panel in enumerate(PANELS):
         _cloth_shell(panel, linen, index)
-        _front_strip(panel, f"curtain_top_header_{index}", linen, 0.0, 1.0, 0.945, 0.995, offset=0.004)
-        _front_strip(panel, f"curtain_bottom_weighted_hem_{index}", linen, 0.0, 1.0, 0.0, 0.055,
-                     offset=0.004, v_steps=12)
-        _front_strip(panel, f"curtain_tieback_{index}", tieback, 0.0, 1.0, 0.434, 0.466,
-                     offset=0.004, v_steps=8)
+        _front_strip(panel, f"curtain_top_header_{index}", linen, 0.0, 1.0, 0.968, 0.994)
+        _front_strip(panel, f"curtain_bottom_weighted_hem_{index}", linen, 0.0, 1.0, 0.003, 0.027)
+        _front_strip(panel, f"curtain_tieback_{index}", tieback, 0.0, 1.0,
+                     panel["tie"] - 0.011, panel["tie"] + 0.011,
+                     offset=0.0023, v_steps=8, slope=panel["side"] * 0.012)
         for t in (0.08, 0.205, 0.33, 0.455, 0.58, 0.705, 0.83, 0.955):
             _tab(panel, f"curtain_hanger_{index}", linen, t, round(t * 1000))
             x, _, _ = cloth_point(panel, t, 0.99)
@@ -185,7 +200,8 @@ def build():
 
     return finish("curtains", list(bpy.context.scene.objects),
                   dims=(3.38, 0.20, 2.52),
-                  note="paired floor-length linen panels with shaped folds, stitched hems, gathered tie-bands, rings, powder-coated rod and brackets; local +Y is room-facing")
+                  fbx_centimetres=True, preview=False,
+                  note="asymmetric linen drape with varying fold width and depth, individually skewed hems, stitched ties and joined hanger hardware; local +Y faces the room")
 
 
 if __name__ == "__main__":

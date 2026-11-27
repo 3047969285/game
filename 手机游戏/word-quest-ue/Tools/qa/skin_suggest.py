@@ -3,7 +3,7 @@
 
 用法：skin_suggest.py <id> [--json out.json]
 
-标定（来自 Claude 的 me_skin 样本，见 Docs/qa/skin-me2026.md）：
+标定（来自 Claude 的 me_skin 样本）：
   default  U=0.22 V=0.42  → Lab (67.60, 15.14, 18.38)
   idx12    U=0.06 V=0.30  → Lab (70.69, 13.94, 18.18)
   ⇒ dL/dU ≈ -19.3（U 降低 → 变亮）

@@ -1,8 +1,7 @@
 """D8：把读写3 全部学习内容（6 单元的课文段落/阅读题/听力/翻译/写作/微检查）导入 UE。
 
 两段式：
-1) 纯 Python：读 `../word-quest-game/public/data/content/college_english_rw3/unit*.json`，
-   生成合并 JSON `Content/Data/content/rw3_units.json` 和分类 CSV（`Content/Data/content/*.csv`）。
+1) 纯 Python：读取唯一教材源 `Content/Data/content/rw3_units.json`，生成分类 CSV（`Content/Data/content/*.csv`）。
 2) UE Python（有 unreal 时）：为每类内容创建 DataTable（行结构用通用 JSON 包装）
    `/Game/Data/DT_Content_<Category>`，并校验行数。
 
@@ -20,8 +19,6 @@ import sys
 from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[1]
-GAME = PROJECT.parent / "word-quest-game"
-SRC_DIR = GAME / "public" / "data" / "content" / "college_english_rw3"
 OUT_DIR = PROJECT / "Content" / "Data" / "content"
 DT_DIR = "/Game/Data"
 
@@ -31,9 +28,13 @@ CSV_COLUMNS = ["Name", "JsonString"]
 
 
 def load_units() -> list[dict]:
-    units = []
-    for p in sorted(SRC_DIR.glob("unit*.json")):
-        units.append(json.loads(p.read_text(encoding="utf-8")))
+    snapshot=OUT_DIR/"rw3_units.json"
+    if not snapshot.is_file():
+        raise FileNotFoundError(f"Required textbook source is missing: {snapshot}")
+    merged=json.loads(snapshot.read_text(encoding="utf-8"))
+    units=merged.get("units") if merged.get("source")=="college_english_rw3" else None
+    if not isinstance(units,list) or not units:
+        raise ValueError(f"Invalid checked-in textbook snapshot: {snapshot}")
     return units
 
 
@@ -85,7 +86,7 @@ def write_outputs(built: dict) -> dict:
             for r in rows:
                 w.writerow({"Name": r["name"], "JsonString": json.dumps(r["payload"], ensure_ascii=False)})
         counts[cat] = len(rows)
-    summary = {"generatedFrom": str(SRC_DIR), "counts": counts, "merged": str(merged_path)}
+    summary = {"generatedFrom": str(merged_path), "counts": counts, "merged": str(merged_path)}
     (OUT_DIR / "import-summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     return summary
 

@@ -3,7 +3,7 @@
 
 Input : Saved/Film/unitNN/shots_section_{a,b,c}.json + frame folders (Tools/render_unit_film.py)
         Saved/Film/unitNN/plan.json + narration/*.wav            (Tools/film_narration.py)
-Output: Docs/qa/demo/unitNN_showcase.mp4
+Output: Saved/QA/demo/unitNN_showcase.mp4
 
 Timeline: prologue lines over the "MEMORY RECALL" title, a card per text with its line, every shot with the scene
 title and the scene's narration revealed word by word as cold-light memory text, memory transitions between shots
@@ -28,7 +28,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 UNIT = int(sys.argv[1]) if len(sys.argv) > 1 else 1
 FILM = ROOT / "Saved" / "Film" / f"unit{UNIT:02d}"
-OUT = ROOT / "Docs" / "qa" / "demo" / (os.environ.get("COMPOSE_OUT") or f"unit{UNIT:02d}_showcase.mp4")
+OUT = ROOT / "Saved" / "QA" / "demo" / (os.environ.get("COMPOSE_OUT") or f"unit{UNIT:02d}_showcase.mp4")
 PLAN_NAME = os.environ.get("COMPOSE_PLAN", "plan.json")
 FPS, W, H, SR = 24, 1920, 1080, 22050
 INK, ACCENT, WARM, VOID = (236, 237, 229), (184, 209, 213), (255, 217, 176), (4, 6, 11)

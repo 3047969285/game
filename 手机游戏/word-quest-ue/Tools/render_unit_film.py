@@ -2,7 +2,7 @@
 
 Per shot (Content/Data/memory/textbook_scenes/unitNN.json): only that set is visible / lit (same isolation as
 check_textbook_scene.py), its PPV is used with the exposure bias the checker calibrated for that shot
-(Docs/qa/textbook-scenes-unitNN.json), the SceneCapture warms up TAA/Lumen history, then FILM_FRAMES frames are
+(Saved/QA/textbook-scenes-unitNN.json), the SceneCapture warms up TAA/Lumen history, then FILM_FRAMES frames are
 rendered while the camera pushes in 12% toward its look target with a gentle lateral arc.
 Output: Saved/Film/unitNN/<section letter><NNN>_<sceneId>_<shot>/frame_00000.png ... and shots_<section>.json.
 Tools/compose_unit_film.py turns them into the MP4 (title card, captions, memory transitions).
@@ -33,7 +33,7 @@ OUT = ROOT / "Saved" / "Film" / f"unit{UNIT:02d}"
 
 def editor_main(u):
     data = read_unit(UNIT)
-    report = ROOT / f"Docs/qa/textbook-scenes-unit{UNIT:02d}.json"
+    report = ROOT / f"Saved/QA/textbook-scenes-unit{UNIT:02d}.json"
     bias = {}
     if report.exists():
         for s in json.loads(report.read_text()).get("scenes", []):
@@ -87,7 +87,7 @@ def editor_main(u):
         vols = [a for a in actors if isinstance(a, u.PostProcessVolume) and a.get_editor_property("enabled")]
         if vols:
             s = vols[0].get_editor_property("settings")
-            key = f"Docs/qa/scenes/{scene['id']}/{shot['name']}.png"
+            key = f"Saved/QA/scenes/{scene['id']}/{shot['name']}.png"
             for name, value in (("auto_exposure_method", u.AutoExposureMethod.AEM_MANUAL),
                                 ("auto_exposure_apply_physical_camera_exposure", False),
                                 ("auto_exposure_bias", bias.get(key, -3.0)), ("motion_blur_amount", 0.35)):

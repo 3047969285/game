@@ -33,7 +33,7 @@ void UWordQuestMemoryButton::Press(){if(Host)Host->HandleAction(Value);}
 void UWordQuestExerciseWidget::Setup(UWordQuestMemoryDirector* D){Director=D;Rebuild();}
 void UWordQuestExerciseWidget::AddText(const FString& Text,int32 Size){auto* T=WidgetTree->ConstructWidget<UTextBlock>();T->SetText(FText::FromString(Text));T->SetColorAndOpacity(Ink);T->SetAutoWrapText(true);auto Font=FCoreStyle::GetDefaultFontStyle(TEXT("Regular"),Size);T->SetFont(Font);auto* Slot=Body->AddChildToVerticalBox(T);Slot->SetPadding(FMargin(4,6));}
 void UWordQuestExerciseWidget::AddButton(const FString& Text,int32 Number){auto* B=WidgetTree->ConstructWidget<UWordQuestMemoryButton>();B->Host=this;B->Value=Number;B->SetBackgroundColor(FLinearColor(.015,.025,.04,.95));auto Style=B->GetStyle();Style.Normal=*FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));Style.Normal.DrawAs=ESlateBrushDrawType::Border;Style.Normal.Margin=FMargin(.02f);Style.Hovered=Style.Normal;Style.Pressed=Style.Normal;Style.Normal.TintColor=FSlateColor(Cold*.4f);Style.Hovered.TintColor=FSlateColor(Cold);Style.Pressed.TintColor=FSlateColor(Cold);B->SetStyle(Style);B->OnClicked.AddDynamic(B,&UWordQuestMemoryButton::Press);
- auto* T=WidgetTree->ConstructWidget<UTextBlock>();T->SetText(FText::FromString(Text));T->SetAutoWrapText(true);T->SetColorAndOpacity(Ink);T->SetFont(FCoreStyle::GetDefaultFontStyle(TEXT("Regular"),19));T->SetMargin(FMargin(14,12));B->AddChild(T);auto* Slot=Body->AddChildToVerticalBox(B);Slot->SetPadding(FMargin(2,5));auto* Line=WidgetTree->ConstructWidget<UBorder>();Line->SetBrushColor(FLinearColor(.48,.64,.67,.28));Line->SetPadding(FMargin(0));auto* Height=WidgetTree->ConstructWidget<USizeBox>();Height->SetHeightOverride(1);Line->AddChild(Height);Body->AddChild(Line);}
+ auto* T=WidgetTree->ConstructWidget<UTextBlock>();T->SetText(FText::FromString(Text));T->SetAutoWrapText(true);T->SetColorAndOpacity(Ink);T->SetFont(FCoreStyle::GetDefaultFontStyle(TEXT("Regular"),24));T->SetMargin(FMargin(14,12));B->AddChild(T);auto* Slot=Body->AddChildToVerticalBox(B);Slot->SetPadding(FMargin(2,5));auto* Line=WidgetTree->ConstructWidget<UBorder>();Line->SetBrushColor(FLinearColor(.48,.64,.67,.28));Line->SetPadding(FMargin(0));auto* Height=WidgetTree->ConstructWidget<USizeBox>();Height->SetHeightOverride(1);Line->AddChild(Height);Body->AddChild(Line);}
 void UWordQuestExerciseWidget::Rebuild(){
  if(!Body){
  WidgetTree=NewObject<UWidgetTree>(this,TEXT("MemoryWidgetTree"));
@@ -45,7 +45,7 @@ void UWordQuestExerciseWidget::Rebuild(){
  auto* Limit=Cast<USizeBox>(WidgetTree->FindWidget(TEXT("MemoryLimit")));Limit->SetMaxDesiredHeight(bExercise?8192:370);
  Input=nullptr;Feedback=nullptr;LinkLeft=nullptr;LinkRight=nullptr; AddText(bExercise?TEXT("MEMORY RECALL / FRAGMENT"):TEXT("MEMORY RECALL / TEXTBOOK"),14);
  if(bExercise)DrawItem();else{
- AddText(Title,22);AddText(Sentence,25);if(!Chinese.IsEmpty())AddText(Chinese,19);if(!WordCard.IsEmpty())AddText(WordCard,22);
+ AddText(Title,26);AddText(Sentence,28);if(!Chinese.IsEmpty())AddText(Chinese,24);if(!WordCard.IsEmpty())AddText(WordCard,30);
  AddButton(TEXT("CONTINUE / 点击继续"),-1);AddButton(TEXT("中文 / EN"),-4);
  }
  // Rebuild the live Slate tree, not merely the UObject tree after AddToViewport.
@@ -64,9 +64,9 @@ bool UWordQuestExerciseWidget::ShowExercise(TSharedPtr<FJsonObject> E,int32 N,in
  TranslationLines.Reset();TranslationLineIndex=0;if(Str(E,TEXT("kind"))==TEXT("translation"))Str(Items[ItemIndex]->AsObject(),TEXT("prompt")).ParseIntoArray(TranslationLines,TEXT("。"),true);
  bClozeGroup=Str(E,TEXT("kind"))==TEXT("banked_cloze")&&N==0;
  bExercise=true;Selected=-1;Blanks.Reset();BuildTokens.Reset();Matches.Reset();LeftMatch=-1;ActiveBlank=0;bAccepted=false;LastResult.Reset();Rebuild();return true;}
-void UWordQuestExerciseWidget::DrawItem(){auto Item=Items[ItemIndex]->AsObject();FString Kind=Str(ExerciseData,TEXT("kind"));AddText(Kind.ToUpper(),16);if(!LastResult.IsEmpty())AddText(LastResult,20);AddText(Str(ExerciseData,TEXT("instructions")),19);
- if(!Str(ExerciseData,TEXT("passage")).IsEmpty()){FString Passage=Str(ExerciseData,TEXT("passage"));if(bClozeGroup)for(int32 I=0;I<Blanks.Num();I++)Passage.ReplaceInline(*FString::Printf(TEXT("{{%d}}"),I+1),Blanks[I].IsEmpty()?TEXT("____"):*Blanks[I]);AddText(Passage,21);if(bClozeGroup&&bAccepted)if(auto* T=Cast<UTextBlock>(Body->GetChildAt(Body->GetChildrenCount()-1)))T->SetColorAndOpacity(FLinearColor(.5,.85,.92));}
- AddText(FString::Printf(TEXT("%d / %d"),ItemIndex+1,Items.Num()),14);if(Kind==TEXT("translation")&&TranslationLines.IsValidIndex(TranslationLineIndex))AddText(FString::Printf(TEXT("SENTENCE %d / %d\n%s。"),TranslationLineIndex+1,TranslationLines.Num(),*TranslationLines[TranslationLineIndex]),23);else AddText(Str(Item,TEXT("prompt")),23);
+void UWordQuestExerciseWidget::DrawItem(){auto Item=Items[ItemIndex]->AsObject();FString Kind=Str(ExerciseData,TEXT("kind"));if(!LastResult.IsEmpty())AddText(LastResult,24);AddText(Str(ExerciseData,TEXT("instructions")),24);
+ if(!Str(ExerciseData,TEXT("passage")).IsEmpty()){FString Passage=Str(ExerciseData,TEXT("passage"));if(bClozeGroup)for(int32 I=0;I<Blanks.Num();I++)Passage.ReplaceInline(*FString::Printf(TEXT("{{%d}}"),I+1),Blanks[I].IsEmpty()?TEXT("____"):*Blanks[I]);AddText(Passage,26);if(bClozeGroup&&bAccepted)if(auto* T=Cast<UTextBlock>(Body->GetChildAt(Body->GetChildrenCount()-1)))T->SetColorAndOpacity(FLinearColor(.5,.85,.92));}
+ if(Kind==TEXT("translation")&&TranslationLines.IsValidIndex(TranslationLineIndex))AddText(FString::Printf(TEXT("%s。"),*TranslationLines[TranslationLineIndex]),29);else AddText(Str(Item,TEXT("prompt")),29);
  const TArray<TSharedPtr<FJsonValue>>* Options=nullptr;
  if(Item->TryGetArrayField(TEXT("options"),Options)&&!Options->IsEmpty()){
  for(int32 I=0;I<Options->Num();I++)AddButton((Selected==I?TEXT("> "):TEXT("— "))+(*Options)[I]->AsString(),I);
@@ -164,13 +164,13 @@ TArray<FWordQuestMemoryElement> UWordQuestExerciseWidget::WorldElements() const
    else if(Button->Value==-3)Label=TEXT("Continue remembering");
    else if(Button->Value==-5)Label=TEXT("Release these syllables");
    Label.RemoveFromStart(TEXT("> "));Label.RemoveFromStart(TEXT("— "));
-   Elements.Add({Label,Button->Value,20,false});return;
+  Elements.Add({Label,Button->Value,26,false});return;
   }
   if(auto* Editor=Cast<UEditableTextBox>(Widget)){Elements.Add({Editor->GetText().ToString(),MIN_int32,21,true});return;}
   if(auto* Text=Cast<UTextBlock>(Widget))
   {
    const FString Label=Text->GetText().ToString();
-   if(!Label.IsEmpty()&&!Label.StartsWith(TEXT("MEMORY RECALL /"))&&Label!=Str(ExerciseData,TEXT("kind")).ToUpper())Elements.Add({Label,MIN_int32,Label.Len()>240?18:22,false});
+   if(!Label.IsEmpty()&&!Label.StartsWith(TEXT("MEMORY RECALL /"))&&Label!=Str(ExerciseData,TEXT("kind")).ToUpper())Elements.Add({Label,MIN_int32,Label.Len()>240?22:26,false});
    return;
   }
   if(auto* Panel=Cast<UPanelWidget>(Widget))for(int32 I=0;I<Panel->GetChildrenCount();I++)Visit(Panel->GetChildAt(I));
@@ -193,5 +193,5 @@ bool UWordQuestExerciseWidget::ExportResponsiveUI(int32 Width,int32 Height,const
  if(Width<320||Height<320||Width>4096||Height>4096||Name.Contains(TEXT(".."))||Name.Contains(TEXT("/")))return false;
  FWidgetRenderer Renderer(true,true);auto* Target=Renderer.DrawWidget(TakeWidget(),FVector2D(Width,Height));if(!Target)return false;
  FlushRenderingCommands();TArray<FColor> Pixels;if(!Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels)||Pixels.Num()!=Width*Height)return false;
- TArray64<uint8> PNG;FImageUtils::PNGCompressImageArray(Width,Height,Pixels,PNG);FString Folder=FPaths::ProjectDir()/TEXT("Docs/qa/c9-exercises");IFileManager::Get().MakeDirectory(*Folder,true);return FFileHelper::SaveArrayToFile(PNG,*(Folder/(Name+TEXT(".png"))));
+ TArray64<uint8> PNG;FImageUtils::PNGCompressImageArray(Width,Height,Pixels,PNG);FString Folder=FPaths::ProjectDir()/TEXT("Saved/QA/c9-exercises");IFileManager::Get().MakeDirectory(*Folder,true);return FFileHelper::SaveArrayToFile(PNG,*(Folder/(Name+TEXT(".png"))));
 }

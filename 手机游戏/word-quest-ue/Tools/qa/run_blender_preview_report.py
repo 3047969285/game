@@ -5,8 +5,8 @@
 
 渲染：~/.local/share/hunyuan3d/work/fit/<male|female>_look_{front,q34,side,back,closeup}.png
 参考：男主 lian1(front)/lian3(q34)/lian2(side)/male_sheet(back+closeup)；
-      女主 lian5/lian6/lian8/female_sheet；头发目标掩码来自 Docs/qa/ref_masks/。
-输出：Docs/qa/<id>-blender-preview.md（+ 并排图与差异图）
+      女主 lian5/lian6/lian8/female_sheet；头发目标掩码来自 Saved/QA/ref_masks/。
+输出：Saved/QA/<id>-blender-preview.md（+ 并排图与差异图）
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from metrics import difference_rgb, foreground_mask_auto, hair_mask, apply_affin
 PROJECT = Path(__file__).resolve().parents[2]
 WORK = Path.home() / ".local/share/hunyuan3d/work"
 DOWNLOADS = Path.home() / "Downloads"
-MASKS = PROJECT / "Docs" / "qa" / "ref_masks"
+MASKS = PROJECT / "Saved" / "QA" / "ref_masks"
 THRESHOLDS = {"front_mean_px": 3.0, "q34_mean_px": 8.0, "side_face_iou": 0.95, "hair_iou": 0.85}
 
 PROFILES = {
@@ -102,7 +102,7 @@ def value_cell(v: float | None, fmt: str = "{:.2f}") -> str:
 
 def run(who: str, out_md: Path | None = None) -> dict:
     cid, prof = resolve(who)
-    out_md = out_md or PROJECT / "Docs" / "qa" / f"{cid}-blender-preview.md"
+    out_md = out_md or PROJECT / "Saved" / "QA" / f"{cid}-blender-preview.md"
     img_dir = out_md.parent / f"{cid}_blender_preview"
     rows, images, notes = [], [], []
     for view, ref_name in prof["refs"].items():

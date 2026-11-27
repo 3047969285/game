@@ -11,7 +11,8 @@ object SM_<kit>. Frame and conventions are the same as kit_common.py (metres, or
 floor, front toward Blender +Y; FBX maps it to UE -Y).
 
 Output (SourceArt/Props/Hero/):
-  SM_<kit>.fbx, T_<kit>_<slot>_{BaseColor,Normal,ARM}.png (or _Emissive.png), SM_<kit>.hero.json, preview/<kit>.png
+  SM_<kit>.fbx, T_<kit>_<slot>_{BaseColor,Normal,ARM}.png (or _Emissive.png), SM_<kit>.hero.json.
+The preview goes to Saved/QA/PropPreviews/Hero/.
 The UE side is Tools/import_hero_props.py.
 
 Usage:
@@ -29,10 +30,12 @@ import os
 import bmesh
 import bpy
 import numpy as np
+from mathutils import Matrix
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 UE_ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(UE_ROOT, "SourceArt", "Props", "Hero")
+OUT_PREVIEW = os.path.join(UE_ROOT, "Saved", "QA", "PropPreviews", "Hero")
 RES = int(os.environ.get("HERO_RES", "2048"))
 SAMPLES = int(os.environ.get("HERO_SAMPLES", "24"))
 
@@ -596,7 +599,7 @@ def check_contacts(parts, max_gap=0.001):
         raise RuntimeError(f"check_contacts: {len(problems)} gaps > {max_gap*1000:.0f} mm: {problems[:10]}")
 
 
-def finish(kit, parts, dims, note=""):
+def finish(kit, parts, dims, note="", fbx_centimetres=False, preview=True):
     """Group parts by material, UV + bake each group, join into SM_<kit>, export FBX + textures + manifest."""
     groups = {}
     for p in parts:
@@ -629,15 +632,26 @@ def finish(kit, parts, dims, note=""):
     os.makedirs(OUT, exist_ok=True)
     _select([final])
     fbx = os.path.join(OUT, f"SM_{kit}.fbx")
-    bpy.ops.export_scene.fbx(filepath=fbx, use_selection=True, apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS",
-                             axis_forward="-Z", axis_up="Y", mesh_smooth_type="FACE", add_leaf_bones=False,
-                             path_mode="STRIP")         # same axes as kit_common.py
+    units = bpy.context.scene.unit_settings
+    original_scale = units.scale_length
+    if fbx_centimetres:
+        final.data.transform(Matrix.Scale(100., 4))
+        units.scale_length = .01
+    try:
+        bpy.ops.export_scene.fbx(filepath=fbx, use_selection=True, apply_unit_scale=True,
+                                 apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z", axis_up="Y",
+                                 mesh_smooth_type="FACE", add_leaf_bones=False, path_mode="STRIP")
+    finally:
+        if fbx_centimetres:
+            units.scale_length = original_scale
+            final.data.transform(Matrix.Scale(.01, 4))
     manifest = {"kit": kit, "fbx": fbx, "triangles": tris, "size_m": size, "dims_target_m": list(dims),
                 "slots": [{k: (os.path.basename(v) if k in ("BaseColor", "Normal", "ARM", "Emissive") else v)
                            for k, v in s.items()} for s in slots],
                 "texture_res": RES, "normal_convention": "OpenGL (flip green in UE)", "note": note}
     json.dump(manifest, open(os.path.join(OUT, f"SM_{kit}.hero.json"), "w"), indent=1)
-    _preview(final, kit)
+    if preview:
+        _preview(final, kit)
     print(f"HERO DONE {kit} tris {tris} size {size}", flush=True)
     return final
 
@@ -669,6 +683,6 @@ def _preview(ob, kit):
     sc.world = w
     sc.render.resolution_x = sc.render.resolution_y = 1400
     sc.cycles.samples = 96
-    os.makedirs(os.path.join(OUT, "preview"), exist_ok=True)
-    sc.render.filepath = os.path.join(OUT, "preview", f"{kit}.png")
+    os.makedirs(OUT_PREVIEW, exist_ok=True)
+    sc.render.filepath = os.path.join(OUT_PREVIEW, f"{kit}.png")
     bpy.ops.render.render(write_still=True)

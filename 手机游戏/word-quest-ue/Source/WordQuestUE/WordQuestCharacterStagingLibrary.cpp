@@ -42,13 +42,13 @@ bool UWordQuestCharacterStagingLibrary::PersistPreviewTexture(UTexture2D* Target
             if(Buffer.GetSize()!=uint64(ImageInfo.GetImageSizeBytes()))return false;
             FImageView(ImageInfo,const_cast<void*>(Buffer.GetData())).CopyTo(Image);Found=true;break;
         }
-        if(!Found){UE_LOG(LogTemp,Error,TEXT("WQ_TEXTURE_PAYLOAD_MISSING %s"),*Hint);return false;}
+        if(!Found){UE_LOG(LogTemp,Error,TEXT("WQ_TEXTURE_PAYLOAD_MISSING 角色贴图数据缺失：%s"),*Hint);return false;}
     }
     Target->PreEditChange(nullptr);Target->Source.Init(Image);
     Target->SRGB=Source->SRGB;Target->CompressionSettings=Source->CompressionSettings;
     Target->MipGenSettings=TMGS_FromTextureGroup;Target->NeverStream=false;
     Target->MarkPackageDirty();Target->PostEditChange();
-    UE_LOG(LogTemp,Display,TEXT("WQ_TEXTURE_SOURCE_PERSISTED %s %dx%d bytes=%lld"),*Target->GetPathName(),Image.SizeX,Image.SizeY,Image.RawData.Num());
+    UE_LOG(LogTemp,Display,TEXT("WQ_TEXTURE_SOURCE_PERSISTED 角色贴图已保存：%s，尺寸=%dx%d，字节数=%lld"),*Target->GetPathName(),Image.SizeX,Image.SizeY,Image.RawData.Num());
     return Target->Source.IsValid();
 #else
     return false;
@@ -112,7 +112,7 @@ bool UWordQuestCharacterStagingLibrary::EvaluatePreviewPose(USkeletalMeshCompone
     Body->SetAnimationMode(EAnimationMode::AnimationSingleNode);Body->PlayAnimation(Pose,true);
     Body->SetPosition(0.f,false);Body->SetUpdateAnimationInEditor(true);
     Body->TickAnimation(0.f,false);Body->RefreshBoneTransforms();Body->UpdateComponentToWorld();Body->MarkRenderDynamicDataDirty();Body->Stop();
-    UE_LOG(LogTemp,Display,TEXT("WQ_POSE_EVALUATED %s pelvis_before=%s after=%s"),*Pose->GetName(),*Before.ToString(),*Body->GetSocketLocation(TEXT("pelvis")).ToString());
+    UE_LOG(LogTemp,Display,TEXT("WQ_POSE_EVALUATED 角色姿势已计算：%s，骨盆计算前=%s，计算后=%s"),*Pose->GetName(),*Before.ToString(),*Body->GetSocketLocation(TEXT("pelvis")).ToString());
     return true;
 #else
     return false;
@@ -152,7 +152,7 @@ UObject* UWordQuestCharacterStagingLibrary::DuplicatePreviewAsset(UObject* Sourc
         || AssetName.IsEmpty() || AssetName.Contains(TEXT("/")) || AssetName.Contains(TEXT("."))
         || !FPackageName::IsValidLongPackageName(PackageName))
     {
-        UE_LOG(LogTemp, Error, TEXT("WQ_CHARACTER_SNAPSHOT_INVALID_DESTINATION %s"), *PackageName);
+        UE_LOG(LogTemp, Error, TEXT("WQ_CHARACTER_SNAPSHOT_INVALID_DESTINATION 角色快照目标路径无效：%s"), *PackageName);
         return nullptr;
     }
     const FString ObjectPath = PackageName + TEXT(".") + AssetName;
@@ -164,7 +164,7 @@ UObject* UWordQuestCharacterStagingLibrary::DuplicatePreviewAsset(UObject* Sourc
     UObject* Copy = StaticDuplicateObject(Source, Package, *AssetName, RF_AllFlags & ~RF_Transient);
     if (!Copy)
     {
-        UE_LOG(LogTemp, Error, TEXT("WQ_CHARACTER_SNAPSHOT_DUPLICATION_FAILED %s"), *ObjectPath);
+        UE_LOG(LogTemp, Error, TEXT("WQ_CHARACTER_SNAPSHOT_DUPLICATION_FAILED 角色快照复制失败：%s"), *ObjectPath);
         return nullptr;
     }
     Copy->ClearFlags(RF_Transient | RF_DuplicateTransient | RF_NonPIEDuplicateTransient);
@@ -175,7 +175,7 @@ UObject* UWordQuestCharacterStagingLibrary::DuplicatePreviewAsset(UObject* Sourc
     }, true);
     FAssetRegistryModule::AssetCreated(Copy);
     Copy->MarkPackageDirty();
-    UE_LOG(LogTemp, Display, TEXT("WQ_CHARACTER_SNAPSHOT_CREATED %s"), *ObjectPath);
+    UE_LOG(LogTemp, Display, TEXT("WQ_CHARACTER_SNAPSHOT_CREATED 角色快照已创建：%s"), *ObjectPath);
     return Copy;
 #else
     return nullptr;

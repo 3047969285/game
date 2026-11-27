@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """D7：从参考图导出头发剪影掩码（Groom 验收目标）。
 
-用法：ref_hair_masks.py [--out Docs/qa/ref_masks]
+用法：ref_hair_masks.py [--out Saved/QA/ref_masks]
 
 输出（白=头发，黑=其它）：<id>_<view>.png；同时输出 <id>_<view>_overlay.png（原图+红色掩码）。
 """
@@ -118,7 +118,7 @@ def generate(out_dir: Path) -> list[dict]:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=str(Path(__file__).resolve().parents[2] / "Docs" / "qa" / "ref_masks"))
+    ap.add_argument("--out", default=str(Path(__file__).resolve().parents[2] / "Saved" / "QA" / "ref_masks"))
     args = ap.parse_args(argv)
     results = generate(Path(args.out).expanduser())
     for r in results:

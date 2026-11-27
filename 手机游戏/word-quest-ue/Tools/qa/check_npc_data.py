@@ -2,7 +2,7 @@
 """离线校验 D29/D30/D32 的 NPC 数据（不调用 API、不读密钥）。
 
 用法：python3 Tools/qa/check_npc_data.py
-退出码 0 = 全部通过。输出 Docs/qa/npc-data-check.md
+退出码 0 = 全部通过。输出 Saved/QA/npc-data-check.md
 """
 from __future__ import annotations
 
@@ -18,10 +18,10 @@ INPUTS = ROOT / "Content/Data/npc/eval/offline_day_inputs.json"
 TEMPLATE = ROOT / "Content/Data/npc/prompts/system_template.md"
 INTERACTIONS = ROOT / "Content/Data/npc/interactions_unit01.json"
 WORDS = ROOT / "Content/Data/textbook/rw3/words.csv"
-OUT = ROOT / "Docs/qa/npc-data-check.md"
+OUT = ROOT / "Saved/QA/npc-data-check.md"
 CHARACTERS = {"me2026", "lin", "mei", "an", "rui", "organizer", "old2090"}
 REQUIRED = ("role", "display_name", "age", "occupation", "appearance", "personality", "voice", "scene_ids",
-            "backstory", "knowledge", "teaching", "boundaries", "fallback_lines")
+            "backstory", "knowledge", "teaching", "boundaries")
 
 
 def main():
@@ -52,8 +52,8 @@ def main():
         unknown = [w for w in words if w.lower() not in declared]
         if unknown:
             problems.append("%s target words not in words.csv: %s" % (role, unknown))
-        if len(persona.get("fallback_lines", [])) != 5:
-            problems.append("%s fallback_lines != 5" % role)
+        if "fallback_lines" in persona:
+            problems.append("%s contains removed fallback_lines" % role)
     extra = set(personas) - roles
     if extra:
         problems.append("personas without scene role: %s" % sorted(extra))
@@ -79,6 +79,7 @@ def main():
              "| 结果 | %s |" % ("PASS" if not problems else "FAIL (%d)" % len(problems)), ""]
     if problems:
         lines += ["## 问题", ""] + ["- " + problem for problem in problems]
+    OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("NPC_DATA_CHECK", "PASS" if not problems else "FAIL", "problems", len(problems))
     for problem in problems[:20]:

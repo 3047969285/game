@@ -29,8 +29,7 @@ void UWordQuestOpeningTextWidget::SetLine(const FString& Value, bool bOption)
   Label->SetShadowOffset(FVector2D(1,2));
   Label->SetShadowColorAndOpacity(FLinearColor(.005,.015,.03,.7));
  }
- // Composite Slate font invokes the engine's localized fallback for CJK glyphs.
- Label->SetFont(FCoreStyle::GetDefaultFontStyle(TEXT("Regular"),bOption?34:36));
+ Label->SetFont(FSlateFontInfo(TEXT("/System/Library/Fonts/STHeiti Medium.ttc"),bOption?44:48));
  Label->SetColorAndOpacity(FSlateColor(FLinearColor(.65,.88,1.f,.94)));
  Label->SetText(FText::FromString(Value));
 }
@@ -39,7 +38,7 @@ UWordQuestOpeningFlow::UWordQuestOpeningFlow() { PrimaryComponentTick.bCanEverTi
 void UWordQuestOpeningFlow::Fail(const FString& Reason)
 {
  Phase = TEXT("error"); Error = Reason;
- UE_LOG(LogTemp, Error, TEXT("OpeningFlow: %s"), *Reason);
+ UE_LOG(LogTemp, Error, TEXT("开场流程错误，错误代码：%s"), *Reason);
 }
 bool UWordQuestOpeningFlow::LoadScript()
 {
@@ -133,6 +132,7 @@ void UWordQuestOpeningFlow::SetText(int32 Index, const FString& Value, const FVe
  }
  auto* Text=Texts[Index].Get(); if (!Text) return;
  Text->SetActorLocation(Position); Text->SetActorRotation((Camera->GetActorLocation()-Position).Rotation());
+ Text->SetActorScale3D(FVector(.12f));
  if (auto* Render=Text->FindComponentByClass<UWidgetComponent>())
   if (auto* Widget=Cast<UWordQuestOpeningTextWidget>(Render->GetUserWidgetObject())) Widget->SetLine(Value,Index!=0);
 }
@@ -145,7 +145,7 @@ void UWordQuestOpeningFlow::ShowLine()
   Phase=TEXT("waiting"); const auto Options=Entry->GetArrayField(TEXT("options"));
   for (int32 I=0; I<2; ++I) SetText(I+1,Options[I]->AsObject()->GetStringField(TEXT("label")),Anchor+Camera->GetActorRightVector()*(I==0?-24.f:24.f)-Camera->GetActorUpVector()*26.f);
  }
- UE_LOG(LogTemp,Display,TEXT("OpeningFlow %s"),*GetOpeningState());
+ UE_LOG(LogTemp,Display,TEXT("开场流程状态：%s"),*GetOpeningState());
 }
 FString UWordQuestOpeningFlow::GetOpeningState() const { return FString::Printf(TEXT("phase=%s line=%d error=%s"),*Phase,Line,*Error); }
 void UWordQuestOpeningFlow::AdvanceOpening()

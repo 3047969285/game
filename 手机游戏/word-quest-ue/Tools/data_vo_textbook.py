@@ -299,7 +299,7 @@ def report(project: Path, results: list[dict]) -> Path:
                 problems.append(f"时间戳与时长不一致：{row['line_id']}")
         lines.append(f"| unit{unit:02} | {len(rows)} | {sentences} | {duration:.1f} | {abnormal} |")
     lines += ["", "## 3. 校验", "", "```text", "\n".join(problems) if problems else "全部 WAV 存在、非静音、时间戳单调且与时长一致。", "```", ""]
-    path = project / "Docs/qa/voice-report.md"
+    path = project / "Saved/QA/voice-report.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines), encoding="utf-8")
     return path

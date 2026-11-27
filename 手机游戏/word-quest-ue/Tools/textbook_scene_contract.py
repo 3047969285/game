@@ -53,6 +53,68 @@ def validate(data):
 def world_cm(scene, local):
     return [(float(a)+float(b))*100 for a,b in zip(scene['origin'],local)]
 
+def shot_camera(scene, shot, room_margin=0.35):
+    """Move an external camera inside only when its authored focus lies inside an enclosed room."""
+    position=[float(value) for value in shot['pos']]
+    look=[float(value) for value in shot['look']]
+    room=scene.get('room')
+    if not room:
+        return position,look
+    x0,x1=map(float,room['x']);y0,y1=map(float,room['y'])
+    focus_inside=x0<=look[0]<=x1 and y0<=look[1]<=y1 and 0.0<=look[2]<=float(room['height'])
+    position_inside=x0<=position[0]<=x1 and y0<=position[1]<=y1 and 0.0<=position[2]<=float(room['height'])
+    if focus_inside and not position_inside:
+        position[0]=min(x1-room_margin,max(x0+room_margin,position[0]))
+        position[1]=min(y1-room_margin,max(y0+room_margin,position[1]))
+        look[2]=min(float(room['height'])-0.35,max(look[2],1.0))
+    return position,look
+
+def shot_fov(scene, shot):
+    """Widen only exterior room cameras that must be clamped inside the room."""
+    room=scene.get('room')
+    if not room:
+        return float(shot.get('fov',40))
+    position=[float(value) for value in shot['pos']]
+    look=[float(value) for value in shot['look']]
+    x0,x1=map(float,room['x']);y0,y1=map(float,room['y'])
+    focus_inside=x0<=look[0]<=x1 and y0<=look[1]<=y1 and 0<=look[2]<=float(room['height'])
+    position_inside=x0<=position[0]<=x1 and y0<=position[1]<=y1 and 0<=position[2]<=float(room['height'])
+    authored=float(shot.get('fov',40))
+    return max(authored,80.) if focus_inside and not position_inside else authored
+
+def scene_fog_density(scene):
+    """Use a light local veil by default; only explicit authored values may add density."""
+    fog=scene.get('light',{}).get('fog',{})
+    value=fog.get('density',0.005) if isinstance(fog,dict) else 0.005
+    if type(value) not in (int,float) or not math.isfinite(value) or not 0.0<=value<=0.2:
+        raise ValueError('Scene fog density must be finite and between 0 and 0.2')
+    return float(value)
+
+def move_camera_outside_bounds(position,center,extent,margin=12.0):
+    """Move a camera out through the closest AABB face without changing its target."""
+    p=[float(v) for v in position];c=[float(v) for v in center];e=[max(0.,float(v)) for v in extent]
+    offset=[a-b for a,b in zip(p,c)]
+    if not all(abs(offset[i])<e[i] for i in range(3)):
+        return p
+    # Prefer moving around furniture/walls at eye level. A vertical nudge can
+    # clear the camera point while leaving a chair back in the whole view ray.
+    axis=min((0,1),key=lambda i:e[i]-abs(offset[i]))
+    side=-1. if offset[axis]<0 else 1.
+    p[axis]=c[axis]+side*(e[axis]+float(margin))
+    return p
+
+def move_camera_to_minimum_subject_distance(position,focus,distance_cm):
+    """Back a camera away horizontally when collision clearance exposed a too-close view."""
+    p=[float(v) for v in position];f=[float(v) for v in focus]
+    dx=p[0]-f[0];dy=p[1]-f[1];distance=math.hypot(dx,dy)
+    minimum=float(distance_cm)
+    if distance>=minimum:return p
+    if distance<1e-6:dx,dy,distance=1.0,0.0,1.0
+    scale=minimum/distance
+    p[0]=f[0]+dx*scale;p[1]=f[1]+dy*scale
+    p[2]=max(p[2],f[2]+120.0)
+    return p
+
 def level_path(data,article): return f"/Game/Memory/Scenes/U{data['unit']:02d}/{article['level']}"
 
 def prop_tags(scene,prop,index):
@@ -62,7 +124,7 @@ def prop_tags(scene,prop,index):
 
 def read_asset_map(source=None):
     path=Path(source) if source else ROOT/'Content/Data/memory/kit_assets.json'
-    if not path.exists(): return {}
+    if not path.is_file(): raise FileNotFoundError(f'Required kit asset map is missing: {path}')
     data=json.loads(path.read_text(encoding='utf-8'))
     return data.get('kits',data.get('assets',data))
 

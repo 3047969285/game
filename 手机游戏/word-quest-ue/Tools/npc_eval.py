@@ -8,7 +8,7 @@ Usage:
   ~/.local/share/hunyuan3d/.venv/bin/python Tools/npc_eval.py --dry-run
   ~/.local/share/hunyuan3d/.venv/bin/python Tools/npc_eval.py --personas paul,maria,jason,jack --max-calls 40
 
-Outputs: Docs/qa/npc-eval.md, Docs/qa/npc-eval.json
+Outputs: Saved/QA/npc-eval.md, Saved/QA/npc-eval.json
 """
 from __future__ import annotations
 
@@ -29,8 +29,8 @@ PERSONAS = ROOT / "Content/Data/npc/personas"
 INPUTS = ROOT / "Content/Data/npc/eval/offline_day_inputs.json"
 TEMPLATE = ROOT / "Content/Data/npc/prompts/system_template.md"
 WORDS_CSV = ROOT / "Content/Data/textbook/rw3/words.csv"
-OUT_MD = ROOT / "Docs/qa/npc-eval.md"
-OUT_JSON = ROOT / "Docs/qa/npc-eval.json"
+OUT_MD = ROOT / "Saved/QA/npc-eval.md"
+OUT_JSON = ROOT / "Saved/QA/npc-eval.json"
 DEFAULT_PERSONAS = ["paul", "maria", "jason", "jack"]
 ENV_FILE = Path(os.path.expanduser("~/.config/wordquest/deepseek.env"))
 DEFAULT_BASE = "https://api.deepseek.com"
@@ -451,6 +451,7 @@ def main():
               "", "## 6. 成本", "",
               "本次 %d 次调用共 **%d token**（预算上限 %d）。评测为 4 个 Offline day 角色 × 10 条输入；后续扩到全部角色时需重新申请预算。" % (
                   calls, total_tokens, args.max_total_tokens), ""]
+    OUT_MD.parent.mkdir(parents=True, exist_ok=True)
     OUT_MD.write_text("\n".join(lines), encoding="utf-8")
     OUT_JSON.write_text(json.dumps({"model": model, "calls": calls, "total_tokens": total_tokens,
                                     "passed": passed, "results": results}, ensure_ascii=False, indent=1), encoding="utf-8")

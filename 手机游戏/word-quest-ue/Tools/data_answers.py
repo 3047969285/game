@@ -3,7 +3,7 @@
 
 输入：Content/Data/textbook/rw3/answers/draft_unitNN.json（每个 item 一条草稿）
       Content/Data/textbook/rw3/exercises/unitNN.json
-输出：更新后的 exercises 文件 + Docs/qa/d24-answer-report.md
+输出：更新后的 exercises 文件 + Saved/QA/d24-answer-report.md
 
 用法：
   python3 Tools/data_answers.py --check
@@ -156,7 +156,7 @@ def main(argv=None) -> int:
         raise SystemExit("D24 校验失败：先补齐草稿再合并")
 
     stats_by_unit = {unit: merge_unit(unit, project) for unit in UNITS}
-    report = args.out_report or project / "Docs/qa/d24-answer-report.md"
+    report = args.out_report or project / "Saved/QA/d24-answer-report.md"
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(render_report(stats_by_unit, []), encoding="utf-8")
     for unit, stats in sorted(stats_by_unit.items()):

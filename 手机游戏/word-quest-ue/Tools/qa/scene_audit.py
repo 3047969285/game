@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""D26 场景质检自动化：checker 报告 + 4K 截图 -> metrics / flags / dashboard。
+"""D26 场景质检自动化：checker 报告 + 2K QHD 截图 -> metrics / flags / dashboard。
 
 用法：
   python3 Tools/qa/scene_audit.py
@@ -15,6 +15,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 PROJECT_DEFAULT = Path(__file__).resolve().parents[2]
+import sys
+sys.path.insert(0, str(PROJECT_DEFAULT / "Tools"))
+from acceptance_resolution import SCENE_SIZE
 
 DARK_LUMA = 16
 BRIGHT_LUMA = 240
@@ -38,6 +41,7 @@ def image_metrics(path: Path) -> dict:
     with Image.open(path) as image:
         rgb = image.convert("RGB")
         width, height = rgb.size
+        source_size = (width, height)
         if max(width, height) > 1600:  # 4K 截图缩到 1600 内，统计口径不变、速度更快
             scale = 1600 / max(width, height)
             rgb = rgb.resize((max(1, int(width * scale)), max(1, int(height * scale))))
@@ -63,6 +67,7 @@ def image_metrics(path: Path) -> dict:
 
     return {
         "size": list(rgb.size),
+        "source_size": list(source_size),
         "mean_luma": round(mean_luma, 1),
         "dark_ratio": round(dark, 3),
         "bright_ratio": round(bright, 3),
@@ -89,6 +94,8 @@ def flags_for(scene: dict, metrics: dict | None) -> list[str]:
     if decals < DECALS_MIN:
         flags.append(f"decals:{decals}/{DECALS_MIN}")
     if metrics:
+        if metrics.get("resolution_mismatches", 0):
+            flags.append(f"resolution_mismatch:{metrics['resolution_mismatches']}")
         if metrics["dark_ratio"] > DARK_RATIO_FAIL:
             flags.append(f"too_dark:{metrics['dark_ratio']}")
         if metrics["bright_ratio"] > BRIGHT_RATIO_FAIL:
@@ -111,7 +118,7 @@ def _scene_section(scene_id: str) -> tuple[str, str]:
 
 
 def audit_project(project: Path = PROJECT_DEFAULT, only_unit: int | None = None) -> dict:
-    qa_dir = project / "Docs/qa"
+    qa_dir = project / "Saved/QA"
     units: list[dict] = []
     for unit_number in UNITS:
         if only_unit and unit_number != only_unit:
@@ -130,11 +137,15 @@ def audit_project(project: Path = PROJECT_DEFAULT, only_unit: int | None = None)
             metrics: dict | None = None
             shots = scene.get("shots") or []
             per_shot = []
+            resolution_mismatches = 0
             for shot in shots:
                 shot_path = project / shot
                 if shot_path.exists():
                     try:
-                        per_shot.append(image_metrics(shot_path))
+                        shot_metrics = image_metrics(shot_path)
+                        if tuple(shot_metrics["source_size"]) != SCENE_SIZE:
+                            resolution_mismatches += 1
+                        per_shot.append(shot_metrics)
                     except Exception as error:  # 截图损坏不应让整份报告失败
                         per_shot.append({"error": str(error)})
             good = [m for m in per_shot if "error" not in m]
@@ -144,6 +155,7 @@ def audit_project(project: Path = PROJECT_DEFAULT, only_unit: int | None = None)
                     for key in ("mean_luma", "dark_ratio", "bright_ratio", "flat_ratio", "edge_ratio")
                 }
                 metrics["shots_measured"] = len(good)
+                metrics["resolution_mismatches"] = resolution_mismatches
             flags = flags_for(scene, metrics)
             row = {
                 "scene": scene_id,
@@ -158,6 +170,7 @@ def audit_project(project: Path = PROJECT_DEFAULT, only_unit: int | None = None)
                 "flags": flags,
                 "shots": shots,
                 "shots_missing": [shot for shot in shots if not (project / shot).exists()],
+                "resolution_mismatches": resolution_mismatches,
             }
             scenes.append(row)
             group = articles.setdefault(section or "unknown", {"scene_count": 0, "fail": 0, "needs_final_asset": 0, "placeholders": 0, "shots": 0})
@@ -207,7 +220,7 @@ def render_dashboard(audit: dict) -> str:
         "# 场景质检 Dashboard（D26）",
         "",
         f"> 生成：`python3 Tools/qa/scene_audit.py` · {audit['generated_at']}",
-        "> 来源：Codex checker 报告 `Docs/qa/textbook-scenes-unitNN.json` + 4K 截图；机器筛查，仅供 Claude 人工评审参考。",
+        "> 来源：Codex checker 报告 `Saved/QA/textbook-scenes-unitNN.json` + 2560×1440（2K QHD）截图；机器筛查，仅供人工评审参考。",
         "",
         "## 1. 阈值",
         "",
@@ -269,7 +282,6 @@ def render_dashboard(audit: dict) -> str:
         "",
         "```bash",
         "python3 Tools/qa/scene_audit.py",
-        "~/.local/share/hunyuan3d/.venv/bin/python -m pytest Tools/qa/tests/test_scene_audit.py -q",
         "```",
         "",
     ]
@@ -285,8 +297,8 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     project = args.project.resolve()
     audit = audit_project(project, args.unit)
-    out_md = args.out_md or project / "Docs/qa/scenes-dashboard.md"
-    out_json = args.out_json or project / "Docs/qa/scenes-audit.json"
+    out_md = args.out_md or project / "Saved/QA/scenes-dashboard.md"
+    out_json = args.out_json or project / "Saved/QA/scenes-audit.json"
     out_md.parent.mkdir(parents=True, exist_ok=True)
     out_md.write_text(render_dashboard(audit), encoding="utf-8")
     out_json.write_text(json.dumps(audit, ensure_ascii=False, indent=1), encoding="utf-8")

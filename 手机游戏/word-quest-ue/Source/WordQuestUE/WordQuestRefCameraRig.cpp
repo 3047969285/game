@@ -59,7 +59,9 @@ void AWordQuestRefCameraRig::ConfigureViews()
             C->TextureTarget=NewObject<UTextureRenderTarget2D>(this);
             C->TextureTarget->RenderTargetFormat=ETextureRenderTargetFormat::RTF_RGBA8;
             C->TextureTarget->ClearColor=FLinearColor::White;
-            C->TextureTarget->InitAutoFormat(1024,1024);C->TextureTarget->UpdateResourceImmediate(true);
+        }
+        if(C->TextureTarget->SizeX!=2048||C->TextureTarget->SizeY!=2048){
+            C->TextureTarget->InitAutoFormat(2048,2048);C->TextureTarget->UpdateResourceImmediate(true);
         }
     }
 }
@@ -93,8 +95,8 @@ bool AWordQuestRefCameraRig::SaveView(int32 Index,const FString& Directory,const
     if(!Views.IsValidIndex(Index))return false;
     auto* Target=Views[Index]->TextureTarget.Get();if(!Target)return false;
     FlushRenderingCommands();TArray<FColor> Pixels;
-    if(!Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels)||Pixels.Num()!=1024*1024)return false;
-    TArray64<uint8> PNG;FImageUtils::PNGCompressImageArray(1024,1024,Pixels,PNG);
+    if(!Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels)||Pixels.Num()!=2048*2048)return false;
+    TArray64<uint8> PNG;FImageUtils::PNGCompressImageArray(2048,2048,Pixels,PNG);
     IFileManager::Get().MakeDirectory(*Directory,true);
     return FFileHelper::SaveArrayToFile(PNG,*FPaths::Combine(Directory,Name+TEXT(".png")));
 }
@@ -147,17 +149,17 @@ bool AWordQuestRefCameraRig::AttachPreviewGroom(AActor* Actor,UObject* Object,bo
     if(!Face || !Face->GetSkeletalMeshAsset())return false;
     FBox Bounds(ForceInit);
     for(const auto& Group:Groom->GetHairGroupsPlatformData())Bounds+=Group.Strands.GetBounds();
-    UE_LOG(LogTemp,Display,TEXT("WQ_GROOM_BOUNDS %s %s"),*Groom->GetName(),*Bounds.ToString());
+    UE_LOG(LogTemp,Display,TEXT("WQ 发丝范围：模型=%s，范围=%s"),*Groom->GetName(),*Bounds.ToString());
     const double EyeZ=Face->GetSocketLocation(TEXT("FACIAL_L_Eye")).Z;
     if(!Bounds.IsValid || Bounds.Max.Z<EyeZ-30 || Bounds.Max.Z>EyeZ+80){
-        UE_LOG(LogTemp,Error,TEXT("WQ_GROOM_HEAD_BOUNDS_INVALID %s EyeZ=%f"),*Groom->GetName(),EyeZ);
+        UE_LOG(LogTemp,Error,TEXT("WQ 发丝头部范围异常：模型=%s，眼睛高度=%f"),*Groom->GetName(),EyeZ);
         return false;
     }
     if(!bSkinBinding){
         auto* Component=NewObject<UGroomComponent>(Actor,NAME_None,RF_Transient);
         Actor->AddInstanceComponent(Component);Component->SetupAttachment(Face);
         Component->SetGroomAsset(Groom);Component->RegisterComponent();Component->SetForcedLOD(0);
-        UE_LOG(LogTemp,Display,TEXT("WQ_GROOM_RIGID_PREVIEW %s"),*Groom->GetName());
+        UE_LOG(LogTemp,Display,TEXT("WQ 发丝预览使用刚体模式：%s"),*Groom->GetName());
         return true;
     }
     // MHC preview meshes are transient. Never save a binding that references them.
@@ -170,12 +172,12 @@ bool AWordQuestRefCameraRig::AttachPreviewGroom(AActor* Actor,UObject* Object,bo
         [this,WeakActor,WeakFace,Groom](UGroomBindingAsset* Built,EGroomBindingAssetBuildResult Result){
             --PendingGroomBindings;
             if(Result!=EGroomBindingAssetBuildResult::Succeeded || !WeakActor.IsValid() || !WeakFace.IsValid()){
-                ++FailedGroomBindings;UE_LOG(LogTemp,Error,TEXT("WQ_GROOM_BINDING_FAILED"));return;
+                ++FailedGroomBindings;UE_LOG(LogTemp,Error,TEXT("WQ 发丝绑定失败"));return;
             }
             auto* Component=NewObject<UGroomComponent>(WeakActor.Get(),NAME_None,RF_Transient);
             WeakActor->AddInstanceComponent(Component);Component->SetupAttachment(WeakFace.Get());
             Component->SetGroomAsset(Groom,Built,false);Component->RegisterComponent();Component->SetForcedLOD(0);
-            UE_LOG(LogTemp,Display,TEXT("WQ_GROOM_BOUND %s -> %s"),*Groom->GetName(),*WeakFace->GetName());
+            UE_LOG(LogTemp,Display,TEXT("WQ 发丝已绑定：%s -> %s"),*Groom->GetName(),*WeakFace->GetName());
         }));
     return true;
 #else

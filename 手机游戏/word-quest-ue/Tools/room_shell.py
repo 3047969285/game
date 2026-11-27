@@ -1,4 +1,4 @@
-"""Claude · enclosed real-world rooms for textbook sets (Docs/qa/review-c19-claude.md).
+"""Claude · enclosed real-world rooms for textbook sets.
 
 A scene with a "room" block gets four walls built around their window and door openings, a ceiling,
 skirting, window frames with glass, closed door leaves and a floor cut to the footprint, instead of a
@@ -101,7 +101,7 @@ def window_backdrop_plan(room):
 
 def window_backdrop_profile():
     """Keep the tone-mapped panorama bright enough to read through the fixed-exposure room."""
-    return {"luminance": 40.0, "fallback_color": (2.4, 3.8, 6.8)}
+    return {"luminance": 40.0}
 
 
 def window_backdrop_source(scene, mapping):
@@ -109,7 +109,7 @@ def window_backdrop_source(scene, mapping):
     role = (scene.get("light") or {}).get("hdri") or (scene.get("room") or {}).get("exterior_hdri")
     asset_id = mapping.get("hdris_polyhaven", {}).get(role, role) if role else None
     if not asset_id:
-        return None, None
+        raise ValueError(f"Scene {scene.get('id', '<unknown>')} has no mapped exterior HDRI for its window backdrop")
     from pathlib import Path
     source = Path(__file__).resolve().parents[1] / "SourceArt/PolyHaven/hdris" / f"{asset_id}_window_4k.png"
     return asset_id, source
@@ -200,39 +200,17 @@ def ensure_window_backdrop_material(u, texture_asset, asset_id):
     return instance
 
 
-def ensure_window_backdrop_fallback(u):
-    """Create a visible self-authored sky tint only when the mapped CC0 cubemap is missing."""
-    path = "/Game/Memory/Materials/M_TextbookWindowBackdrop_Fallback"
-    if u.EditorAssetLibrary.does_asset_exist(path):
-        return u.load_asset(path)
-    tools = u.AssetToolsHelpers.get_asset_tools()
-    material = tools.create_asset("M_TextbookWindowBackdrop_Fallback", "/Game/Memory/Materials",
-                                  u.Material, u.MaterialFactoryNew())
-    material.set_editor_property("shading_model", u.MaterialShadingModel.MSM_UNLIT)
-    color = u.MaterialEditingLibrary.create_material_expression(
-        material, u.MaterialExpressionConstant3Vector, -300, 0)
-    color.set_editor_property("constant", u.LinearColor(*window_backdrop_profile()["fallback_color"], 1.0))
-    if not u.MaterialEditingLibrary.connect_material_property(color, "", u.MaterialProperty.MP_EMISSIVE_COLOR):
-        raise RuntimeError("Failed to connect fallback window sky color")
-    u.MaterialEditingLibrary.recompile_material(material)
-    if not u.EditorAssetLibrary.save_loaded_asset(material):
-        raise RuntimeError("Failed to save fallback window sky material")
-    return material
-
-
-def spawn_window_backdrop(u, spawn, scene, world_cm, missing):
+def spawn_window_backdrop(u, spawn, scene, world_cm):
     """Add source-derived panorama panels behind windows; CC0 garden meshes provide foreground depth."""
     mesh = u.load_asset("/Engine/BasicShapes/Cube")
     import json
     from textbook_scene_contract import ROOT
     mapping = json.loads((ROOT / "Content/Data/memory/kit_assets.json").read_text(encoding="utf-8"))
     asset_id, source = window_backdrop_source(scene, mapping)
-    panorama = ensure_window_backdrop_texture(u, source, asset_id) if asset_id else None
+    panorama = ensure_window_backdrop_texture(u, source, asset_id)
     if panorama is None:
-        missing.append("window_backdrop_panorama:" + str(asset_id or "unmapped"))
-        material = ensure_window_backdrop_fallback(u)
-    else:
-        material = ensure_window_backdrop_material(u, panorama, asset_id)
+        raise RuntimeError(f"Could not import required window panorama {source}")
+    material = ensure_window_backdrop_material(u, panorama, asset_id)
     labels = []
     for item in window_backdrop_plan(scene["room"]):
         location = world_cm(scene, item["pos"])
@@ -368,12 +346,14 @@ def shell_boxes(room):
 
 
 def spawn_room_shell(u, spawn, scene, world_cm):
-    """Spawn the shell for scene["room"]; returns the spawned labels and any missing assets."""
+    """Spawn the shell for scene["room"], failing on every missing required asset."""
     room = scene.get("room")
     if not room:
         return {"spawned": [], "missing": []}
     sid = scene["id"]
     mesh = u.load_asset(ARCH_MESH)
+    if mesh is None:
+        raise FileNotFoundError(f"Required room shell mesh is missing: {ARCH_MESH}")
     bb = mesh.get_bounding_box()
     ext = [bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z]
     cache, missing, spawned = {}, [], []
@@ -384,7 +364,7 @@ def spawn_room_shell(u, spawn, scene, world_cm):
             cache[path] = (ensure_window_glass_material(u) if name == "GLASS" else
                            u.load_asset(path) if u.EditorAssetLibrary.does_asset_exist(path) else None)
             if cache[path] is None:
-                missing.append(path)
+                raise FileNotFoundError(f"Required room shell material is missing: {path}")
         return cache[path]
 
     pivot = [(bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2]
@@ -405,16 +385,18 @@ def spawn_room_shell(u, spawn, scene, world_cm):
             c.set_editor_property("cast_shadow", False)
         a.set_actor_scale3d(u.Vector(*scale))
         m = material(b["material"])
-        if m:
-            if b["material"] == "GLASS":
-                assign_window_glass(c, m)
-            else:
-                c.set_material(0, m)
+        if b["material"] == "GLASS":
+            assign_window_glass(c, m)
+        else:
+            c.set_material(0, m)
         spawned.append(a.get_actor_label())
-    spawned += spawn_window_backdrop(u, spawn, scene, world_cm, missing)
+    spawned += spawn_window_backdrop(u, spawn, scene, world_cm)
     spawned += spawn_window_garden(u, spawn, scene, world_cm, missing)
     dressed = spawn_dressing(u, spawn, scene, world_cm)
-    return {"spawned": spawned + dressed["spawned"], "missing": missing + dressed["missing"]}
+    missing.extend(dressed["missing"])
+    if missing:
+        raise FileNotFoundError("Required room assets are missing: " + ", ".join(missing))
+    return {"spawned": spawned + dressed["spawned"], "missing": []}
 
 
 def window_garden_plan(room):
@@ -565,8 +547,7 @@ def spawn_window_garden(u, spawn, scene, world_cm, missing):
             component.set_static_mesh(mesh)
             component.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
             component.set_editor_property("cast_shadow", False)
-            # The tree mesh includes a translucent leaf section. Nanite drops that section on UE 5.8.
-            # These small window-side meshes render more reliably with the component-level fallback.
+            # The tree mesh includes a translucent leaf section that requires the non-Nanite path.
             component.set_editor_property("disallow_nanite", True)
             actor.set_editor_property("tags", list(actor.tags) + [u.Name("render:non_nanite")])
             actor.set_actor_scale3d(u.Vector(scale, scale, scale))

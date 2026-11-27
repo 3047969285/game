@@ -3,7 +3,7 @@
 
 输入 Content/Data/memory/textbook_scenes/unit01.json
 输出 Content/Data/npc/interactions_unit01.json
-     Docs/qa/interaction-audio-spec.md（脚步声 / 碰撞声需求）
+     Saved/QA/interaction-audio-spec.md（脚步声 / 碰撞声需求）
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCENES = ROOT / "Content/Data/memory/textbook_scenes/unit01.json"
 OUT = ROOT / "Content/Data/npc/interactions_unit01.json"
-AUDIO_MD = ROOT / "Docs/qa/interaction-audio-spec.md"
+AUDIO_MD = ROOT / "Saved/QA/interaction-audio-spec.md"
 
 # kit -> (category, material, actions, physics note)
 KIT_RULES = {
@@ -196,6 +196,7 @@ def main():
               "- 可拿物件用真实质量；小物件（杯子、书、手机）触发抓取点与手部 IK。",
               "- 碰撞声按材质分档（轻/中/重），避免每次碰撞同一采样；同一材质至少 3 个变体。",
               "- 交互提示不显示 UI/准星，只用注视高亮 + 轻微描边。", ""]
+    AUDIO_MD.parent.mkdir(parents=True, exist_ok=True)
     AUDIO_MD.write_text("\n".join(lines), encoding="utf-8")
     print("INTERACTIONS", OUT, "props", total, "interactive", interactive)
 

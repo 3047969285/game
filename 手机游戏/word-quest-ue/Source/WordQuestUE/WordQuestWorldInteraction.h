@@ -4,6 +4,7 @@
 #include "Components/ActorComponent.h"
 #include "WordQuestWorldInteraction.generated.h"
 
+class AWordQuestFirstPersonCharacter;
 class UBoxComponent;
 class UPrimitiveComponent;
 class UPhysicsHandleComponent;
@@ -43,6 +44,13 @@ public:
 private:
  UPROPERTY(Transient) TObjectPtr<UPhysicsHandleComponent> Handle;
  UPROPERTY(Transient) TObjectPtr<UMaterialInterface> HintMaterial;
+ UPROPERTY(Transient) TArray<TObjectPtr<USoundBase>> WoodSteps;
+ UPROPERTY(Transient) TArray<TObjectPtr<USoundBase>> CarpetSteps;
+ TArray<TWeakObjectPtr<AActor>> CarpetSurfaces;
+ TWeakObjectPtr<AWordQuestFirstPersonCharacter> WalkingPawn;
+ uint32 LastWalkingStep=0;
+ int32 FootstepEvents=0;
+ FName LastStepMaterial=NAME_None;
  UPROPERTY(Transient) TArray<TObjectPtr<UPrimitiveComponent>> Bodies;
  UPROPERTY(Transient) TArray<TObjectPtr<UBoxComponent>> RoomFloorColliders;
  UPROPERTY(Transient) TMap<TObjectPtr<AActor>,TObjectPtr<UPhysicsConstraintComponent>> Constraints;

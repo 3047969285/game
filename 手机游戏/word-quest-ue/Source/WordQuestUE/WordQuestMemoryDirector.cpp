@@ -89,7 +89,7 @@ void UWordQuestMemoryDirector::BeginPlay()
  for(TActorIterator<AActor> It(GetWorld());It;++It)
   if(It->ActorHasTag(TEXT("needs_final_asset")))++UnfinishedAssets;
  if(UnfinishedAssets>0)
-  UE_LOG(LogTemp,Warning,TEXT("WQ_VISUAL_QUALITY_FAIL unfinished_assets=%d; article remains playable"),UnfinishedAssets);
+  UE_LOG(LogTemp,Warning,TEXT("WQ_VISUAL_QUALITY_FAIL 画面质量检查未通过：仍缺少 %d 项最终资源"),UnfinishedAssets);
  EnterScene();
 }
 void UWordQuestMemoryDirector::EndPlay(const EEndPlayReason::Type Reason)
@@ -209,7 +209,14 @@ void UWordQuestMemoryDirector::EnterScene()
   // Hidden actors alone do not isolate global atmosphere and light proxies.
   // Mirror the checker: only the current set contributes sky/fog/light rendering.
   if(auto* Root=Actor->GetRootComponent())Root->SetVisibility(Active,true);
-  if(auto* PP=Cast<APostProcessVolume>(Actor))PP->bEnabled=Active;
+  if(auto* PP=Cast<APostProcessVolume>(Actor))
+  {
+   PP->bEnabled=Active;
+   // Generated grade volumes used to pin a manual exposure. Keep their colour
+   // grade and compensation, but let the active first-person camera adapt.
+   if(Active&&Actor->ActorHasTag(TEXT("environment:ppv")))
+    UWordQuestRenderDiagnostics::ConfigureAdaptiveExposure(PP);
+  }
 
  }
  if(auto* PC=UGameplayStatics::GetPlayerController(this,0))
@@ -270,10 +277,10 @@ void UWordQuestMemoryDirector::EnterScene()
      if(PC->PlayerCameraManager)PC->PlayerCameraManager->UnlockFOV();
      PC->SetViewTargetWithBlend(Human,0.f);LastPlayerPosition=Human->GetActorLocation();
      const FVector SpawnLocation=Human->GetActorLocation();
-     UE_LOG(LogTemp,Display,TEXT("WQ_FIRST_PERSON_ENTER scene=%s shot=%s authored_xy=%.1f,%.1f location=%.1f,%.1f,%.1f %s"),*Id,*PlayerShotName,AuthoredPos.X,AuthoredPos.Y,SpawnLocation.X,SpawnLocation.Y,SpawnLocation.Z,*Human->GetFirstPersonState());
+     UE_LOG(LogTemp,Display,TEXT("WQ 第一人称进入场景：场景=%s，机位=%s，设定坐标=%.1f,%.1f，实际坐标=%.1f,%.1f,%.1f，状态=%s"),*Id,*PlayerShotName,AuthoredPos.X,AuthoredPos.Y,SpawnLocation.X,SpawnLocation.Y,SpawnLocation.Z,*Human->GetFirstPersonState());
     }
  }
- UpdateLayers(0);UE_LOG(LogTemp,Display,TEXT("[C8] enter %s sentences=%d"),*Id,Sentences.Num());DisplaySentence();
+ UpdateLayers(0);UE_LOG(LogTemp,Display,TEXT("[C8] 已进入场景 %s，句子数=%d"),*Id,Sentences.Num());DisplaySentence();
 }
 void UWordQuestMemoryDirector::DisplaySentence()
 {
@@ -466,7 +473,7 @@ bool UWordQuestMemoryDirector::CaptureTo(const FString& Folder,int32 Width,int32
  return UWordQuestRenderDiagnostics::RequestWorldCapture(this,Width,Height,Absolute/(Name+TEXT(".png")));
 }
 bool UWordQuestMemoryDirector::CaptureResponsiveUI(int32 Width,int32 Height,const FString& Name)
-{return CaptureTo(TEXT("Docs/qa/c9-exercises"),Width,Height,Name);}
+{return CaptureTo(TEXT("Saved/QA/c9-exercises"),Width,Height,Name);}
 bool UWordQuestMemoryDirector::CaptureEvidenceIn(const FString& Folder,const FString& Name)
 {return CaptureTo(Folder,1280,720,Name);}
 bool UWordQuestMemoryDirector::CaptureScreenEvidenceIn(const FString& Folder,const FString& Name)
@@ -643,9 +650,8 @@ void UWordQuestMemoryDirector::ShowWord(AActor* Actor,const FString& Word)
  if(!Actor)return;if(WordFragment){WordFragment->Destroy();WordFragment=nullptr;}
  auto* PC=UGameplayStatics::GetPlayerController(this,0);if(!PC||!PC->PlayerCameraManager)return;
  FVector Origin,Extent;Actor->GetActorBounds(false,Origin,Extent);const FVector Eye=PC->PlayerCameraManager->GetCameraLocation();const FVector Location=Origin+(Eye-Origin).GetSafeNormal()*FMath::Min(Extent.Size(),65.)+FVector(0,0,18);
- FString Text=TEXT("────────────\n")+Word+TEXT("  ")+Phonetics.FindRef(Word.ToLower())+TEXT("\n")+Meanings.FindRef(Word.ToLower());
- if(!bFirstWordHint){Text+=TEXT("\nRest your attention here. Hold to remember.");bFirstWordHint=true;}
- WordFragment=GetWorld()->SpawnActor<AWordQuestMemoryFragment>(Location,(Eye-Location).Rotation());WordFragment->Setup(UI,{Text,MIN_int32,20,false},false,FVector2D(1000,310));WordFragment->Tags.Add(TEXT("memory_word"));WordFragment->Surface->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+ FString Text=Word+TEXT("\n")+Phonetics.FindRef(Word.ToLower())+TEXT("\n")+Meanings.FindRef(Word.ToLower());
+ WordFragment=GetWorld()->SpawnActor<AWordQuestMemoryFragment>(Location,(Eye-Location).Rotation());WordFragment->Setup(UI,{Text,MIN_int32,30,false},false,FVector2D(1200,390));WordFragment->Tags.Add(TEXT("memory_word"));WordFragment->Surface->SetCollisionEnabled(ECollisionEnabled::NoCollision);
  TArray<UPrimitiveComponent*> Components;Actor->GetComponents(Components);for(auto* C:Components){C->SetRenderCustomDepth(true);C->SetCustomDepthStencilValue(1);}
 }
 void UWordQuestMemoryDirector::TickWorldInteraction(float Real)

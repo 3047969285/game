@@ -112,7 +112,7 @@ def import_kit(manifest_path, pbr, screen):
     task.destination_name = f"SM_{kit}"
     task.automated = True
     task.replace_existing = True
-    task.save = True
+    task.save = kit != "curtains"
     opts = unreal.FbxImportUI()
     opts.import_mesh = True
     opts.import_as_skeletal = False
@@ -128,6 +128,11 @@ def import_kit(manifest_path, pbr, screen):
     if mesh is None:
         log(f"FAILED {kit}: no mesh")
         return False
+    if kit == "curtains":
+        bounds = mesh.get_bounding_box()
+        widths = [getattr(bounds.max, axis) - getattr(bounds.min, axis) for axis in "xyz"]
+        if any(abs(actual - expected * 100.) > 1. for actual, expected in zip(widths, man["size_m"])):
+            raise RuntimeError(f"窗帘导入尺寸与 FBX 不符：{widths} cm")
     nanite = mesh.get_editor_property("nanite_settings")
     nanite.set_editor_property("enabled", True)
     mesh.set_editor_property("nanite_settings", nanite)
@@ -178,14 +183,24 @@ def main():
     if only:
         files = [f for f in files if os.path.basename(f)[3:-10] in only]
     ok = sum(import_kit(f, pbr, screen) for f in files)
+    if not files or ok != len(files):
+        raise RuntimeError(f"精品道具导入不完整：{ok}/{len(files)}")
     log(f"HERO IMPORT DONE {ok}/{len(files)}")
 
 
-try:
-    main()
-except Exception as e:  # noqa: BLE001
-    unreal.log_error(f"[import_hero] FAILED: {e}")
-finally:
+if __name__ == "__main__":
+    import sys
+    import traceback
+
+    try:
+        main()
+    except Exception:
+        traceback.print_exc()
+        sys.stderr.flush()
+        if os.environ.get("PROP_QUIT") == "1":
+            os._exit(1)
+        raise
     if os.environ.get("PROP_QUIT") == "1":
         unreal.SystemLibrary.execute_console_command(None, "log flush")
+        sys.stdout.flush()
         os._exit(0)

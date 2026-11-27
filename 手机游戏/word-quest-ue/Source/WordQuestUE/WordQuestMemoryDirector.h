@@ -91,7 +91,7 @@ private:
  float GazeClock=0,ReadingGaze=0,HoldClock=0,FadeClock=0,DistortionClock=0,ConvergeClock=0,WordPulse=0;
  int32 FocusedFragment=0;
  bool bProbeGazeOverride=false;
- bool bDirectoryOpen=false,bTouchWasDown=false,bPointerWasDown=false,bFirstWordHint=false,bEditingWorldText=false,bProbeHolding=false;
+ bool bDirectoryOpen=false,bTouchWasDown=false,bPointerWasDown=false,bEditingWorldText=false,bProbeHolding=false;
  FString GazeWord;
  TMap<TWeakObjectPtr<AActor>,bool> OriginalVisibility;
 };

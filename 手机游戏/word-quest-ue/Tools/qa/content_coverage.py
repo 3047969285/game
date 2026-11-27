@@ -449,7 +449,6 @@ def render_markdown(summary: dict, proposals: dict, fix_log: str = "") -> str:
         "",
         "```bash",
         "python3 Tools/qa/content_coverage.py",
-        "~/.local/share/hunyuan3d/.venv/bin/python -m pytest Tools/qa/tests/test_content_coverage.py -q",
         "```",
         "",
     ]
@@ -466,8 +465,8 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     project = args.project.resolve()
-    out_md = args.out_md or project / "Docs/qa/content-coverage.md"
-    out_proposals = args.out_proposals or project / "Docs/qa/word-placement-proposals.json"
+    out_md = args.out_md or project / "Saved/QA/content-coverage.md"
+    out_proposals = args.out_proposals or project / "Saved/QA/word-placement-proposals.json"
     fix_log = args.fix_log.read_text(encoding="utf-8") if args.fix_log and args.fix_log.exists() else ""
 
     summary = coverage(project)

@@ -8,6 +8,7 @@ class WORDQUESTUE_API UWordQuestRenderDiagnostics : public UBlueprintFunctionLib
  GENERATED_BODY()
 public:
  UFUNCTION(BlueprintCallable) static void ConfigureCapture(class USceneCaptureComponent2D* Capture);
+ static void ConfigureAdaptiveExposure(class APostProcessVolume* Volume);
  UFUNCTION(BlueprintCallable) static TMap<FString,FString> Capabilities();
  UFUNCTION(BlueprintCallable, meta=(WorldContext="WorldContext")) static bool SetTestViewportSize(UObject* WorldContext,int32 Width,int32 Height);
  UFUNCTION(BlueprintCallable, meta=(WorldContext="WorldContext")) static TMap<FString,float> ViewExposure(UObject* WorldContext);

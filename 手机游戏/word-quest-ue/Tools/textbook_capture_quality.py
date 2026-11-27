@@ -1,7 +1,8 @@
 """Pixel quality gate for actual rendered PNGs; never modifies evidence."""
 from pathlib import Path
+from acceptance_resolution import SCENE_SIZE
 
-def audit_capture(path, expected_size=(3840,2160)):
+def audit_capture(path, expected_size=SCENE_SIZE):
     from PIL import Image,ImageStat
     with Image.open(path) as source:
         image=source.convert('RGB')

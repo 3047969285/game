@@ -29,20 +29,20 @@ bool UWordQuestData::LoadCourse(const FString& CourseId, TArray<FWordEntry>& Out
 	FString Raw;
 	if (!FFileHelper::LoadFileToString(Raw, *Path))
 	{
-		UE_LOG(LogTemp, Error, TEXT("[WordQuest] cannot read vocabulary file: %s"), *Path);
+		UE_LOG(LogTemp, Error, TEXT("[WordQuest] 读取词汇文件失败：%s"), *Path);
 		return false;
 	}
 	TSharedPtr<FJsonObject> Root;
 	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Raw);
 	if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
 	{
-		UE_LOG(LogTemp, Error, TEXT("[WordQuest] invalid JSON: %s"), *Path);
+		UE_LOG(LogTemp, Error, TEXT("[WordQuest] 词汇文件不是有效 JSON：%s"), *Path);
 		return false;
 	}
 	const TArray<TSharedPtr<FJsonValue>>* Words = nullptr;
 	if (!Root->TryGetArrayField(TEXT("words"), Words) || !Words)
 	{
-		UE_LOG(LogTemp, Error, TEXT("[WordQuest] missing words array: %s"), *Path);
+		UE_LOG(LogTemp, Error, TEXT("[WordQuest] 词汇文件缺少 words 数组：%s"), *Path);
 		return false;
 	}
 	for (const TSharedPtr<FJsonValue>& V : *Words)
@@ -73,6 +73,6 @@ bool UWordQuestData::LoadCourse(const FString& CourseId, TArray<FWordEntry>& Out
 			OutWords.Add(E);
 		}
 	}
-	UE_LOG(LogTemp, Warning, TEXT("[WordQuest] loaded %s: %d words from %s"), *CourseId, OutWords.Num(), *Path);
+	UE_LOG(LogTemp, Warning, TEXT("[WordQuest] 已加载课程 %s：%d 个单词，来源=%s"), *CourseId, OutWords.Num(), *Path);
 	return OutWords.Num() > 0;
 }
