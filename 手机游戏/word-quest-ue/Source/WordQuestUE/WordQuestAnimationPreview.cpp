@@ -26,13 +26,13 @@ TMap<FName,FTransform> AWordQuestAnimationPreview::EvaluatePreview(FName State,f
     UAnimSequence* Animation=State==TEXT("walk")?Walk.Get():State==TEXT("sit")?Sit.Get():Idle.Get();
     TMap<FName,FTransform> Result;
     if(!PreviewMesh || !Animation || !FMath::IsFinite(Seconds))return Result;
-    auto* Mesh=GetMesh();
-    if(Mesh->GetSkeletalMeshAsset()!=PreviewMesh)Mesh->SetSkeletalMeshAsset(PreviewMesh);
-    if(!Mesh->GetSingleNodeInstance() || Mesh->GetSingleNodeInstance()->GetCurrentAsset()!=Animation)Mesh->PlayAnimation(Animation,true);
-    Mesh->SetPosition(FMath::Fmod(FMath::Max(Seconds,0.f),FMath::Max(.001f,Animation->GetPlayLength())),false);
-    Mesh->TickAnimation(0,false);Mesh->RefreshBoneTransforms();Mesh->UpdateBounds();
+    auto* PreviewComponent=GetMesh();
+    if(PreviewComponent->GetSkeletalMeshAsset()!=PreviewMesh)PreviewComponent->SetSkeletalMeshAsset(PreviewMesh);
+    if(!PreviewComponent->GetSingleNodeInstance() || PreviewComponent->GetSingleNodeInstance()->GetCurrentAsset()!=Animation)PreviewComponent->PlayAnimation(Animation,true);
+    PreviewComponent->SetPosition(FMath::Fmod(FMath::Max(Seconds,0.f),FMath::Max(.001f,Animation->GetPlayLength())),false);
+    PreviewComponent->TickAnimation(0,false);PreviewComponent->RefreshBoneTransforms();PreviewComponent->UpdateBounds();
     for(const FName Bone : {FName(TEXT("pelvis")),FName(TEXT("head")),FName(TEXT("foot_l")),FName(TEXT("foot_r")),FName(TEXT("hand_l")),FName(TEXT("hand_r"))})
-        if(Mesh->GetBoneIndex(Bone)!=INDEX_NONE)Result.Add(Bone,Mesh->GetSocketTransform(Bone));
+        if(PreviewComponent->GetBoneIndex(Bone)!=INDEX_NONE)Result.Add(Bone,PreviewComponent->GetSocketTransform(Bone));
     return Result;
 }
 
