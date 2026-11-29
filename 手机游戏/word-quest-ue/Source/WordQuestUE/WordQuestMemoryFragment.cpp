@@ -19,9 +19,16 @@ void UWordQuestMemoryFragmentWidget::Setup(UWordQuestExerciseWidget* Controller,
 {
  Host=Controller;Action=Element.Action;
  WidgetTree=NewObject<UWidgetTree>(this,TEXT("WorldMemoryTree"));
- auto* Root=WidgetTree->ConstructWidget<UBorder>();Root->SetBrushColor(FLinearColor::Transparent);Root->SetPadding(FMargin(18,12));WidgetTree->RootWidget=Root;
- const FLinearColor Ink(.925f,.929f,.898f,.94f);
- const FSlateFontInfo Font = WordQuestWorldTextFont(Element.FontSize);
+ auto* Layout=WidgetTree->ConstructWidget<UVerticalBox>();
+ WidgetTree->RootWidget=Layout;
+ auto* Root=WidgetTree->ConstructWidget<UBorder>();
+ Root->SetBrushColor(FLinearColor(.008f,.012f,.015f,.68f));
+ Root->SetPadding(FMargin(18,12));
+ Layout->AddChildToVerticalBox(Root);
+ const FLinearColor Ink(.98f,.97f,.94f,1.f);
+ FSlateFontInfo Font = WordQuestWorldTextFont(Element.FontSize);
+ Font.OutlineSettings.OutlineSize = 1;
+ Font.OutlineSettings.OutlineColor = FLinearColor(.012f,.017f,.019f,1.f);
  if(Element.bInput)
  {
   Editor=WidgetTree->ConstructWidget<UEditableTextBox>();Editor->SetText(FText::FromString(Element.Text));Editor->SetForegroundColor(Ink);
@@ -81,7 +88,9 @@ AWordQuestMemoryFragment::AWordQuestMemoryFragment()
 void AWordQuestMemoryFragment::Setup(UWordQuestExerciseWidget* Host,const FWordQuestMemoryElement& Element,bool bGlass,FVector2D Pixels)
 {
  Action=Element.Action;bInput=Element.bInput;bHasGlass=bGlass;HighlightWords=Element.HighlightWords;
- Surface->SetTintColorAndOpacity(FLinearColor(8.f,8.f,8.f,1.f));
+ // The widget is rendered in the scene's HDR pass. Its lettering needs enough
+ // emissive headroom to remain visible after the first-person exposure adapts.
+ Surface->SetTintColorAndOpacity(FLinearColor(96.f,96.f,96.f,1.f));
  Surface->SetDrawSize(Pixels);Surface->SetRelativeScale3D(FVector(.075f));
  Content=CreateWidget<UWordQuestMemoryFragmentWidget>(GetWorld());Content->Setup(Host,Element);Surface->SetWidget(Content);
  Glass->SetVisibility(bGlass);
