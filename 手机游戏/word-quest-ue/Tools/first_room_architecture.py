@@ -184,17 +184,26 @@ def apply_room_architecture(u, eas, actors, scene):
     fill.set_intensity(460.)
     fill.set_editor_property('specular_scale', .16)
 
-    overhead = u.Vector(*world_cm(scene, [0, -.48, scene['room']['height'] - .15]))
-    bounce = by_label[f'CEILING_BOUNCE_{sid}']
-    bounce.set_actor_location(overhead, False, True)
-    bounce.set_actor_rotation(u.MathLibrary.find_look_at_rotation(
-        overhead, u.Vector(*world_cm(scene, [0, .75, .65]))), False)
-    bounce_light = bounce.light_component
-    bounce_light.set_editor_property('allow_mega_lights', False)
-    bounce_light.set_intensity(320.)
-    bounce_light.set_editor_property('specular_scale', .17)
-    bounce_light.set_light_color(u.LinearColor(.94, .97, 1., 1.))
+    overhead = apply_offline_day_bounce(u, by_label[f'CEILING_BOUNCE_{sid}'], scene)
     sky = by_label[f'HDRI_{sid}'].get_component_by_class(u.SkyLightComponent)
     sky.set_editor_property('intensity', 2.05)
 
     return {'window_trim_pieces': len(pieces), 'ceiling_light_z_cm': overhead.z}
+
+
+def apply_offline_day_bounce(u, bounce, scene):
+    """Reuse the ceiling bounce as a broad, low-specular fill above the seating."""
+    overhead = u.Vector(*world_cm(scene, [0, -.48, scene['room']['height'] - .15]))
+    target = u.Vector(*world_cm(scene, [0, .55, .30]))
+    bounce.set_actor_location(overhead, False, True)
+    bounce.set_actor_rotation(u.MathLibrary.find_look_at_rotation(overhead, target), False)
+    light = bounce.light_component
+    light.set_editor_property('allow_mega_lights', False)
+    light.set_editor_property('source_width', 260.)
+    light.set_editor_property('source_height', 190.)
+    light.set_editor_property('attenuation_radius', 650.)
+    light.set_editor_property('specular_scale', .14)
+    light.set_intensity(1400.)
+    light.set_cast_shadows(False)
+    light.set_light_color(u.LinearColor(.94, .97, 1., 1.))
+    return overhead

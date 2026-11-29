@@ -13,10 +13,12 @@ import math
 import os
 import sys
 import time
-from acceptance_resolution import SCENE_SIZE, png_size
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'Tools'))
+from acceptance_resolution import SCENE_SIZE, png_size
+
 ENGINE = '/Volumes/Games/Game-Engine/UE_5.9'
 EYE = 1.65
 CAPTURE_TIMEOUT_SECONDS = 90
@@ -164,7 +166,7 @@ def editor_main(u):
     sid = os.environ['WQ_ROOM_SCENE']
     width, height = parse_resolution(os.environ.get('WQ_ROOM_SIZE', str(SCENE_SIZE[0]) + 'x' + str(SCENE_SIZE[1])))
     scene, level = scene_and_level(sid)
-    out = ROOT / 'Saved/RoomReview' / sid
+    out = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir())) / 'RoomReview' / sid
     if (width, height) != SCENE_SIZE:
         out /= f'{width}x{height}'
     probe = os.environ.get('WQ_ROOM_AUTO_PHYSICAL_EXPOSURE') == '1'
@@ -227,6 +229,10 @@ def editor_main(u):
         if handle:
             u.unregister_slate_post_tick_callback(handle[0])
         sys.stderr.flush()
+        if sys.platform == 'win32':
+            # Let Windows close map handles before the next editor run.
+            u.SystemLibrary.execute_console_command(ues.get_editor_world(), 'QUIT_EDITOR')
+            return
         os._exit(code)
 
     def tick(_dt):
@@ -273,7 +279,8 @@ def editor_main(u):
             if st['phase'] == 'settle':
                 if time.monotonic() - st['at'] < 3.0:         # Lumen and exposure settle
                     return
-                assert u.WordQuestRenderDiagnostics.request_world_capture(world, width, height, str(capture))
+                if not u.WordQuestRenderDiagnostics.request_world_capture(world, width, height, capture.as_posix()):
+                    raise RuntimeError(f'PIE capture rejected: {capture}')
                 st['phase'], st['at'] = 'capture', time.monotonic()
                 return
             if st['phase'] == 'capture':
