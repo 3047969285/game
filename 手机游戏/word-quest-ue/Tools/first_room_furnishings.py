@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from first_room_surfaces import ASSET_DIR
-from textbook_scene_contract import ROOT
+from textbook_scene_contract import ROOT, world_cm
 
 PRINTS = ROOT / 'SourceArt/Props/OfflineDay'
 SOFA = '/Game/PolyHaven/Models/sofa_02/sofa_02_2k'
@@ -171,6 +171,41 @@ def assign_print(u, component, index):
     texture = _photo(u, stem)
     matte = _finish(u, stem.replace('T_', 'M_',1), texture, .72, .18)
     component.set_material(artwork[0], matte)
+
+
+def finish_wall_frames(u, scene, actors, console_x):
+    """Face the scanned artwork into the room and replace its occluding glass."""
+    labels = {actor.get_actor_label(): actor for actor in actors}
+    clear_glass = _require(u, '/Game/Memory/Materials/M_TextbookWindowGlass_ClearV2', u.MaterialInterface)
+    frames = (('picture_sofa_0', 180, -1.00, 0), ('family_frame_0', 0, console_x + .16, 1),
+              ('family_frame_small_0', 180, -.27, None), ('picture_east_0', 90, None, None))
+    authored_prints = 0
+    for name, yaw, x, photo in frames:
+        frame = labels[f"ROOM_{scene['id']}_{name}"]
+        frame.set_actor_rotation(u.Rotator(yaw=yaw), False)
+        origin = frame.get_actor_location()
+        if x is not None:
+            origin.x = world_cm(scene, [x, 0, 0])[0]
+            frame.set_actor_location(origin, False, True)
+        if name == 'family_frame_0':
+            center, extent = frame.get_actor_bounds(False)
+            wall_y = world_cm(scene, [0, scene['room']['y'][0], 0])[1]
+            base = world_cm(scene, [0, 0, 1.28])[2]
+            origin += u.Vector(origin.x - center.x, wall_y + extent.y + .35 - center.y,
+                               base - center.z + extent.z)
+            frame.set_actor_location(origin, False, True)
+        component = frame.static_mesh_component
+        slots = component.get_material_slot_names()
+        glass = [i for i, slot in enumerate(slots) if str(slot).endswith('_glass')]
+        if len(glass) != 1:
+            raise RuntimeError(f'挂画玻璃槽不唯一：{name} {list(slots)}')
+        component.set_material(glass[0], clear_glass)
+        if photo is not None:
+            stem = PHOTO_NAMES[photo]
+            if u.EditorAssetLibrary.does_asset_exist(f'{ASSET_DIR}/{stem}') or (PRINTS / (stem + '.jpg')).is_file():
+                assign_print(u, component, photo)
+                authored_prints += 1
+    return {'wall_frames': len(frames), 'mounted_photographs': authored_prints}
 
 
 if __name__ == '__main__':

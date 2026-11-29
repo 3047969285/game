@@ -11,7 +11,7 @@ from first_room_surfaces import apply_room_wear, room_boxwood
 from first_room_tea import tea_service
 from first_room_architecture import apply_room_architecture
 from first_room_look import apply_curtain_linen, apply_family_hair, apply_wicker_geometry
-from first_room_furnishings import assemble_sofa, assign_print, cushion_fabric, finish_armchairs
+from first_room_furnishings import assemble_sofa, cushion_fabric, finish_armchairs, finish_wall_frames
 from first_room_reading import pose_book
 from first_room_audio import import_room_audio
 
@@ -246,33 +246,7 @@ def apply_first_room_finish(u, eas, scene):
         person.set_actor_rotation(rotation, False)
         place(seat, xy, centre.z - extent.z, rotation)
 
-    # Imported glass occludes the scanned artwork on Metal. Use the room's
-    # proven clear material for the glass slot, preserving the frame and print.
-    clear_glass = u.load_asset('/Game/Memory/Materials/M_TextbookWindowGlass_ClearV2')
-    if not isinstance(clear_glass, u.MaterialInterface):
-        raise RuntimeError('客厅挂画缺少透明玻璃材质')
-    frames = (('picture_sofa_0', 180, -1.00), ('family_frame_0', 0, console_x + .16),
-              ('family_frame_small_0', 180, -.27), ('picture_east_0', 90, None))
-    for index, (name, yaw, x) in enumerate(frames):
-        frame = by_label['ROOM_' + SCENE + '_' + name]
-        frame.set_actor_rotation(u.Rotator(yaw=yaw), False)
-        if x is not None:
-            current = frame.get_actor_location()
-            world_x = world_cm(scene, [x, 0, 0])[0]
-            frame.set_actor_location(u.Vector(world_x, current.y, current.z), False, True)
-        if name == 'family_frame_0':
-            face_y = world_cm(scene, [0, scene['room']['y'][0], 0])[1]
-            _, extent = frame.get_actor_bounds(False)
-            place(frame, (world_x, face_y + extent.y + .35),
-                  world_cm(scene, [0, 0, 1.28])[2], u.Rotator(yaw=yaw))
-        component=frame.static_mesh_component
-        slots=component.get_material_slot_names()
-        glass=[index for index, slot in enumerate(slots) if str(slot).endswith('_glass')]
-        if len(glass) != 1:
-            raise RuntimeError(f'挂画玻璃槽不唯一：{name} {list(slots)}')
-        component.set_material(glass[0], clear_glass)
-        if index < 2:
-            assign_print(u, component, index)
+    frames = finish_wall_frames(u, scene, actors, console_x)
 
     calendar, = kit('calendar', 1)
     calendar_y = scene['room']['y'][1] - .055
@@ -362,7 +336,7 @@ def apply_first_room_finish(u, eas, scene):
     wear_count = apply_room_wear(u, eas, scene, tea_table, existing['side_table_w_0'])
     return {'scene': SCENE, 'wear_marks': wear_count, 'varied_shelf_books': books, 'shelf_storage_objects': 2, 'paper_groups': 2, 'tea_service': 2,
             'wall_calendar_x_m': -1.96, 'pillows': len(PILLOWS),
-            'sofa_seat_top_cm': round(top(sofa_seat), 3), 'mounted_photographs': 2, 'console_paper_items': len(console_items), 'reading_book': reading,
+            'sofa_seat_top_cm': round(top(sofa_seat), 3), 'console_paper_items': len(console_items), 'reading_book': reading, **frames,
             'family_hair': hair, 'curtain_material': linen, 'wicker_mesh': wicker, **architecture}
 
 
