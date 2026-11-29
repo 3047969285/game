@@ -1,4 +1,5 @@
 #include "WordQuestMemoryFragment.h"
+#include "WordQuestWorldTextFont.h"
 #include "WordQuestExerciseWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/WidgetComponent.h"
@@ -12,7 +13,6 @@
 #include "Components/VerticalBox.h"
 #include "Components/HorizontalBox.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Styling/CoreStyle.h"
 #include "Misc/Paths.h"
 
 void UWordQuestMemoryFragmentWidget::Setup(UWordQuestExerciseWidget* Controller,const FWordQuestMemoryElement& Element)
@@ -21,7 +21,7 @@ void UWordQuestMemoryFragmentWidget::Setup(UWordQuestExerciseWidget* Controller,
  WidgetTree=NewObject<UWidgetTree>(this,TEXT("WorldMemoryTree"));
  auto* Root=WidgetTree->ConstructWidget<UBorder>();Root->SetBrushColor(FLinearColor::Transparent);Root->SetPadding(FMargin(18,12));WidgetTree->RootWidget=Root;
  const FLinearColor Ink(.925f,.929f,.898f,.94f);
- FSlateFontInfo Font(TEXT("/System/Library/Fonts/STHeiti Medium.ttc"),Element.FontSize);
+ const FSlateFontInfo Font = WordQuestWorldTextFont(Element.FontSize);
  if(Element.bInput)
  {
   Editor=WidgetTree->ConstructWidget<UEditableTextBox>();Editor->SetText(FText::FromString(Element.Text));Editor->SetForegroundColor(Ink);

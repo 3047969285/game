@@ -1,9 +1,9 @@
 #include "WordQuestOpeningFlow.h"
+#include "WordQuestWorldTextFont.h"
 #include "Camera/CameraActor.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/WidgetComponent.h"
 #include "Components/TextBlock.h"
-#include "Styling/CoreStyle.h"
 #include "Dom/JsonObject.h"
 
 #include "Engine/World.h"
@@ -29,7 +29,7 @@ void UWordQuestOpeningTextWidget::SetLine(const FString& Value, bool bOption)
   Label->SetShadowOffset(FVector2D(1,2));
   Label->SetShadowColorAndOpacity(FLinearColor(.005,.015,.03,.7));
  }
- Label->SetFont(FSlateFontInfo(TEXT("/System/Library/Fonts/STHeiti Medium.ttc"),bOption?44:48));
+ Label->SetFont(WordQuestWorldTextFont(bOption ? 44 : 48));
  Label->SetColorAndOpacity(FSlateColor(FLinearColor(.65,.88,1.f,.94)));
  Label->SetText(FText::FromString(Value));
 }
