@@ -201,14 +201,20 @@ def apply_first_room_finish(u, eas, scene):
     if (abs(spoon_center.x - desk_center.x) + spoon_extent.x > desk_extent.x - 1.
             or abs(spoon_center.y - desk_center.y) + spoon_extent.y > desk_extent.y - 1.):
         raise RuntimeError('茶匙超出桌沿安全距离')
-    book_supports = ((existing['side_table_w_0'], -2.15, -.68), (console, .33, -2.38))
+    book_supports = ((existing['side_table_w_0'], -2.15, -.68), (console, console_x + .45, -2.38))
     for index, (book, (support, x, y)) in enumerate(zip(kit('book', 2), book_supports)):
         mesh = touched_asset(COOKBOOK_MESH if index else f'{ENCYCLOPEDIA_MESH}08')
         book.static_mesh_component.set_static_mesh(mesh)
         dims = mesh.get_bounds().box_extent
         scale = 22. / (2 * max(dims.x,dims.y,dims.z))
         book.set_actor_scale3d(u.Vector(scale,scale,scale))
-        place(book, world_cm(scene, [x,y,0])[:2], top(support)+.28, flat(mesh, (24,-34)[index]))
+        place(book, world_cm(scene, [x,y,0])[:2], top(support)+.28, flat(mesh, (24,-18)[index]))
+        if support == console:
+            console_center, console_extent = console.get_actor_bounds(False)
+            book_center, book_extent = book.get_actor_bounds(False)
+            if (abs(book_center.x - console_center.x) + book_extent.x > console_extent.x - 1.
+                    or abs(book_center.y - console_center.y) + book_extent.y > console_extent.y - 1.):
+                raise RuntimeError('客厅食谱超出边柜桌沿安全距离')
 
     for side, x in (('left', -2.22), ('right', .9)):
         prefix = 'ROOM_' + SCENE + '_' + side
