@@ -48,7 +48,7 @@ SHELF_STACKS = (
     (4, .18, (19, 3)),
 )
 ENCYCLOPEDIA_MESH = '/Game/PolyHaven/Models/book_encyclopedia_set_01/book_encyclopedia_set_01_2k/StaticMeshes/book_encyclopedia_set_01_book'
-COOKBOOK_MESH = '/Game/Memory/Props/Hero/SM_recipe_book'
+COOKBOOK_MESH = '/Game/Memory/Props/SM_recipe_book'
 
 def review_shots(scene):
     original = [{**shot, 'pos': [0, -.83, 1.41], 'look': [0, .06, .48], 'fov': 47}
