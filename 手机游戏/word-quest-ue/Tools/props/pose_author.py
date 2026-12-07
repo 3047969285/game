@@ -72,36 +72,36 @@ POSES["sit_chess_reach"] = {
               "lowerarm": (1., -.04, -.32), "hand": (1., 0., -.20)},
     "right_arm": {"upperarm": (.49, .12, -.93), "lowerarm": (1., -.21, -.13),
                   "hand": (.9, -.12, -.26)},
-    "sit": True, "spine_pitch": 12, "head_pitch": 6, "head_yaw": 5, "finger_flex": 12, "rest_hands": (.107, .123), "think_weight": .95,
+    "sit": True, "spine_pitch": 5, "head_pitch": -5, "head_yaw": 5, "finger_flex": 4, "rest_hands": (.147, .160),
 }
 POSES["sit_chess_listen"] = {
     "limbs": {**LEGS_SIT, "upperarm": (.20, .13, -1.),
               "lowerarm": (1., -.10, -.36), "hand": (1., -.08, -.28)},
     "right_arm": {"upperarm": (.26, .19, -1.), "lowerarm": (1., -.17, -.31),
                   "hand": (1., -.10, -.23)},
-    "sit": True, "spine_pitch": 2, "head_pitch": -2, "head_yaw": 12, "finger_flex": 14, "rest_hands": (.127, .155),
+    "sit": True, "spine_pitch": 2, "head_pitch": -2, "head_yaw": 9, "finger_flex": 5, "rest_hands": (.127, .155),
 }
 
 POSES["sit_read_book"] = {
-    **POSES["sit_read"], "spine_pitch": 5, "head_pitch": 30, "head_yaw": -3,
-    "book_height": .83, "finger_flex": 7,
+    **POSES["sit_read"], "spine_pitch": 5, "head_pitch": -5, "head_yaw": -3,
+    "book_height": .83, "finger_flex": 3,
 }
 
 # Keyframes at 24 fps. Keep the planted lower body fixed; each endpoint equals
 # the opening pose so the breathing and gaze loops do not jump.
 SEATED_LOOPS = {
     "sit_read_book": (
-        (1, 0., 0., 0., 0.), (34, .45, 1.5, -2., .006),
-        (70, .20, 3., 5., .012), (105, .7, -1., 3., .009),
-        (145, .1, -2., 0., .003), (181, 0., 0., 0., 0.),
+        (1, 0., 0., 0., 0.), (34, .45, 1., -2., .006),
+        (65, .20, 11., 2., .010), (90, .55, 10., 2., .009),
+        (124, .2, 0., 4., .004), (181, 0., 0., 0., 0.),
     ),
     "sit_chess_reach": (
-        (1, 0., 0., 0., .95), (33, .65, 1., -2., 1.), (64, .32, 2., 0., .96),
-        (93, -.55, 5., 4., .02), (121, -.3, 2., 8., 0.), (151, .4, -1., 2., .41), (169, 0., 0., 0., .95),
+        (1, 0., 0., 0., 0.), (34, .45, 0., -2., .005), (63, .32, 7., 2., -.010),
+        (90, -.4, 6., 4., -.009), (122, -.2, 0., 7., .007), (169, 0., 0., 0., 0.),
     ),
     "sit_chess_listen": (
-        (1, 0., 0., 0., 0.), (42, .55, 1., -2., -.012), (76, .1, 8., -6., -.012),
-        (116, .7, 7., -5., -.015), (161, .14, -1., 1., .010), (193, 0., 0., 0., 0.),
+        (1, 0., 0., 0., 0.), (42, .55, 0., -2., -.007), (76, .1, 6., -4., -.009),
+        (110, .4, 5., -4., -.008), (145, .14, 0., 2., .006), (193, 0., 0., 0., 0.),
     ),
 }
 
@@ -137,34 +137,39 @@ def pitch(arm, bone, deg, axis):
         rotate_about(arm, pb, Quaternion(axis, math.radians(deg)), joint(arm, bone))
 
 
+DIGITS = ("index", "middle", "ring", "pinky")
+
+
+def palm_normal(arm, suffix):
+    forward = joint(arm, "middle_01" + suffix) - joint(arm, "hand" + suffix)
+    thumb_side = joint(arm, "index_01" + suffix) - joint(arm, "pinky_01" + suffix)
+    # In the reference hand the four fingers curl toward this mirrored normal.
+    return forward.cross(thumb_side).normalized() * (1 if suffix == "_l" else -1)
+
+
 def relax_fingers(arm, suffix, degrees):
-    """Curve the four fingers gently toward the palm of a downward-facing hand."""
-    for index, finger in enumerate(("index", "middle", "ring", "pinky")):
+    """Add a small curl around the palm's axes and preserve the thumb rest pose."""
+    inward = palm_normal(arm, suffix)
+    for digit in DIGITS:
         for segment, amount in ((1, 1.), (2, .65)):
-            bone = f"{finger}_{segment:02d}{suffix}"
-            child = f"{finger}_{segment+1:02d}{suffix}"
+            bone = f"{digit}_{segment:02d}{suffix}"
+            child = f"{digit}_{segment+1:02d}{suffix}"
             span = (joint(arm, child) - joint(arm, bone)).normalized()
-            palm_depth = -U + span * span.dot(U)
-            if palm_depth.length_squared < 1e-6:
-                continue
-            curve = math.radians((degrees + 2 * index) * amount)
-            aim(arm, bone, child, (span * math.cos(curve) + palm_depth.normalized() * math.sin(curve)))
+            bend_axis = span.cross(inward)
+            if bend_axis.length_squared < 1e-6:
+                raise RuntimeError(f"Cannot compute finger bend axis: {bone}")
+            curve = Quaternion(bend_axis.normalized(), math.radians(degrees * amount))
+            rotate_about(arm, arm.pose.bones[bone], curve, joint(arm, bone))
 
 
-def rest_hand_on_thigh(arm, suffix, side, offset, think=0.):
-    """Solve the elbow between fixed bone lengths with a thigh-relative wrist target."""
+def rest_hand_on_thigh(arm, suffix, side, offset):
+    """Solve a thigh-relative wrist position with fixed upper and lower arm lengths."""
     knee = joint(arm, "calf" + suffix)
     hip = joint(arm, "thigh" + suffix)
     thigh = (knee - hip).normalized()
     wrist = knee - thigh * offset + U * .084
     forward = (thigh - U * .12 - L * (.10 * side)).normalized()
-    across = -L * side
-    if think:
-        chin = joint(arm, "head") + F * .126 + L * (.052 * side) - U * .109
-        wrist = wrist.lerp(chin, think)
-        forward = forward.lerp((U * .94 + F * .22 - L * (.25 * side)).normalized(), think).normalized()
-        across = across.lerp(F, think)
-    return aim_arm_at_wrist(arm, suffix, wrist, forward, across)
+    return aim_arm_at_wrist(arm, suffix, wrist, forward, -L * side)
 
 
 def aim_arm_at_wrist(arm, suffix, wrist, forward, palm_across):
@@ -217,15 +222,13 @@ def apply_pose(arm, spec):
                 aim(arm, part + sfx, CHAIN[part] + sfx, d(*limbs[part], side=side))
         if "rest_hands" in spec:
             index = 0 if side == 1 else 1
-            think = spec.get("think_weight", 0.) if sfx == "_r" else 0.
-            errors.append(rest_hand_on_thigh(arm, sfx, side, spec["rest_hands"][index], think))
+            errors.append(rest_hand_on_thigh(arm, sfx, side, spec["rest_hands"][index]))
         if "book_height" in spec:
             wrist = F * .335 + L * (.111 * side) + U * spec["book_height"]
             palm = (F * .83 - L * (.55 * side) + U * .24).normalized()
             errors.append(aim_arm_at_wrist(arm, sfx, wrist, palm, -L * side + U * .47))
         if spec.get("finger_flex"):
-            flex = spec["finger_flex"] + (14. * spec.get("think_weight", 0.) if sfx == "_r" else 0.)
-            relax_fingers(arm, sfx, flex)
+            relax_fingers(arm, sfx, spec["finger_flex"])
     if spec.get("head_pitch"):
         pitch(arm, "neck_01", spec["head_pitch"] * 0.4, L)
         pitch(arm, "head", spec["head_pitch"] * 0.6, L)
@@ -235,9 +238,35 @@ def apply_pose(arm, spec):
     return errors
 
 
+# Base pitch, glance pitch delta, glance yaw delta and duration in frames.
+# Keep the spine and wrists fixed for authored furniture and handheld props.
+GLANCES = {
+    "stand_phone": (2, 11, -3, 163), "stand_upward": (-10, 4, -8, 185),
+    "sit_type": (-5, 6, 3, 153),
+    "stand": (0, 2, 8, 192), "stand_look": (-4, 3, -9, 168),
+    "sit": (0, 3, -6, 182), "sit_converse": (-4, 5, 4, 140),
+    "sit_attentive_left": (-7, 4, -6, 156), "sit_attentive_right": (-6, 5, 7, 174),
+    "sit_upward": (-12, 6, 4, 180), "sit_screen_level": (-2, 5, -3, 162),
+    "sit_phone": (-8, 11, 2, 172), "sit_phone_glance": (-3, 9, 6, 151),
+    "sit_tablet": (-6, 10, -3, 187), "sit_read": (-4, 11, 2, 198),
+}
+
+
+def glance_keys(name):
+    base, nod, turn, duration = GLANCES[name]
+    for phase, pitch_weight, yaw_weight in (
+        (0, 0, 0), (.14, 0, 0), (.24, .35, .85), (.31, 1, 1),
+        (.39, .78, .96), (.61, .9, .72), (.71, .12, .25),
+        (.79, -.05, -.06), (.91, 0, 0), (1, 0, 0),
+    ):
+        yield 1 + round(duration * phase), 0., base + nod * pitch_weight, turn * yaw_weight, 0.
+
+
 def bake_and_export(arm, name):
     spec = POSES[name]
     loop = SEATED_LOOPS.get(name, ((1, 0., 0., 0., 0.), (2, 0., 0., 0., 0.)))
+    if name in GLANCES:
+        loop = list(glance_keys(name))
     act = bpy.data.actions.new(f"A_MH_{name}")
     arm.animation_data_create()
     arm.animation_data.action = act
@@ -245,6 +274,10 @@ def bake_and_export(arm, name):
     scene.render.fps = 24
     scene.frame_start, scene.frame_end = loop[0][0], loop[-1][0]
     samples = []
+    head_rest = (arm.matrix_world @ arm.data.bones["head"].matrix_local).to_quaternion()
+    face_forward = head_rest.inverted() @ F
+    down_angles = []
+    finger_angles = []
     for frame, spine, head_pitch, head_yaw, right_wrist in loop:
         scene.frame_set(frame)
         animated = dict(spec)
@@ -253,15 +286,25 @@ def bake_and_export(arm, name):
                         "head_pitch": spec["head_pitch"] + head_pitch, "head_yaw": spec["head_yaw"] + head_yaw}
             if "book_height" in spec:
                 animated["book_height"] += right_wrist
-            elif "think_weight" in spec:
-                animated["think_weight"] = right_wrist
             else:
                 left, right = spec["rest_hands"]
                 animated["rest_hands"] = left, right + right_wrist
+        elif name in GLANCES:
+            animated.update(head_pitch=head_pitch, head_yaw=spec.get("head_yaw", 0) + head_yaw,
+                            finger_flex=3 if "phone" in name or name == "sit_tablet" else 5)
         errors = apply_pose(arm, animated)
-        if name in SEATED_LOOPS:
+        if name in SEATED_LOOPS or name in GLANCES:
+            face = ((arm.matrix_world @ arm.pose.bones["head"].matrix).to_quaternion() @ face_forward).normalized()
+            down_angles.append(math.degrees(math.asin(max(-1., min(1., -face.z)))))
+            for suffix in ("_l", "_r"):
+                inward = palm_normal(arm, suffix)
+                for digit in DIGITS:
+                    a, b, c = (joint(arm, f"{digit}_{n:02d}{suffix}") for n in (1, 2, 3))
+                    proximal, middle = (b-a).normalized(), (c-b).normalized()
+                    angle = math.degrees(proximal.angle(middle))
+                    finger_angles.append(angle if (middle-proximal).dot(inward) >= 0 else -angle)
             samples.append(([joint(arm, bone).copy() for bone in ("foot_l", "foot_r", "hand_l", "hand_r", "head")],
-                            max(errors)))
+                            max(errors, default=0.)))
         for pb in arm.pose.bones:
             pb.keyframe_insert("location", frame=frame)
             pb.keyframe_insert("rotation_quaternion", frame=frame)
@@ -271,8 +314,18 @@ def bake_and_export(arm, name):
         loop_gap = max((a - b).length for a, b in zip(samples[0][0], samples[-1][0]))
         wrists = max(error for _, error in samples)
         hand_travel = max((current[3] - samples[0][0][3]).length for current, _ in samples)
-        if max(feet, loop_gap, wrists) > .003 or hand_travel < .004:
+        if name in GLANCES:
+            wrists = max((current[i] - samples[0][0][i]).length for current, _ in samples for i in (2, 3))
+        if max(feet, loop_gap, wrists) > .003 or (name in SEATED_LOOPS and hand_travel < .004):
             raise RuntimeError(f"Invalid seated loop: {name}")
+        if (name in SEATED_LOOPS and (abs(down_angles[0]) > 2 or min(down_angles) < -4)
+                or max(down_angles) > 14 or min(down_angles) < -12):
+            raise RuntimeError(f"Unexpected gaze range: {name}: {down_angles}")
+        if min(finger_angles) < 0 or max(finger_angles) > 35:
+            raise RuntimeError(f"Finger bends outside relaxed range: {name}: {finger_angles}")
+        print(f"SEATED_GAZE_HANDS {name} start={down_angles[0]:.2f} "
+              f"gaze={min(down_angles):.2f}..{max(down_angles):.2f} "
+              f"finger={min(finger_angles):.2f}..{max(finger_angles):.2f}", flush=True)
         print(f"SEATED_CONTACT {name} foot_drift_cm={feet*100:.4f} loop_gap_cm={loop_gap*100:.4f} "
               f"wrist_target_error_cm={wrists*100:.4f} hand_travel_cm={hand_travel*100:.3f}", flush=True)
     scene.frame_set(1)

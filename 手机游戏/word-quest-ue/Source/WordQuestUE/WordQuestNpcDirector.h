@@ -21,6 +21,8 @@ public:
  void FocusEntry();
  bool IsEditingText() const;
  void SetChoiceFocus(int32 Index);
+protected:
+ virtual FReply NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event) override;
 private:
  UFUNCTION() void Commit(const FText& Text,ETextCommit::Type Method);
  UFUNCTION() void Reply0();
@@ -62,13 +64,13 @@ private:
  UPROPERTY() TObjectPtr<UWidgetComponent> Surface;
  UPROPERTY() TObjectPtr<UWordQuestNpcWorldWidget> Widget;
  UPROPERTY() TObjectPtr<UWidgetInteractionComponent> Pointer;
- TWeakObjectPtr<AActor> Target,Candidate;
+ TWeakObjectPtr<AActor> Target;
  FString ActiveRole,ActiveScene,State=TEXT("waiting");
  TArray<FString> SpeechQueue;
  FString LastSpokenPrefix;
  int32 FocusedSuggestion=0;
  FVector2D PointerOrigin=FVector2D::ZeroVector;
- float GazeSeconds=0,Cooldown=0,DiscoveryClock=0;
+ float Cooldown=0,DiscoveryClock=0;
  bool bPointerDown=false;
  FName SpeechChannel;
  TArray<TWeakObjectPtr<AActor>> Actors;

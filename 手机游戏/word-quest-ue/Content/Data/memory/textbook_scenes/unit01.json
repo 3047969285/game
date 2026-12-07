@@ -322,14 +322,14 @@
             {
               "name": "wide",
               "pos": [
-                0,
-                -5.5,
-                1.7
+                2.28,
+                1.46,
+                1.72
               ],
               "look": [
-                0,
-                0.4,
-                0.8
+                -1.16,
+                0.12,
+                1.45
               ],
               "fov": 40
             },
@@ -363,6 +363,7 @@
             }
           ],
           "exercises": [
+            "u01_a_pre_reading",
             "u01_a_understanding#1"
           ],
           "origin": [
@@ -915,7 +916,13 @@
               "paragraph": 3,
               "sentence": 5
             }
-          ]
+          ],
+          "paragraph_sentences": {
+            "3": [
+              1,
+              1
+            ]
+          }
         },
         {
           "id": "u01a_s3",
@@ -1333,7 +1340,13 @@
             0.0
           ],
           "transition": "dissolve",
-          "text_words": []
+          "text_words": [],
+          "paragraph_sentences": {
+            "3": [
+              2,
+              3
+            ]
+          }
         },
         {
           "id": "u01a_s4",
@@ -1744,7 +1757,13 @@
               "paragraph": 4,
               "sentence": 3
             }
-          ]
+          ],
+          "paragraph_sentences": {
+            "3": [
+              4,
+              5
+            ]
+          }
         },
         {
           "id": "u01a_s5",
@@ -2487,7 +2506,8 @@
             }
           ],
           "exercises": [
-            "u01_a_word_building"
+            "u01_a_word_building",
+            "u01_a_expressions_in_use#4-8"
           ],
           "origin": [
             240.0,
@@ -3655,6 +3675,7 @@
             }
           ],
           "exercises": [
+            "u01_a_understanding#3-8",
             "u01_a_critical",
             "u01_a_structure_writing"
           ],
@@ -3862,7 +3883,8 @@
               "paragraph": 1,
               "sentence": 3
             }
-          ]
+          ],
+          "now_sentence": 2
         },
         {
           "id": "u01b_s2",
@@ -4197,7 +4219,8 @@
               "paragraph": 2,
               "sentence": 6
             }
-          ]
+          ],
+          "now_sentence": 2
         },
         {
           "id": "u01b_s3",
@@ -4394,7 +4417,8 @@
               "paragraph": 3,
               "sentence": 4
             }
-          ]
+          ],
+          "now_sentence": 3
         },
         {
           "id": "u01b_s4",
@@ -4640,7 +4664,8 @@
               "paragraph": 4,
               "sentence": 5
             }
-          ]
+          ],
+          "now_sentence": 3
         },
         {
           "id": "u01b_s5",
@@ -4849,7 +4874,8 @@
               "paragraph": 5,
               "sentence": 5
             }
-          ]
+          ],
+          "now_sentence": 3
         },
         {
           "id": "u01b_s6",
@@ -5105,7 +5131,8 @@
               "paragraph": 6,
               "sentence": 6
             }
-          ]
+          ],
+          "now_sentence": 4
         },
         {
           "id": "u01b_s7",
@@ -5432,7 +5459,8 @@
               "paragraph": 7,
               "sentence": 2
             }
-          ]
+          ],
+          "now_sentence": 2
         },
         {
           "id": "u01b_s8",
@@ -5635,6 +5663,7 @@
             }
           ],
           "exercises": [
+            "u01_b_understanding#7-8",
             "u01_b_critical"
           ],
           "origin": [
@@ -5686,7 +5715,8 @@
               "paragraph": 9,
               "sentence": 3
             }
-          ]
+          ],
+          "now_sentence": 2
         }
       ]
     },
@@ -5842,7 +5872,14 @@
             0.0
           ],
           "transition": "dissolve",
-          "text_words": []
+          "text_words": [],
+          "interaction": {
+            "kits": [
+              "qr_sign"
+            ],
+            "prompt": "扫描付款码",
+            "result": "早餐已付款 · ¥6"
+          }
         },
         {
           "id": "u01c_s2",
@@ -5991,7 +6028,14 @@
             0.0
           ],
           "transition": "dissolve",
-          "text_words": []
+          "text_words": [],
+          "interaction": {
+            "kits": [
+              "payment_sign"
+            ],
+            "prompt": "查看收银台的付款提示",
+            "result": "这家超市支持手机支付。"
+          }
         },
         {
           "id": "u01c_s3",
@@ -6177,7 +6221,15 @@
             0.0
           ],
           "transition": "dissolve",
-          "text_words": []
+          "text_words": [],
+          "interaction": {
+            "kits": [
+              "shared_bike",
+              "car"
+            ],
+            "prompt": "选择出行方式",
+            "result": "手机可以开锁，也可以叫车。"
+          }
         },
         {
           "id": "u01c_s4",
@@ -6326,14 +6378,20 @@
             0.0
           ],
           "transition": "dissolve",
-          "text_words": []
+          "text_words": [],
+          "interaction": {
+            "kits": [
+              "coupon_card"
+            ],
+            "prompt": "出示电子优惠券",
+            "result": "午餐优惠已使用。"
+          }
         },
         {
           "id": "u01c_s5",
           "title": "Boutique and mall",
           "paragraphs": [
-            7,
-            9
+            7
           ],
           "light": {
             "type": "sun",
@@ -6433,13 +6491,21 @@
             0.0
           ],
           "transition": "dissolve",
-          "text_words": []
+          "text_words": [],
+          "interaction": {
+            "kits": [
+              "payment_sign"
+            ],
+            "prompt": "扫描商场收款码",
+            "result": "购物已付款。"
+          }
         },
         {
           "id": "u01c_s6",
           "title": "Evening bills",
           "paragraphs": [
             8,
+            9,
             10
           ],
           "light": {
@@ -6574,7 +6640,14 @@
             0.0
           ],
           "transition": "dissolve",
-          "text_words": []
+          "text_words": [],
+          "interaction": {
+            "kits": [
+              "dashboard_screen"
+            ],
+            "prompt": "确认当日账单",
+            "result": "水电账单已结清。"
+          }
         }
       ]
     }

@@ -13,6 +13,7 @@ public:
  AWordQuestFirstPersonCharacter();
  virtual void BeginPlay() override;
  virtual void Tick(float Dt) override;
+ virtual FVector GetPawnViewLocation() const override;
  virtual void EndPlay(const EEndPlayReason::Type Reason) override;
  UFUNCTION(BlueprintCallable) void PlaceView(FVector EyePosition,FRotator Rotation);
  UFUNCTION(BlueprintCallable) void SetHorizontalFov(float Degrees);
@@ -33,6 +34,7 @@ public:
  UPROPERTY(EditDefaultsOnly,BlueprintReadOnly,Category="FirstPersonBody") TSoftClassPtr<AActor> ProtagonistBodyClass;
  UPROPERTY(EditDefaultsOnly,BlueprintReadOnly,Category="FirstPersonBody",meta=(ClampMin="120.0",ClampMax="220.0",Units="cm")) float TargetBodyHeightCm=184.f;
 private:
+ void UpdateEyeLocation(float Pitch);
  UPROPERTY(Transient) TObjectPtr<AActor> FirstPersonBodyActor;
  FTransform BodyFeetTransform=FTransform::Identity;
  FString BodyState=TEXT("missing_delivered_body");

@@ -14,6 +14,7 @@ from first_room_look import apply_curtain_linen, apply_family_hair, apply_wicker
 from first_room_furnishings import assemble_sofa, cushion_fabric, finish_armchairs, finish_wall_frames
 from first_room_reading import pose_book
 from first_room_audio import import_room_audio
+from first_room_lamp import stage_floor_lamp
 
 SCENE = 'u01a_s1'
 EXTRA_SHOTS = (
@@ -149,6 +150,8 @@ def apply_first_room_finish(u, eas, scene):
     floor.set_editor_property('tags', [t for t in floor.tags if str(t) != 'step_surface:wood']
                               + [u.Name('step_surface:wood')])
     import_room_audio(u)
+    lamp, = kit('floor_lamp', 1)
+    lamp_beams = stage_floor_lamp(u, eas, scene, lamp)
     for actor, name, slot_labels in (
         (rug, 'rug', ('wool', 'fringe')),
         (chess, 'chess_set', ('boxwood', 'ebony')),
@@ -336,7 +339,7 @@ def apply_first_room_finish(u, eas, scene):
     wear_count = apply_room_wear(u, eas, scene, tea_table, existing['side_table_w_0'])
     return {'scene': SCENE, 'wear_marks': wear_count, 'varied_shelf_books': books, 'shelf_storage_objects': 2, 'paper_groups': 2, 'tea_service': 2,
             'wall_calendar_x_m': -1.96, 'pillows': len(PILLOWS),
-            'sofa_seat_top_cm': round(top(sofa_seat), 3), 'console_paper_items': len(console_items), 'reading_book': reading, **frames,
+            'sofa_seat_top_cm': round(top(sofa_seat), 3), 'console_paper_items': len(console_items), 'lamp_beams': lamp_beams, 'reading_book': reading, **frames,
             'family_hair': hair, 'curtain_material': linen, 'wicker_mesh': wicker, **architecture}
 
 

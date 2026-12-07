@@ -17,6 +17,7 @@ SAMPLES = {
     'S_Rug_02': ('rug', 91, .046),
     'S_Rug_03': ('rug', 78, .039),
     'S_WoodContact': ('contact', 175, None),
+    'S_LampSwitch': ('switch', 1620, .021),
 }
 
 
@@ -31,7 +32,12 @@ def write_samples():
             t = i / rate
             noise = rng.uniform(-1., 1.)
             low += (noise - low) * (.13 if surface == 'rug' else .37)
-            if surface == 'rug':
+            if surface == 'switch':
+                delay = t - toe_delay
+                value = (.65 * noise + .35 * math.sin(math.tau*tone*t)) * math.exp(-t/.0035)
+                if delay > 0.:
+                    value += (.42 * low + .26 * math.sin(math.tau*880.*delay)) * math.exp(-delay/.006)
+            elif surface == 'rug':
                 heel = .45 * math.sin(math.tau * tone * t) * math.exp(-t / .015)
                 rub = .72 * low * math.exp(-t / .032)
                 delay = t - toe_delay

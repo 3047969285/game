@@ -33,7 +33,7 @@ WARDROBE_MATERIALS = {
 }
 
 
-def resolve_cast(person):
+def resolve_cast(person, scene_id=''):
     """Resolve only explicitly authored character mappings."""
     role = str(person.get('role', ''))
     if not re.fullmatch(r'[A-Za-z0-9_-]+', role):
@@ -43,6 +43,8 @@ def resolve_cast(person):
         if explicit not in CAST:
             raise ValueError('Unknown explicit MetaHuman: ' + str(explicit))
         return explicit
+    if scene_id.startswith(('u01b_', 'u01c_')) and role in UNIT01_SUPPORTING_CAST:
+        return UNIT01_SUPPORTING_CAST[role]
     if role in CAST:
         return role
     if role in ALIASES:
@@ -570,6 +572,17 @@ def refresh_scene_characters(u, actors, scene_id):
     return aligned
 
 
+# Actor casting is independent of the persona used for dialogue.
+UNIT01_SUPPORTING_CAST = {
+    'teacher': 'maria', 'pupil_1': 'jason', 'pupil_2': 'jack',
+    'child_1': 'jack', 'child_2': 'jason', 'child_3': 'lin', 'child_4': 'me2026',
+    'parent': 'paul', 'sibling_1': 'jason', 'sibling_2': 'jack',
+    'worker_1': 'paul', 'worker_2': 'maria', 'remote_worker': 'lin',
+    'travel_agent': 'maria', 'queue_1': 'paul', 'queue_2': 'lin',
+    'stall_owner': 'paul', 'cashier': 'maria', 'waitress': 'lin',
+}
+
+
 def stage_people(u, eas, scene, world_cm, tags=None):
     """Build persistent actor snapshots and fail on any missing or invalid character asset.
 
@@ -579,16 +592,19 @@ def stage_people(u, eas, scene, world_cm, tags=None):
     report = {'scene': scene['id'], 'people': [], 'errors': []}
     mh = None
     for index, person in enumerate(scene.get('people', [])):
-        cid = resolve_cast(person)
+        supporting = scene['id'].startswith(('u01b_', 'u01c_'))
+        cid = resolve_cast(person, scene['id'])
         hero_bp = cid in ASSEMBLED_HERO_BLUEPRINTS
         bp = ASSEMBLED_HERO_BLUEPRINTS.get(cid, '')
-        if scene['id'] == 'u01a_s1' and cid in OFFLINE_DAY_CAST_BLUEPRINTS:
+        if (supporting or scene['id'] == 'u01a_s1') and cid in OFFLINE_DAY_CAST_BLUEPRINTS:
             bp = OFFLINE_DAY_CAST_BLUEPRINTS[cid]
         cls = u.load_class(None, bp + '.' + bp.split('/')[-1] + '_C') if u.EditorAssetLibrary.does_asset_exist(bp) else None
         if cls and hasattr(u, 'WordQuestAnimationPreview') and isinstance(u.get_default_object(cls), u.WordQuestAnimationPreview):
             cls = None
         source = 'AssembledHeroBP' if hero_bp else ('BP' if cls else 'MHC_snapshot')
         base_tags = person_tags(scene, person, cid, source)
+        if supporting and person['role'] != 'me' and 'protagonist' in base_tags:
+            base_tags.remove('protagonist')
         record = {'role': person['role'], 'character': cid, 'source': source,
                   'requested_pose': person.get('pose', 'stand'),
                   'needs_rig': cls is None and not hero_bp, 'source_asset': bp, 'snapshot_assets': [], 'grooms': []}
@@ -629,7 +645,10 @@ def stage_people(u, eas, scene, world_cm, tags=None):
                         record['pose_asset'] = _apply_snapshot_face_pose(u, part, person.get('pose', 'stand'))
             root.set_actor_label(f"ACTOR_{scene['id']}_{index:02d}_{person['role']}")
             if cls:
-                record['pose_asset'] = _apply_pose(u, root, person.get('pose', 'stand'))
+                pose = person.get('pose', 'stand')
+                if supporting:
+                    pose = select_scene_pose(scene['id'], person['role'], pose)
+                record['pose_asset'] = _apply_pose(u, root, pose)
             root.set_actor_location(u.Vector(*world_cm(scene, person['pos'])), False, False)
             root.set_actor_rotation(u.Rotator(yaw=float(person.get('yaw', 0))), False)
             record['actor'] = root.get_actor_label()

@@ -38,6 +38,15 @@ void UWordQuestNpcWorldWidget::FocusEntry(){if(Entry)Entry->SetKeyboardFocus();}
 void UWordQuestNpcWorldWidget::Commit(const FText& Text,ETextCommit::Type Method){if(Host&&Method==ETextCommit::OnEnter){Host->SubmitToNpc(FString(),Text.ToString());Entry->SetText(FText::GetEmpty());FocusEntry();}}
 void UWordQuestNpcWorldWidget::Reply0(){if(Host)Host->SelectSuggestion(0);}
 void UWordQuestNpcWorldWidget::Reply1(){if(Host)Host->SelectSuggestion(1);}
+FReply UWordQuestNpcWorldWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event)
+{
+ if(Host&&Event.GetKey()==EKeys::Escape)
+ {
+  Host->CloseDialogue();
+  return FReply::Handled();
+ }
+ return Super::NativeOnPreviewKeyDown(Geometry,Event);
+}
 void UWordQuestNpcWorldWidget::Reply2(){if(Host)Host->SelectSuggestion(2);}
 UWordQuestNpcDirector::UWordQuestNpcDirector(){PrimaryComponentTick.bCanEverTick=true;}
 void UWordQuestNpcDirector::BeginPlay(){Super::BeginPlay();Pointer=NewObject<UWidgetInteractionComponent>(GetOwner(),TEXT("NpcWorldPointer"));Pointer->InteractionSource=EWidgetInteractionSource::Custom;Pointer->InteractionDistance=500;Pointer->RegisterComponent();}
@@ -78,13 +87,20 @@ void UWordQuestNpcDirector::CloseDialogue()
  if(AActor* Actor=Target.Get())if(auto* Motion=Actor->FindComponentByClass<UWordQuestNpcMotion>())Motion->ClearGazeTarget();
  if(bPointerDown&&Pointer)Pointer->ReleasePointerKey(EKeys::LeftMouseButton);bPointerDown=false;
  if(auto* Client=Clients.FindRef(ActiveRole).Get())Client->Cancel();if(auto* TTS=GEngine?GEngine->GetEngineSubsystem<UTextToSpeechEngineSubsystem>():nullptr)if(!SpeechChannel.IsNone()&&TTS->DoesChannelExist(SpeechChannel))TTS->RemoveChannel(SpeechChannel);
- if(SurfaceActor)SurfaceActor->Destroy();SurfaceActor=nullptr;Surface=nullptr;Widget=nullptr;Target.Reset();Candidate.Reset();GazeSeconds=0;Cooldown=1.f;bConversationInputActive=false;SpeechQueue.Reset();LastSpokenPrefix.Reset();ActiveRole.Reset();ActiveScene.Reset();State=TEXT("waiting");
+ if(SurfaceActor)SurfaceActor->Destroy();SurfaceActor=nullptr;Surface=nullptr;Widget=nullptr;Target.Reset();Cooldown=1.f;bConversationInputActive=false;SpeechQueue.Reset();LastSpokenPrefix.Reset();ActiveRole.Reset();ActiveScene.Reset();State=TEXT("waiting");
  if(auto* PC=UGameplayStatics::GetPlayerController(this,0)){PC->bShowMouseCursor=false;FInputModeGameOnly Mode;PC->SetInputMode(Mode);}
 }
 void UWordQuestNpcDirector::TickComponent(float Dt,ELevelTick Type,FActorComponentTickFunction* Fn)
 {
  Super::TickComponent(Dt,Type,Fn);auto* PC=UGameplayStatics::GetPlayerController(this,0);if(!PC||UGameplayStatics::IsGamePaused(this))return;Cooldown=FMath::Max(0.f,Cooldown-Dt);
- if(auto* Director=GetOwner()->FindComponentByClass<UWordQuestMemoryDirector>()){const FString Playback=Director->GetPlaybackState();if(Playback.Contains(TEXT("transition=1"))||Playback.Contains(TEXT("world_input=1"))){if(bConversationInputActive)CloseDialogue();return;}}
+ if(auto* Director=GetOwner()->FindComponentByClass<UWordQuestMemoryDirector>())
+ {
+  if(Director->GetWorldInputBlockReason())
+  {
+   if(bConversationInputActive) CloseDialogue();
+   return;
+  }
+ }
  FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);
  if(bConversationInputActive)
  {
@@ -106,14 +122,17 @@ void UWordQuestNpcDirector::TickComponent(float Dt,ELevelTick Type,FActorCompone
   for(int32 I=0;I<3;++I)if(PC->WasInputKeyJustPressed(I==0?EKeys::One:I==1?EKeys::Two:EKeys::Three)&&!Widget->IsEditingText())SelectSuggestion(I);return;
  }
  DiscoveryClock-=Dt;if(DiscoveryClock<=0){DiscoveryClock=1.f;Actors.Reset();for(TActorIterator<AActor> It(GetWorld());It;++It)for(FName Tag:It->Tags)if(Tag.ToString().StartsWith(TEXT("actor:"))){AActor* Actor=*It;Actors.Add(Actor);if(!Actor->FindComponentByClass<UWordQuestNpcMotion>()){FString Role=Tag.ToString().Mid(6),Scene;for(FName ActorTag:Actor->Tags){const FString S=ActorTag.ToString();if(S.StartsWith(TEXT("set:")))Scene=S.Mid(4);}if(!Scene.IsEmpty()){auto* Motion=NewObject<UWordQuestNpcMotion>(Actor);Actor->AddInstanceComponent(Motion);Motion->RegisterComponent();Motion->Configure(Role,Scene);}}break;}}
- if(Cooldown>0)return;AActor* Best=nullptr;float Score=.985f;
+ const bool bTalkPressed=PC->WasInputKeyJustPressed(EKeys::E)||
+  PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Top);
+ if(Cooldown>0||!bTalkPressed) return;
+ AActor* Best=nullptr;float Score=.965f;
  for(const auto& Weak:Actors)
  {
   AActor* Actor=Weak.Get();if(!Actor||Actor->IsHidden())continue;const FVector Offset=HeadLocation(Actor)-Eye;const float Distance=Offset.Size();if(Distance<40||Distance>300)continue;const float Dot=FVector::DotProduct(View.Vector(),Offset.GetSafeNormal());if(Dot<=Score)continue;
   FHitResult Hit;FCollisionQueryParams Query(SCENE_QUERY_STAT(NpcGaze),false);Query.AddIgnoredActor(PC->GetPawn());Query.AddIgnoredActor(Actor);if(GetWorld()->LineTraceSingleByChannel(Hit,Eye,HeadLocation(Actor),ECC_Visibility,Query))continue;
   Best=Actor;Score=Dot;
  }
- if(Candidate.Get()!=Best){Candidate=Best;GazeSeconds=0;}if(!Best)return;GazeSeconds+=Dt;if(GazeSeconds<.5f)return;
- FString Role,Scene;for(FName Tag:Best->Tags){const FString S=Tag.ToString();if(S.StartsWith(TEXT("actor:")))Role=S.Mid(6);if(S.StartsWith(TEXT("set:")))Scene=S.Mid(4);}Open(Best,Role,Scene);GazeSeconds=0;Cooldown=1.f;
+ if(!Best) return;
+ FString Role,Scene;for(FName Tag:Best->Tags){const FString S=Tag.ToString();if(S.StartsWith(TEXT("actor:")))Role=S.Mid(6);if(S.StartsWith(TEXT("set:")))Scene=S.Mid(4);}Open(Best,Role,Scene);Cooldown=1.f;
 }
 FString UWordQuestNpcDirector::GetNpcState()const{const auto* Client=Clients.FindRef(ActiveRole).Get();return FString::Printf(TEXT("state=%s role=%s input=%d world_widget=%d look_yaw=%.1f look_pitch=%.1f client={%s}"),*State,*ActiveRole,bConversationInputActive,Surface!=nullptr,LookAtYaw,LookAtPitch,Client?*Client->GetState():TEXT("none"));}

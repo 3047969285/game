@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "Engine/EngineBaseTypes.h"
 #include "Components/ActorComponent.h"
 #include "Blueprint/UserWidget.h"
 #include "WordQuestOpeningFlow.generated.h"
@@ -33,6 +34,7 @@ public:
  UFUNCTION(BlueprintCallable) void ConfirmRecall();
  UFUNCTION(BlueprintCallable) void WaitBeforeRecall();
  UFUNCTION(BlueprintCallable) void SkipOpening();
+ void SetUnit01Epilogue(bool bEnabled) { bUnit01Epilogue=bEnabled; }
 private:
  FString Phase = TEXT("inactive");
  FString Error;
@@ -40,6 +42,7 @@ private:
  int32 Choice = 0;
  float Elapsed = 0;
  bool bTouchWasDown = false;
+ bool bUnit01Epilogue = false;
  TArray<TSharedPtr<FJsonObject>> Lines;
  UPROPERTY() TObjectPtr<ACameraActor> Camera;
  UPROPERTY() TObjectPtr<APlayerController> Controller;
@@ -49,8 +52,11 @@ private:
  FTransform CameraStart;
  bool LoadScript();
  void ShowLine();
+ void ShowEpilogue();
  void SetText(int32 Index, const FString& Value, const FVector& Position);
  void BeginRecall();
+ void HandleTravelFailure(UWorld* FailedWorld, ETravelFailure::Type FailureType, const FString& Reason);
+ void RestoreRecallChoice(const FString& Reason);
  void Fail(const FString& Reason);
  void SelectAt(float X, float Y);
 };

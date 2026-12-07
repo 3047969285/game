@@ -7,6 +7,7 @@
 class AWordQuestFirstPersonCharacter;
 class UBoxComponent;
 class UPrimitiveComponent;
+class ULightComponent;
 class UPhysicsHandleComponent;
 class UPhysicsConstraintComponent;
 class UPhysicalMaterial;
@@ -47,6 +48,8 @@ private:
  UPROPERTY(Transient) TArray<TObjectPtr<USoundBase>> WoodSteps;
  UPROPERTY(Transient) TArray<TObjectPtr<USoundBase>> CarpetSteps;
  TArray<TWeakObjectPtr<AActor>> CarpetSurfaces;
+ TMap<TWeakObjectPtr<ULightComponent>, float> LampBeamIntensity;
+ UPROPERTY(Transient) TObjectPtr<USoundBase> LampSwitchSound;
  TWeakObjectPtr<AWordQuestFirstPersonCharacter> WalkingPawn;
  uint32 LastWalkingStep=0;
  int32 FootstepEvents=0;
@@ -70,6 +73,7 @@ private:
  void PrepareBody(AActor* Actor);
  UPrimitiveComponent* BodyFor(AActor* Actor) const;
  void ClearFocus();
+ bool ToggleRoomLamp(AActor* Lamp);
  bool IsAvailable() const;
  void Contact(FName Material,const FVector& Position,float Impulse);
  UFUNCTION() void Hit(UPrimitiveComponent* Component,AActor* Other,UPrimitiveComponent* OtherComponent,FVector NormalImpulse,const FHitResult& Result);

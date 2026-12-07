@@ -1,15 +1,19 @@
 #include "WordQuestMemoryDirector.h"
+#include "WordQuestTextbookSession.h"
 #include "UObject/UObjectIterator.h"
 #include "WordQuestFirstPersonCharacter.h"
 #include "WordQuestNpcDirector.h"
 #include "WordQuestExerciseWidget.h"
 #include "WordQuestMemoryFragment.h"
 #include "Blueprint/UserWidget.h"
+#include "Framework/Application/SlateApplication.h"
 #include "WordQuestRenderDiagnostics.h"
-#include "Components/WidgetInteractionComponent.h"
 #include "Components/WidgetComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/GameInstance.h"
 #include "Engine/EngineTypes.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -22,6 +26,7 @@
 #include "Sound/SoundWaveProcedural.h"
 #include "InputCoreTypes.h"
 #include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "Misc/App.h"
 #include "HAL/FileManager.h"
@@ -40,6 +45,7 @@
 #include "UnrealClient.h"
 
 namespace {
+
 TSharedPtr<FJsonObject> ReadJson(const FString& Relative)
 {
  FString Text; TSharedPtr<FJsonObject> Result;
@@ -55,7 +61,7 @@ bool IsNumberArray(const TArray<TSharedPtr<FJsonValue>>* Values,int32 Count)
 {
  if(!Values||Values->Num()<Count)return false;
  for(int32 Index=0;Index<Count;Index++)
-  if(!(*Values)[Index].IsValid()||(*Values)[Index]->Type!=EJson::Number)return false;
+  if(!(*Values)[Index].IsValid()||(*Values)[Index]->Type!=EJson::Number||!FMath::IsFinite((*Values)[Index]->AsNumber()))return false;
  return true;
 }
 void SplitSentences(const FString& Paragraph,TArray<FString>& Out)
@@ -79,9 +85,10 @@ void UWordQuestMemoryDirector::BeginPlay()
 {
  Super::BeginPlay();auto* PC=UGameplayStatics::GetPlayerController(this,0);if(!PC)return;
  UI=CreateWidget<UWordQuestExerciseWidget>(PC);UI->Setup(this);UI->AddToViewport(50);
- PC->bShowMouseCursor=false;PC->SetTickableWhenPaused(true);FInputModeGameOnly Mode;PC->SetInputMode(Mode);
- WorldPointer=NewObject<UWidgetInteractionComponent>(GetOwner(),TEXT("MemoryWorldPointer"));WorldPointer->InteractionSource=EWidgetInteractionSource::Custom;WorldPointer->InteractionDistance=1800;WorldPointer->bShowDebug=false;WorldPointer->PrimaryComponentTick.bTickEvenWhenPaused=true;WorldPointer->RegisterComponent();
+ PC->SetTickableWhenPaused(true);
+ SetLearningInputMode(false);
  Grade=GetWorld()->SpawnActor<APostProcessVolume>();Grade->bUnbound=true;Grade->Priority=100;
+ if(GEngine) GEngine->OnTravelFailure().AddUObject(this,&UWordQuestMemoryDirector::HandleTravelFailure);
  if(!LoadArticle()){SetMessage(Error);return;}
  // Asset completeness belongs to the delivery checker. It must remain FAIL in
  // reports without replacing a playable article with an opaque preparation screen.
@@ -90,24 +97,37 @@ void UWordQuestMemoryDirector::BeginPlay()
   if(It->ActorHasTag(TEXT("needs_final_asset")))++UnfinishedAssets;
  if(UnfinishedAssets>0)
   UE_LOG(LogTemp,Warning,TEXT("WQ_VISUAL_QUALITY_FAIL 画面质量检查未通过：仍缺少 %d 项最终资源"),UnfinishedAssets);
+ IndexSceneActors();
  EnterScene();
+ if(!Error.IsEmpty()) ReportSceneEntryFailure();
 }
 void UWordQuestMemoryDirector::EndPlay(const EEndPlayReason::Type Reason)
 {
- UGameplayStatics::SetGamePaused(this,false);ClearWorldFragments(false);for(auto A:FadingFragments)if(A)A->Destroy();for(auto A:MemoryDust)if(A)A->Destroy();if(WordFragment)WordFragment->Destroy();if(TransitionFragment)TransitionFragment->Destroy();if(Scanline)Scanline->Destroy();if(WorldPointer)WorldPointer->DestroyComponent();if(ViewCamera){ViewCamera->Destroy();ViewCamera=nullptr;}if(UI)UI->RemoveFromParent();Super::EndPlay(Reason);
+ Narration.Stop();
+ if(GEngine) GEngine->OnTravelFailure().RemoveAll(this);
+ UGameplayStatics::SetGamePaused(this,false);ClearWorldFragments(false);for(auto A:FadingFragments)if(A)A->Destroy();for(auto A:MemoryDust)if(A)A->Destroy();if(WordFragment)WordFragment->Destroy();if(TransitionFragment)TransitionFragment->Destroy();if(Scanline)Scanline->Destroy();if(ViewCamera){ViewCamera->Destroy();ViewCamera=nullptr;}if(UI)UI->RemoveFromParent();Super::EndPlay(Reason);
 }
 bool UWordQuestMemoryDirector::LoadArticle()
 {
- const FString Map=GetWorld()->GetMapName();const int32 At=Map.Find(TEXT("L_U"));
- if(At==INDEX_NONE){Error=TEXT("This level is not a textbook article.");return false;}
- Unit=FCString::Atoi(*Map.Mid(At+3,2));Section=TEXT("section_")+Map.Mid(At+6,1).ToLower();
+ const auto Route=FWordQuestArticleRoute::FromWorld(this);
+ if(!Route.IsSet())
+ {
+  Error=TEXT("This level is not a textbook article.");
+  return false;
+ }
+ ArticleRoute=Route.GetValue();
+ Unit=ArticleRoute.GetUnit();
+ Section=ArticleRoute.GetSectionKey();
  auto Data=ReadJson(FString::Printf(TEXT("Data/memory/textbook_scenes/unit%02d.json"),Unit));
  const TArray<TSharedPtr<FJsonValue>>* Articles=nullptr;
  if(!Data||!Data->TryGetArrayField(TEXT("articles"),Articles)){Error=TEXT("Article scene data is unavailable.");return false;}
  for(auto Value:*Articles)
  {
   auto Article=Value->AsObject();
-  if(Field(Article,TEXT("section"))==Section){Scenes=Article->GetArrayField(TEXT("scenes"));break;}
+  if(Field(Article,TEXT("section"))!=Section) continue;
+  const TArray<TSharedPtr<FJsonValue>>* SectionScenes=nullptr;
+  if(Article->TryGetArrayField(TEXT("scenes"),SectionScenes)) Scenes=*SectionScenes;
+  break;
  }
  auto ArticleBook=ReadJson(FString::Printf(TEXT("Data/textbook/rw3/articles/unit%02d.json"),Unit));
  const TArray<TSharedPtr<FJsonValue>>* Texts=nullptr;
@@ -127,7 +147,8 @@ bool UWordQuestMemoryDirector::LoadArticle()
   break;
  }
  auto Book=ReadJson(TEXT("Data/content/textbook_units.json"));
- if(Book)for(auto Value:Book->GetArrayField(TEXT("units")))
+ const TArray<TSharedPtr<FJsonValue>>* BookUnits=nullptr;
+ if(Book&&Book->TryGetArrayField(TEXT("units"),BookUnits))for(auto Value:*BookUnits)
  {
   auto Candidate=Value->AsObject();
   if(Field(Candidate,TEXT("unit_id"))==FString::Printf(TEXT("unit%02d"),Unit)){UnitData=Candidate;break;}
@@ -141,24 +162,113 @@ bool UWordQuestMemoryDirector::LoadArticle()
  if(Questions&&Questions->TryGetArrayField(TEXT("exercises"),Values))Exercises=*Values;
  return !Paragraphs.IsEmpty();
 }
+void UWordQuestMemoryDirector::IndexSceneActors()
+{
+ ActorsBySet.Reset();
+ AuthoredActorCollision.Reset();
+ for(TActorIterator<AActor> It(GetWorld());It;++It)
+ {
+  AActor* Actor=*It;
+  for(const FName Tag:Actor->Tags)
+  {
+   if(!Tag.ToString().StartsWith(TEXT("set:"))) continue;
+   ActorsBySet.FindOrAdd(Tag).AddUnique(Actor);
+   AuthoredActorCollision.FindOrAdd(Actor)=Actor->GetActorEnableCollision();
+  }
+ }
+}
+void UWordQuestMemoryDirector::ActivateSceneSet(FName Set)
+{
+ ActiveSet=Set;
+ for(const auto& Entry:AuthoredActorCollision)
+ {
+  AActor* Actor=Entry.Key.Get();
+  if(!Actor) continue;
+  // Text C is played as the narrator; its third-person stand-in overlaps the player route.
+  const bool bPlayerStandIn=Section==TEXT("section_c")&&Actor->ActorHasTag(TEXT("actor:me"));
+  const bool bActive=Actor->ActorHasTag(ActiveSet)&&!bPlayerStandIn;
+  const bool bSolid=Entry.Value&&!Actor->ActorHasTag(TEXT("environment:sky"))&&!Actor->ActorHasTag(TEXT("environment:fog"));
+  Actor->SetActorHiddenInGame(!bActive);
+  Actor->SetActorEnableCollision(bActive&&bSolid);
+  if(auto* Root=Actor->GetRootComponent()) Root->SetVisibility(bActive,true);
+  if(auto* PP=Cast<APostProcessVolume>(Actor))
+  {
+   PP->bEnabled=bActive;
+   if(bActive&&Actor->ActorHasTag(TEXT("environment:ppv"))) UWordQuestRenderDiagnostics::ConfigureAdaptiveExposure(PP);
+  }
+ }
+}
 void UWordQuestMemoryDirector::EnterScene()
 {
- if(!Scenes.IsValidIndex(SceneIndex)){bCompleted=true;if(UI)UI->SetCompleteness(1);SetMessage(TEXT("Memory restored."));return;}
- auto Scene=Scenes[SceneIndex]->AsObject();const FString Id=Field(Scene,TEXT("id"));
- Sentences.Reset();ChineseSentences.Reset();ExerciseReferences.Reset();SentenceIndex=0;ExerciseIndex=0;LayerReveal=LayerTarget=0;
- for(auto Value:Scene->GetArrayField(TEXT("paragraphs")))
+ if(!Scenes.IsValidIndex(SceneIndex))
  {
-  const int32 Index=int32(Value->AsNumber())-1;
-  if(!Paragraphs.IsValidIndex(Index))
-  {Error=FString::Printf(TEXT("Missing textbook paragraph %d for %s; awaiting source data correction."),Index+1,*Id);SetMessage(Error);return;}
-  const int32 Before=Sentences.Num();SplitSentences(Paragraphs[Index],Sentences);
-  for(int32 S=Before;S<Sentences.Num();S++)SentenceParagraphs.Add(Index+1);
+  CompleteArticle();
+  return;
+ }
+ const auto Scene=Scenes[SceneIndex]->AsObject();
+ const FString Id=Field(Scene,TEXT("id"));
+ const TArray<TSharedPtr<FJsonValue>>* OriginValues=nullptr;
+ const TArray<TSharedPtr<FJsonValue>>* ParagraphValues=nullptr;
+ if(!Scene||Id.IsEmpty()||!Scene->TryGetArrayField(TEXT("origin"),OriginValues)
+    ||!IsNumberArray(OriginValues,3)||!Scene->TryGetArrayField(TEXT("paragraphs"),ParagraphValues))
+ {
+  Error=TEXT("Scene identity, origin or paragraph data is invalid.");
+  return;
+ }
+ const FVector Origin=FVector((*OriginValues)[0]->AsNumber(),(*OriginValues)[1]->AsNumber(),(*OriginValues)[2]->AsNumber())*100.0;
+ TArray<FString> SceneSentences, SceneExercises;
+ TArray<int32> SceneParagraphs, SceneVoiceIndices;
+ const TSharedPtr<FJsonObject>* SentenceRanges=nullptr;
+ Scene->TryGetObjectField(TEXT("paragraph_sentences"),SentenceRanges);
+ for(const auto& Value:*ParagraphValues)
+ {
+  const double Number=Value.IsValid()&&Value->Type==EJson::Number?Value->AsNumber():0.0;
+  if(!FMath::IsFinite(Number)||Number<1.0||Number>Paragraphs.Num()||FMath::FloorToDouble(Number)!=Number)
+  {
+   Error=FString::Printf(TEXT("Invalid textbook paragraph reference in %s."),*Id);
+    return;
+  }
+  const int32 Index=static_cast<int32>(Number)-1;
+  const int32 ParagraphNumber=Index+1;
+  TArray<FString> UnvoicedSentences;
+  const FWordQuestNarratedParagraph* Spoken=NarratedParagraphs.Find(ParagraphNumber);
+  if(!Spoken&&Unit==1)
+  {
+   FWordQuestNarratedParagraph NewParagraph;
+   if(NewParagraph.Load(Unit,Section,ParagraphNumber,Paragraphs[Index]))
+    Spoken=&NarratedParagraphs.Add(ParagraphNumber,MoveTemp(NewParagraph));
+   else
+    UE_LOG(LogTemp,Error,TEXT("旁白时间轴缺失或原文不匹配：单元 %d，%s，第 %d 段"),Unit,*Section,ParagraphNumber);
+  }
+  if(!Spoken) SplitSentences(Paragraphs[Index],UnvoicedSentences);
+  const TArray<FString>& Beats=Spoken?Spoken->Sentences:UnvoicedSentences;
+  int32 From=1, To=Beats.Num();
+  const TArray<TSharedPtr<FJsonValue>>* Range=nullptr;
+  if(SentenceRanges&&(*SentenceRanges)->TryGetArrayField(FString::FromInt(ParagraphNumber),Range))
+  {
+   if(!IsNumberArray(Range,2)||(*Range)[0]->AsNumber()<1||(*Range)[1]->AsNumber()>Beats.Num()||
+      (*Range)[0]->AsNumber()!=FMath::FloorToDouble((*Range)[0]->AsNumber())||
+      (*Range)[1]->AsNumber()!=FMath::FloorToDouble((*Range)[1]->AsNumber())||
+      (*Range)[0]->AsNumber()>(*Range)[1]->AsNumber())
+   {
+    Error=FString::Printf(TEXT("场景 %s 的课文句子范围无效。"),*Id);
+    return;
+   }
+   From=int32((*Range)[0]->AsNumber());
+   To=int32((*Range)[1]->AsNumber());
+  }
+  for(int32 Sentence=From-1;Sentence<To;++Sentence)
+  {
+   SceneSentences.Add(Beats[Sentence]);
+   SceneParagraphs.Add(ParagraphNumber);
+   SceneVoiceIndices.Add(Spoken?Sentence:INDEX_NONE);
+  }
  }
  const TArray<TSharedPtr<FJsonValue>>* Refs=nullptr;
- if(Scene->TryGetArrayField(TEXT("exercises"),Refs))for(auto V:*Refs)ExerciseReferences.Add(V->AsString());
+ if(Scene->TryGetArrayField(TEXT("exercises"),Refs))for(auto V:*Refs)SceneExercises.Add(V->AsString());
  const TArray<TSharedPtr<FJsonValue>>* Shots=nullptr;
  if(!Scene->TryGetArrayField(TEXT("shots"),Shots)||!Shots||Shots->IsEmpty())
- {Error=FString::Printf(TEXT("Scene %s has no player camera."),*Id);SetMessage(Error);return;}
+ {Error=FString::Printf(TEXT("Scene %s has no player camera."),*Id);return;}
  int32 PlayerShotIndex=0;
  const bool bHasRoomBounds=Scene->HasField(TEXT("room"));
  FVector2D RoomMin(0,0),RoomMax(0,0);
@@ -166,19 +276,19 @@ void UWordQuestMemoryDirector::EnterScene()
  if(bHasRoomBounds)
  {
   if(!Scene->TryGetObjectField(TEXT("room"),RoomPtr)||!RoomPtr||!RoomPtr->IsValid())
-  {Error=FString::Printf(TEXT("Room scene %s has invalid player spawn bounds."),*Id);SetMessage(Error);return;}
+  {Error=FString::Printf(TEXT("Room scene %s has invalid player spawn bounds."),*Id);return;}
   const auto Room=*RoomPtr;
   const TArray<TSharedPtr<FJsonValue>>* RoomX=nullptr;const TArray<TSharedPtr<FJsonValue>>* RoomY=nullptr;
   if(!Room->TryGetArrayField(TEXT("x"),RoomX)||!Room->TryGetArrayField(TEXT("y"),RoomY)||
      !IsNumberArray(RoomX,2)||!IsNumberArray(RoomY,2))
-  {Error=FString::Printf(TEXT("Room scene %s has invalid player spawn bounds."),*Id);SetMessage(Error);return;}
+  {Error=FString::Printf(TEXT("Room scene %s has invalid player spawn bounds."),*Id);return;}
   const double RoomMinX=(*RoomX)[0]->AsNumber(),RoomMaxX=(*RoomX)[1]->AsNumber();
   const double RoomMinY=(*RoomY)[0]->AsNumber(),RoomMaxY=(*RoomY)[1]->AsNumber();
   if(RoomMinX>=RoomMaxX||RoomMinY>=RoomMaxY)
-  {Error=FString::Printf(TEXT("Room scene %s has reversed player spawn bounds."),*Id);SetMessage(Error);return;}
+  {Error=FString::Printf(TEXT("Room scene %s has reversed player spawn bounds."),*Id);return;}
   RoomMin=FVector2D(RoomMinX+.45,RoomMinY+.45);RoomMax=FVector2D(RoomMaxX-.45,RoomMaxY-.45);
   if(RoomMin.X>=RoomMax.X||RoomMin.Y>=RoomMax.Y)
-  {Error=FString::Printf(TEXT("Room scene %s has no player capsule clearance after applying the 0.45 m wall margin."),*Id);SetMessage(Error);return;}
+  {Error=FString::Printf(TEXT("Room scene %s has no player capsule clearance after applying the 0.45 m wall margin."),*Id);return;}
   bool bFoundInteriorShot=false;
   for(int32 Index=0;Index<Shots->Num();Index++)
   {
@@ -190,101 +300,150 @@ void UWordQuestMemoryDirector::EnterScene()
    if(X>RoomMin.X&&X<RoomMax.X&&Y>RoomMin.Y&&Y<RoomMax.Y){PlayerShotIndex=Index;bFoundInteriorShot=true;break;}
   }
   if(!bFoundInteriorShot)
-  {Error=FString::Printf(TEXT("Room scene %s has no camera at least 0.45 m inside its player spawn bounds."),*Id);SetMessage(Error);return;}
+  {Error=FString::Printf(TEXT("Room scene %s has no camera at least 0.45 m inside its player spawn bounds."),*Id);return;}
  }
  const auto PlayerShot=(*Shots)[PlayerShotIndex]->AsObject();
- if(!PlayerShot){Error=FString::Printf(TEXT("Scene %s has an invalid player camera."),*Id);SetMessage(Error);return;}
+ if(!PlayerShot){Error=FString::Printf(TEXT("Scene %s has an invalid player camera."),*Id);return;}
  const FString PlayerShotName=Field(PlayerShot,TEXT("name"));
  const TArray<TSharedPtr<FJsonValue>>* PlayerPos=nullptr;const TArray<TSharedPtr<FJsonValue>>* PlayerLook=nullptr;
  if(!PlayerShot->TryGetArrayField(TEXT("pos"),PlayerPos)||!PlayerShot->TryGetArrayField(TEXT("look"),PlayerLook)||
     !IsNumberArray(PlayerPos,3)||!IsNumberArray(PlayerLook,3))
- {Error=FString::Printf(TEXT("Scene %s has an invalid player camera transform."),*Id);SetMessage(Error);return;}
+ {Error=FString::Printf(TEXT("Scene %s has an invalid player camera transform."),*Id);return;}
  const FName Set(*(TEXT("set:")+Id));
- for(TActorIterator<AActor> It(GetWorld());It;++It)
+ if(!ActorsBySet.Contains(Set))
  {
-  AActor* Actor=*It;bool HasSet=false;
-  for(FName Tag:Actor->Tags)if(Tag.ToString().StartsWith(TEXT("set:")))HasSet=true;
-  if(!HasSet)continue;
-  const bool Active=Actor->ActorHasTag(Set);Actor->SetActorHiddenInGame(!Active);Actor->SetActorEnableCollision(Active&&!Actor->ActorHasTag(TEXT("environment:sky"))&&!Actor->ActorHasTag(TEXT("environment:fog")));
-  // Hidden actors alone do not isolate global atmosphere and light proxies.
-  // Mirror the checker: only the current set contributes sky/fog/light rendering.
-  if(auto* Root=Actor->GetRootComponent())Root->SetVisibility(Active,true);
-  if(auto* PP=Cast<APostProcessVolume>(Actor))
+  Error=FString::Printf(TEXT("No built scene actors for %s."),*Id);
+  return;
+ }
+ auto* PC=UGameplayStatics::GetPlayerController(this,0);
+ if(!PC)
+ {
+  Error=FString::Printf(TEXT("Scene %s has no local player controller."),*Id);
+  return;
+ }
+ FString InteractionPrompt, InteractionResult;
+ TArray<FName> InteractionKits;
+ const TSharedPtr<FJsonObject>* Interaction=nullptr;
+ if(Scene->TryGetObjectField(TEXT("interaction"),Interaction))
+ {
+  const TArray<TSharedPtr<FJsonValue>>* Kits=nullptr;
+  InteractionPrompt=Field(*Interaction,TEXT("prompt"));
+  InteractionResult=Field(*Interaction,TEXT("result"));
+  if((*Interaction)->TryGetArrayField(TEXT("kits"),Kits))
   {
-   PP->bEnabled=Active;
-   // Generated grade volumes used to pin a manual exposure. Keep their colour
-   // grade and compensation, but let the active first-person camera adapt.
-   if(Active&&Actor->ActorHasTag(TEXT("environment:ppv")))
-    UWordQuestRenderDiagnostics::ConfigureAdaptiveExposure(PP);
+   for(const auto& Kit:*Kits)
+   {
+    FString KitName;
+    if(Kit.IsValid()&&Kit->TryGetString(KitName)&&!KitName.IsEmpty())
+     InteractionKits.AddUnique(FName(*(TEXT("kit:")+KitName)));
+   }
   }
-
+  const auto& Actors=ActorsBySet.FindChecked(Set);
+  if(InteractionPrompt.IsEmpty()||InteractionResult.IsEmpty()||InteractionKits.IsEmpty()||
+     !Actors.ContainsByPredicate([&InteractionKits](const TWeakObjectPtr<AActor>& Actor)
+     {
+      return Actor.IsValid()&&InteractionKits.ContainsByPredicate([&Actor](FName Kit){return Actor->ActorHasTag(Kit);});
+     }))
+  {
+   Error=FString::Printf(TEXT("场景 %s 缺少交互配置或已布置的目标道具。"),*Id);
+   return;
+  }
  }
- if(auto* PC=UGameplayStatics::GetPlayerController(this,0))
+ ActivateSceneSet(Set);
+ const FVector AuthoredPos=Origin+FVector((*PlayerPos)[0]->AsNumber(),(*PlayerPos)[1]->AsNumber(),(*PlayerPos)[2]->AsNumber())*100.0;
+ const FVector Look=Origin+FVector((*PlayerLook)[0]->AsNumber(),(*PlayerLook)[1]->AsNumber(),(*PlayerLook)[2]->AsNumber())*100.0;
+ FVector Pos=AuthoredPos;
+ if(bHasRoomBounds)
  {
-    // 场景 JSON 的 shots 坐标是米，关卡里每个 set 沿 X 间隔 6000 cm（见 checker 的 saved_camera）
-    const double SetOffsetX=SceneIndex*6000.0;
-    FVector Pos(SetOffsetX+(*PlayerPos)[0]->AsNumber()*100.0,(*PlayerPos)[1]->AsNumber()*100.0,(*PlayerPos)[2]->AsNumber()*100.0);
-    const FVector AuthoredPos=Pos;
-    const FVector Look(SetOffsetX+(*PlayerLook)[0]->AsNumber()*100.0,(*PlayerLook)[1]->AsNumber()*100.0,(*PlayerLook)[2]->AsNumber()*100.0);
-    if(bHasRoomBounds)
-    {
-     const auto* DefaultHuman=GetDefault<AWordQuestFirstPersonCharacter>();
-     const auto* Capsule=DefaultHuman?DefaultHuman->GetCapsuleComponent():nullptr;
-     if(!Capsule){Error=FString::Printf(TEXT("Room scene %s cannot read the player capsule."),*Id);SetMessage(Error);return;}
-     const float CapsuleRadius=Capsule->GetScaledCapsuleRadius(),CapsuleHalfHeight=Capsule->GetScaledCapsuleHalfHeight();
-     const FCollisionShape SpawnShape=FCollisionShape::MakeCapsule(CapsuleRadius,CapsuleHalfHeight);
-     FCollisionQueryParams Query(SCENE_QUERY_STAT(TextbookRoomSpawn),false);
-     if(PC->GetPawn())Query.AddIgnoredActor(PC->GetPawn());
-     // A capsule resting on its intended room floor is a valid spawn. Ignore only
-     // authored floor actors here; furniture and walls must still block the query.
-     for(TActorIterator<AActor> It(GetWorld());It;++It)
-      if((*It)->ActorHasTag(TEXT("arch:floor")))Query.AddIgnoredActor(*It);
-     auto IsBlocked=[&](double X,double Y)
-     {
-      const FVector CapsuleCenter(SetOffsetX+X*100.0,Y*100.0,CapsuleHalfHeight);
-      return GetWorld()->OverlapBlockingTestByChannel(CapsuleCenter,FQuat::Identity,ECC_Pawn,SpawnShape,Query);
-     };
-     double ChosenX=(*PlayerPos)[0]->AsNumber(),ChosenY=(*PlayerPos)[1]->AsNumber();
-     bool bFoundClearSpawn=!IsBlocked(ChosenX,ChosenY);
-     for(int32 Ring=1;Ring<=6&&!bFoundClearSpawn;Ring++)
-     {
-      const double RadiusMeters=Ring*.25;const int32 Samples=Ring*8;
-      for(int32 Sample=0;Sample<Samples;Sample++)
-      {
-       const double Angle=2.0*PI*Sample/Samples;
-       const double X=(*PlayerPos)[0]->AsNumber()+FMath::Cos(Angle)*RadiusMeters;
-       const double Y=(*PlayerPos)[1]->AsNumber()+FMath::Sin(Angle)*RadiusMeters;
-       if(X<=RoomMin.X||X>=RoomMax.X||Y<=RoomMin.Y||Y>=RoomMax.Y||IsBlocked(X,Y))continue;
-       ChosenX=X;ChosenY=Y;bFoundClearSpawn=true;break;
-      }
-     }
-     if(!bFoundClearSpawn)
-     {Error=FString::Printf(TEXT("Room scene %s has no collision-free player spawn within 1.5 m of its authored camera."),*Id);SetMessage(Error);return;}
-     Pos.X=SetOffsetX+ChosenX*100.0;Pos.Y=ChosenY*100.0;
-    }
-    const FRotator Rot=(Look-Pos).Rotation();
-    if(ViewCamera){ViewCamera->Destroy();ViewCamera=nullptr;}
-    auto* Human=Cast<AWordQuestFirstPersonCharacter>(PC->GetPawn());
-    if(!Human)
-    {
-     Human=GetWorld()->SpawnActor<AWordQuestFirstPersonCharacter>();
-     if(Human)PC->Possess(Human);
-    }
-    if(Human)
-    {
-     Human->PlaceView(FVector(Pos.X,Pos.Y,Pos.Z-(*PlayerPos)[2]->AsNumber()*100.0+172.f),Rot);
-     Human->SetHorizontalFov(80.f);
-     if(PC->PlayerCameraManager)PC->PlayerCameraManager->UnlockFOV();
-     PC->SetViewTargetWithBlend(Human,0.f);LastPlayerPosition=Human->GetActorLocation();
-     const FVector SpawnLocation=Human->GetActorLocation();
-     UE_LOG(LogTemp,Display,TEXT("WQ 第一人称进入场景：场景=%s，机位=%s，设定坐标=%.1f,%.1f，实际坐标=%.1f,%.1f,%.1f，状态=%s"),*Id,*PlayerShotName,AuthoredPos.X,AuthoredPos.Y,SpawnLocation.X,SpawnLocation.Y,SpawnLocation.Z,*Human->GetFirstPersonState());
-    }
+  const auto* DefaultHuman=GetDefault<AWordQuestFirstPersonCharacter>();
+  const auto* Capsule=DefaultHuman?DefaultHuman->GetCapsuleComponent():nullptr;
+  if(!Capsule){Error=FString::Printf(TEXT("Room scene %s cannot read the player capsule."),*Id);return;}
+  const float CapsuleRadius=Capsule->GetScaledCapsuleRadius(),CapsuleHalfHeight=Capsule->GetScaledCapsuleHalfHeight();
+  const FCollisionShape SpawnShape=FCollisionShape::MakeCapsule(CapsuleRadius,CapsuleHalfHeight);
+  FCollisionQueryParams Query(SCENE_QUERY_STAT(TextbookRoomSpawn),false);
+  if(PC->GetPawn())Query.AddIgnoredActor(PC->GetPawn());
+  // A capsule resting on its intended room floor is a valid spawn. Ignore only
+  // authored floor actors here; furniture and walls must still block the query.
+  for(TActorIterator<AActor> It(GetWorld());It;++It)
+   if((*It)->ActorHasTag(TEXT("arch:floor")))Query.AddIgnoredActor(*It);
+  auto IsBlocked=[&](double X,double Y)
+  {
+   const FVector CapsuleCenter=Origin+FVector(X*100.0,Y*100.0,CapsuleHalfHeight);
+   return GetWorld()->OverlapBlockingTestByChannel(CapsuleCenter,FQuat::Identity,ECC_Pawn,SpawnShape,Query);
+  };
+  double ChosenX=(*PlayerPos)[0]->AsNumber(),ChosenY=(*PlayerPos)[1]->AsNumber();
+  bool bFoundClearSpawn=!IsBlocked(ChosenX,ChosenY);
+  for(int32 Ring=1;Ring<=6&&!bFoundClearSpawn;Ring++)
+  {
+   const double RadiusMeters=Ring*.25;const int32 Samples=Ring*8;
+   for(int32 Sample=0;Sample<Samples;Sample++)
+   {
+    const double Angle=2.0*PI*Sample/Samples;
+    const double X=(*PlayerPos)[0]->AsNumber()+FMath::Cos(Angle)*RadiusMeters;
+    const double Y=(*PlayerPos)[1]->AsNumber()+FMath::Sin(Angle)*RadiusMeters;
+    if(X<=RoomMin.X||X>=RoomMax.X||Y<=RoomMin.Y||Y>=RoomMax.Y||IsBlocked(X,Y))continue;
+    ChosenX=X;ChosenY=Y;bFoundClearSpawn=true;break;
+   }
+  }
+  if(!bFoundClearSpawn)
+  {Error=FString::Printf(TEXT("Room scene %s has no collision-free player spawn within 1.5 m of its authored camera."),*Id);return;}
+  Pos.X=Origin.X+ChosenX*100.0;Pos.Y=Origin.Y+ChosenY*100.0;
  }
- UpdateLayers(0);UE_LOG(LogTemp,Display,TEXT("[C8] 已进入场景 %s，句子数=%d"),*Id,Sentences.Num());DisplaySentence();
+ const FRotator Rot=(Look-Pos).Rotation();
+ auto* Human=Cast<AWordQuestFirstPersonCharacter>(PC->GetPawn());
+ if(!Human)
+ {
+  Human=GetWorld()->SpawnActor<AWordQuestFirstPersonCharacter>();
+  if(Human)PC->Possess(Human);
+ }
+ if(!Human)
+ {
+  Error=FString::Printf(TEXT("Scene %s could not spawn the player."),*Id);
+  return;
+ }
+ if(ViewCamera){ViewCamera->Destroy();ViewCamera=nullptr;}
+ Human->PlaceView(FVector(Pos.X,Pos.Y,Origin.Z+Human->StandingEyeHeight),Rot);
+ Human->SetHorizontalFov(80.f);
+ if(PC->PlayerCameraManager)PC->PlayerCameraManager->UnlockFOV();
+ PC->SetViewTargetWithBlend(Human,0.f);LastPlayerPosition=Human->GetActorLocation();
+ const FVector SpawnLocation=Human->GetActorLocation();
+ UE_LOG(LogTemp,Display,TEXT("WQ 第一人称进入场景：场景=%s，机位=%s，设定坐标=%.1f,%.1f，实际坐标=%.1f,%.1f,%.1f，状态=%s"),*Id,*PlayerShotName,AuthoredPos.X,AuthoredPos.Y,SpawnLocation.X,SpawnLocation.Y,SpawnLocation.Z,*Human->GetFirstPersonState());
+ Sentences=MoveTemp(SceneSentences);
+ SentenceParagraphs=MoveTemp(SceneParagraphs);
+ SentenceVoiceIndices=MoveTemp(SceneVoiceIndices);
+ SceneInteractionPrompt=MoveTemp(InteractionPrompt);
+ SceneInteractionResult=MoveTemp(InteractionResult);
+ SceneInteractionKits=MoveTemp(InteractionKits);
+ bSceneInteractionPending=bSceneInteractionDone=bSceneInteractionAcknowledged=false;
+ ExerciseReferences=MoveTemp(SceneExercises);
+ ChineseSentences.Reset();
+ SentenceIndex=0;
+ ExerciseIndex=0;
+ LayerReveal=LayerTarget=0;
+ UpdateLayers(0);
+ UE_LOG(LogTemp,Display,TEXT("已进入教材场景 %s，句子数=%d"),*Id,Sentences.Num());
+ const FString PreExercise=Field(Scene,TEXT("pre_exercise"));
+ bPreReadingExercise=!PreExercise.IsEmpty();
+ if(!bPreReadingExercise) DisplaySentence();
+ else if(!OpenExercise(PreExercise)) Error=TEXT("课前练习无法打开 ")+PreExercise;
+}
+void UWordQuestMemoryDirector::ReportSceneEntryFailure()
+{
+ UE_LOG(LogTemp,Error,TEXT("教材场景进入失败：%s"),*Error);
+ SetMessage(TEXT("场景加载失败。"));
 }
 void UWordQuestMemoryDirector::DisplaySentence()
 {
+ Narration.Stop();
+ NarrationDuration=0;
+ bAwaitingSceneAdvance=false;
  SentenceClock=0;ReadingGaze=0;if(!Sentences.IsValidIndex(SentenceIndex)){FinishScene();return;}
+ if(const auto* Spoken=NarratedParagraphs.Find(SentenceParagraphs[SentenceIndex]))
+ {
+  const int32 VoiceIndex=SentenceVoiceIndices[SentenceIndex];
+  if(VoiceIndex!=INDEX_NONE&&!Narration.PlaySentence(this,*Spoken,VoiceIndex,NarrationDuration))
+   UE_LOG(LogTemp,Error,TEXT("无法播放教材旁白 %s"),*Spoken->WavePath);
+ }
  CurrentSentence=Sentences[SentenceIndex];ReloadCurrentHighlights();auto Scene=Scenes[SceneIndex]->AsObject();
  if(Section==TEXT("section_b"))
  {
@@ -307,13 +466,19 @@ void UWordQuestMemoryDirector::MatchWords(const FString& Sentence)
 }
 void UWordQuestMemoryDirector::UpdateLayers(float Reveal)
 {
- if(!Scenes.IsValidIndex(SceneIndex))return;
- const FName Set(*(TEXT("set:")+Field(Scenes[SceneIndex]->AsObject(),TEXT("id"))));
- for(TActorIterator<AActor> It(GetWorld());It;++It)
+ const auto* Actors=ActorsBySet.Find(ActiveSet);
+ if(!Actors) return;
+ for(const auto& ActorRef:*Actors)
  {
-  auto* Actor=*It;if(!Actor->ActorHasTag(Set))continue;
-  const bool Then=Actor->ActorHasTag(TEXT("layer:then")),Now=Actor->ActorHasTag(TEXT("layer:now"));if(!Then&&!Now)continue;
-  float Amount=Now?Reveal:1-Reveal;Actor->SetActorHiddenInGame(Amount<.001f);Actor->SetActorEnableCollision(Amount>.5f);
+  AActor* Actor=ActorRef.Get();
+  if(!Actor) continue;
+  const bool bThen=Actor->ActorHasTag(TEXT("layer:then"));
+  const bool bNow=Actor->ActorHasTag(TEXT("layer:now"));
+  if(!bThen&&!bNow) continue;
+  const float Amount=bNow?Reveal:1.f-Reveal;
+  Actor->SetActorHiddenInGame(Amount<.001f);
+  Actor->SetActorEnableCollision(Amount>.5f&&AuthoredActorCollision.FindRef(ActorRef)
+    &&!Actor->ActorHasTag(TEXT("environment:sky"))&&!Actor->ActorHasTag(TEXT("environment:fog")));
   TArray<UMeshComponent*> Meshes;Actor->GetComponents(Meshes);
   for(auto* Mesh:Meshes)for(int32 Index=0;Index<Mesh->GetNumMaterials();Index++)
   {auto* MID=Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(Index));if(!MID)MID=Mesh->CreateDynamicMaterialInstance(Index);if(MID)MID->SetScalarParameterValue(TEXT("MemoryReveal"),Amount);}
@@ -322,9 +487,33 @@ void UWordQuestMemoryDirector::UpdateLayers(float Reveal)
 void UWordQuestMemoryDirector::TickComponent(float Delta,ELevelTick Tick,FActorComponentTickFunction* Function)
 {
  Super::TickComponent(Delta,Tick,Function);if(!UI)return;
- if(auto* Npc=GetOwner()->FindComponentByClass<UWordQuestNpcDirector>())if(Npc->IsInputActive())return;
  const float Real=FMath::Min(float(FApp::GetDeltaTime()),.1f);
+ LearningTaskRefreshClock-=Real;
+ if(LearningTaskRefreshClock<=0)
+ {
+  UI->SetLearningTask(GetLearningTask());
+  LearningTaskRefreshClock=.15f;
+ }
+ if(bTravelRequested)return;
+ if(bInitialInputModePending)
+ {
+  const auto* Viewport=GetWorld()->GetGameViewport();
+  if(Viewport&&Viewport->GetGameViewportWidget().IsValid())
+  {
+   SetLearningInputMode(bDirectoryOpen||IsExerciseOpen());
+   bInitialInputModePending=false;
+  }
+ }
+ const auto* Npc=GetOwner()->FindComponentByClass<UWordQuestNpcDirector>();
+ const bool bNpcSpeaking=Npc&&Npc->IsInputActive();
+ if(bNarrationPausedForNpc!=bNpcSpeaking)
+ {
+  bNarrationPausedForNpc=bNpcSpeaking;
+  Narration.SetPaused(bDirectoryOpen||bNarrationPausedForNpc);
+ }
+ if(bNpcSpeaking) return;
  TickWorldInteraction(Real);
+ if(bTravelRequested) return;
  if(!FadingFragments.IsEmpty())
  {
   FadeClock+=Real;const float Remaining=1-FMath::Clamp(FadeClock/1.15f,0.f,1.f);
@@ -341,27 +530,162 @@ void UWordQuestMemoryDirector::TickComponent(float Delta,ELevelTick Tick,FActorC
   if(Grade){Grade->Settings.bOverride_SceneFringeIntensity=true;Grade->Settings.SceneFringeIntensity=Envelope*.8;Grade->Settings.bOverride_FilmGrainIntensity=true;Grade->Settings.FilmGrainIntensity=Envelope*.05;}
   if(Scanline&&UGameplayStatics::GetPlayerCameraManager(this,0)){auto* Camera=UGameplayStatics::GetPlayerCameraManager(this,0);Scanline->SetActorLocation(Camera->GetCameraLocation()+Camera->GetCameraRotation().Vector()*100+FRotationMatrix(Camera->GetCameraRotation()).GetUnitAxis(EAxis::Z)*FMath::Lerp(90.f,-90.f,Progress));}
   if(TransitionFragment)TransitionFragment->SetText(FString::Printf(TEXT("MEMORY RECALL\n%04d  /  Destination: 2026"),FMath::RoundToInt(FMath::Lerp(2090.f,2026.f,Progress))));
-  if(TransitionClock>=1.5f&&!bTransitionCut){bTransitionCut=true;SceneIndex++;EnterScene();}
-  if(Progress>=1){bTransition=false;UI->SetDissolve(0);if(TransitionFragment){TransitionFragment->Destroy();TransitionFragment=nullptr;}if(Scanline){Scanline->Destroy();Scanline=nullptr;}if(Grade)Grade->Settings.SceneFringeIntensity=0;}return;
+  if(TransitionClock>=1.5f&&!bTransitionCut)
+  {
+   bTransitionCut=true;
+   const int32 PreviousIndex=SceneIndex;
+   const FName PreviousSet=ActiveSet;
+   const float PreviousReveal=LayerReveal;
+   ++SceneIndex;
+   EnterScene();
+   if(!Error.IsEmpty())
+   {
+    SceneIndex=PreviousIndex;
+    if(ActiveSet!=PreviousSet)
+    {
+     ActivateSceneSet(PreviousSet);
+     UpdateLayers(PreviousReveal);
+    }
+    FinishTransition();
+    ReportSceneEntryFailure();
+    return;
+   }
+  }
+  if(bCompleted||(Progress>=1&&bTransitionCut)) FinishTransition();
+  return;
  }
- if(UGameplayStatics::IsGamePaused(this))return;
+ if(UGameplayStatics::IsGamePaused(this)||bExerciseSuspended||bSceneInteractionPending||(bSceneInteractionDone&&!bSceneInteractionAcknowledged))return;
  if(!FMath::IsNearlyEqual(LayerReveal,LayerTarget,.001f)){LayerReveal=FMath::FInterpConstantTo(LayerReveal,LayerTarget,Real,.65f);UpdateLayers(LayerReveal);}
  SentenceClock+=Real;
  const auto* PC=UGameplayStatics::GetPlayerController(this,0);const FVector Position=PC&&PC->GetPawn()?PC->GetPawn()->GetActorLocation():LastPlayerPosition;
- if(SentenceClock>FMath::Max(3.5f,CurrentSentence.Len()*.055f)&&(ReadingGaze>.6f||FVector::Dist(Position,LastPlayerPosition)>24)){LastPlayerPosition=Position;Advance();}
+ const bool bReady=NarrationDuration>0
+  ? SentenceClock>=NarrationDuration+.35f
+  : SentenceClock>FMath::Max(3.5f,CurrentSentence.Len()*.055f)&&(ReadingGaze>.6f||FVector::Dist(Position,LastPlayerPosition)>24);
+ if(bReady&&Sentences.IsValidIndex(SentenceIndex+1))
+ {
+  LastPlayerPosition=Position;
+  Advance();
+ }
+ else if(bReady&&!bAwaitingSceneAdvance&&Sentences.IsValidIndex(SentenceIndex))
+ {
+  // Leave the final line on screen and let the player finish exploring.
+  bAwaitingSceneAdvance=true;
+  RebuildWorldFragments();
+ }
  UI->SetCompleteness((SceneIndex+(Sentences.IsEmpty()?0.f:float(SentenceIndex)/Sentences.Num()))/FMath::Max(1,Scenes.Num()));
 }
-void UWordQuestMemoryDirector::Advance(){if(bTransition||bCompleted||!Error.IsEmpty()||UGameplayStatics::IsGamePaused(this))return;SentenceIndex++;DisplaySentence();}
+void UWordQuestMemoryDirector::FinishTransition()
+{
+ bTransition=false;
+ bTransitionCut=false;
+ TransitionClock=0;
+ DistortionClock=0;
+ UI->SetDissolve(0);
+ if(!bDirectoryOpen) UI->SetExercisePresentation(IsExerciseOpen(),!UI->IsExercise());
+ if(TransitionFragment){TransitionFragment->Destroy();TransitionFragment=nullptr;}
+ if(Scanline){Scanline->Destroy();Scanline=nullptr;}
+ if(Grade)
+ {
+  Grade->Settings.bOverride_SceneFringeIntensity=false;
+  Grade->Settings.bOverride_FilmGrainIntensity=false;
+ }
+}
+const TCHAR* UWordQuestMemoryDirector::GetWorldInputBlockReason() const
+{
+ if(!UI) return TEXT("initializing");
+ if(bTravelRequested) return TEXT("travel");
+ if(bTransition) return TEXT("transition");
+ if(bDirectoryOpen) return TEXT("directory");
+ if(IsExerciseOpen()||bEditingWorldText) return TEXT("exercise");
+ if(!Error.IsEmpty()) return TEXT("error");
+ return nullptr;
+}
+FString UWordQuestMemoryDirector::GetLearningTask() const
+{
+ if(bTravelRequested||bTransition) return TEXT("回忆切换中…");
+ if(bDirectoryOpen) return TEXT("教材目录 · 点选篇章 · Esc 返回");
+ if(!Error.IsEmpty()) return TEXT("当前场景无法继续 · P 打开教材目录");
+ if(bNarrationPausedForNpc) return TEXT("英语对话 · 用英文回复 · Esc 结束");
+ if(bExerciseSuspended) return TEXT("练习已暂离 · Enter 返回原题");
+ if(IsExerciseOpen()) return UI->GetExerciseLearningTask();
+ if(bCompleted)
+ {
+  if(CanReturnTo2090()) return TEXT("第一单元完成 · Enter 返回 2090");
+  return ArticleRoute.Next().IsAvailable()?TEXT("本篇完成 · Enter 读下一篇"):TEXT("本篇完成 · P 打开教材目录");
+ }
+ if(bSceneInteractionPending) return SceneInteractionPrompt+TEXT(" · 对准道具标签，点击或按 Enter");
+ if(bSceneInteractionDone&&!bSceneInteractionAcknowledged) return TEXT("场景任务完成 · Enter 继续");
+ if(bAwaitingSceneAdvance)
+ {
+  const TCHAR* Next=TEXT("Enter 继续回忆");
+  if(!SceneInteractionKits.IsEmpty()&&!bSceneInteractionDone) Next=TEXT("Enter 开始场景任务");
+  else if(ExerciseReferences.IsValidIndex(ExerciseIndex)) Next=TEXT("Enter 开始练习");
+  return FString::Printf(TEXT("本幕阅读完成 · %s%s"),Next,NarrationDuration>0?TEXT(" · R 重听最后一句"):TEXT(""));
+ }
+ if(WordFragment&&!GazeWord.IsEmpty()&&!RememberedWords.Contains(GazeWord))
+  return TEXT("查词 · ")+GazeWord+TEXT(" · 长按鼠标左键收藏");
+ if(Sentences.IsValidIndex(SentenceIndex))
+  return FString::Printf(TEXT("%c 篇 · 第 %d/%d 幕 · 第 %d/%d 句\n%s · Enter 下一句 · 注视高亮词查义"),
+   TCHAR('A'+ArticleRoute.GetSectionIndex()),SceneIndex+1,Scenes.Num(),SentenceIndex+1,Sentences.Num(),
+   NarrationDuration>0?TEXT("跟读英文 · R 重听"):TEXT("试着读出英文"));
+ return TEXT("");
+}
+void UWordQuestMemoryDirector::ReplayCurrentSentence()
+{
+ if(!bDirectoryOpen&&!bExerciseSuspended&&!IsExerciseOpen()&&!bTransition&&!bTravelRequested&&
+    !bCompleted&&!bNarrationPausedForNpc&&Error.IsEmpty()&&Sentences.IsValidIndex(SentenceIndex))
+  DisplaySentence();
+}
+void UWordQuestMemoryDirector::Advance(){if(bExerciseSuspended){SetExerciseOpen(true);return;}if(bTransition||bCompleted||bSceneInteractionPending||(bSceneInteractionDone&&!bSceneInteractionAcknowledged)||!Error.IsEmpty()||UGameplayStatics::IsGamePaused(this))return;++SentenceIndex;DisplaySentence();}
 void UWordQuestMemoryDirector::FinishScene()
 {
+ if(!SceneInteractionKits.IsEmpty()&&!bSceneInteractionDone)
+ {
+  bSceneInteractionPending=true;
+  CurrentSentence.Reset();
+  MatchWords(CurrentSentence);
+  SetMessage(SceneInteractionPrompt);
+  return;
+ }
  if(ExerciseReferences.IsValidIndex(ExerciseIndex))
  {if(!OpenExercise(ExerciseReferences[ExerciseIndex])){Error=TEXT("Exercise unavailable: ")+ExerciseReferences[ExerciseIndex];SetMessage(Error);}return;}
  BeginTransition();
 }
+void UWordQuestMemoryDirector::CompleteArticle()
+{
+ bCompleted=true;
+ CurrentSentence.Reset();
+ MatchWords(CurrentSentence);
+ if(auto* Instance=GetWorld()->GetGameInstance())
+  if(auto* Session=Instance->GetSubsystem<UWordQuestTextbookSession>())
+   Session->CompleteArticle(Unit,ArticleRoute.GetSectionIndex());
+ if(UI) UI->SetCompleteness(1);
+ SetMessage(CanReturnTo2090()?TEXT("第一单元 · 回忆完整"):TEXT("篇章回忆已恢复"));
+}
+bool UWordQuestMemoryDirector::CanReturnTo2090() const
+{
+ if(Unit!=1||!bCompleted) return false;
+ const auto* Instance=GetWorld()->GetGameInstance();
+ const auto* Session=Instance?Instance->GetSubsystem<UWordQuestTextbookSession>():nullptr;
+ return Session&&Session->IsUnitComplete(Unit);
+}
+void UWordQuestMemoryDirector::ContinueFromCompletion()
+{
+ if(CanReturnTo2090())
+ {
+  HandleWorldAction(FWordQuestArticleRoute::ReturnTo2090Action);
+  return;
+ }
+ const auto Next=ArticleRoute.Next();
+ if(Next.IsAvailable()) HandleWorldAction(Next.GetDirectoryAction());
+ else ToggleDirectory();
+}
 void UWordQuestMemoryDirector::BeginTransition()
 {
- if(SceneIndex+1>=Scenes.Num()){bCompleted=true;if(UI)UI->SetCompleteness(1);SetMessage(TEXT("Memory restored."));return;}
+ if(SceneIndex+1>=Scenes.Num()){CompleteArticle();return;}
+ if(bTransition) FinishTransition();
  bTransition=true;bTransitionCut=false;TransitionClock=0;
+ if(UI) UI->SetExercisePresentation(false,false);
  ClearWorldFragments(true);
  auto* PC=UGameplayStatics::GetPlayerController(this,0);if(PC&&PC->PlayerCameraManager)
  {
@@ -382,16 +706,33 @@ bool UWordQuestMemoryDirector::OpenExercise(const FString& Reference)
  for(auto Value:Exercises)
  {
   auto Exercise=Value->AsObject();if(Field(Exercise,TEXT("id"))!=Id)continue;
-  if(!UI->ShowExercise(Exercise,First,Last))return false;
-  UGameplayStatics::SetGamePaused(this,true);if(Grade){Grade->Settings.bOverride_ColorSaturation=true;Grade->Settings.ColorSaturation=FVector4(.12,.12,.12,1);}return true;
+  Narration.Stop();
+  NarrationDuration=0;
+  if(!UI||!UI->ShowExercise(Exercise,First,Last))return false;
+  MatchWords(FString());
+  SetExerciseOpen(true);
+  return true;
  }
  return false;
 }
 void UWordQuestMemoryDirector::ExerciseCompleted()
 {
- UGameplayStatics::SetGamePaused(this,false);if(Grade)Grade->Settings.ColorSaturation=FVector4(1,1,1,1);bEditingWorldText=false;ExerciseIndex++;FinishScene();
+ if(UI) UI->SetExercisePresentation(false,false);
+ bExerciseSuspended=false;
+ UGameplayStatics::SetGamePaused(this,false);
+ SetLearningInputMode(false);
+ if(Grade) Grade->Settings.bOverride_ColorSaturation=false;
+ bEditingWorldText=false;
+ if(bPreReadingExercise)
+ {
+  bPreReadingExercise=false;
+  DisplaySentence();
+  return;
+ }
+ ++ExerciseIndex;
+ FinishScene();
 }
-void UWordQuestMemoryDirector::SetChineseEnabled(bool Enabled){bChinese=Enabled;if(UI&&!UI->IsExercise())DisplaySentence();}
+void UWordQuestMemoryDirector::SetChineseEnabled(bool Enabled){bChinese=Enabled;if(UI&&!UI->IsExercise()&&Error.IsEmpty()&&!bCompleted)DisplaySentence();}
 void UWordQuestMemoryDirector::SetMessage(const FString& Message){if(UI)UI->ShowMemory(TEXT("MEMORY RECALL"),Message,TEXT(""),TEXT(""));}
 FString UWordQuestMemoryDirector::GetPlaybackState()const
 {
@@ -461,6 +802,7 @@ void UWordQuestMemoryDirector::ProbeSetHolding(bool bHolding){bProbeHolding=bHol
 bool UWordQuestMemoryDirector::SkipTransition(){if(!bTransition)return false;TransitionClock=3;return true;}
 bool UWordQuestMemoryDirector::RunExerciseProbe(const FString& Kind)
 {
+ if(Kind.IsEmpty()) return IsExerciseOpen()&&UI->ProbeAnswer();
  for(auto Value:Exercises){auto Exercise=Value->AsObject();if(Field(Exercise,TEXT("kind"))==Kind&&UI->ShowExercise(Exercise,Kind==TEXT("banked_cloze")?0:1)){UGameplayStatics::SetGamePaused(this,true);return UI->ProbeAnswer();}}return false;
 }
 FString UWordQuestMemoryDirector::GetExerciseResult()const{return UI?UI->Result():TEXT("No UI");}
@@ -510,64 +852,129 @@ void UWordQuestMemoryDirector::ClearWorldFragments(bool Dissolve)
   }
  }
  else for(auto A:Fragments)if(A)A->Destroy();
- Fragments.Reset();FocusedFragment=0;
+ Fragments.Reset();
+ FocusedFragment=0;
+ if(bEditingWorldText&&FSlateApplication::IsInitialized())
+  FSlateApplication::Get().SetAllUserFocusToGameViewport();
+ bEditingWorldText=false;
 }
 void UWordQuestMemoryDirector::RebuildWorldFragments()
 {
  if(!UI||bDirectoryOpen)return;
+ const bool bExercise=UI->IsExercise();
+ UI->SetExercisePresentation(IsExerciseOpen(),!bExercise&&!bTransition);
  auto* PC=UGameplayStatics::GetPlayerController(this,0);if(!PC||!PC->PlayerCameraManager)return;
- ClearWorldFragments(true);
- const FVector Eye=(!UI->IsExercise()&&!AnchorEye.IsZero())?AnchorEye:(PC->GetPawn()?PC->GetPawn()->GetPawnViewLocation():PC->PlayerCameraManager->GetCameraLocation());const FRotator View=(!UI->IsExercise()&&!AnchorEye.IsZero())?AnchorView:(PC->GetPawn()?PC->GetControlRotation():PC->PlayerCameraManager->GetCameraRotation());const FVector Forward=View.Vector(),Right=FRotationMatrix(View).GetUnitAxis(EAxis::Y),Up=FRotationMatrix(View).GetUnitAxis(EAxis::Z);
- FVector Anchor=Eye+Forward*(UI->IsExercise()?240.f:285.f);
- auto Elements=UI->WorldElements();
- if(!UI->IsExercise())
+ ClearWorldFragments(!bExercise);
+ if(bExercise) return;
+ FVector Eye;
+ FRotator View;
+ if(PC->GetPawn())
  {
-  for(auto& Element:Elements)
-   if(Element.Text==CurrentSentence){Element.Highlights=CurrentHighlightForms;Element.HighlightWords=CurrentHighlightWords;break;}
+  Eye=PC->GetPawn()->GetPawnViewLocation();
+  View=PC->GetControlRotation();
  }
- if(!UI->IsExercise()&&Scenes.IsValidIndex(SceneIndex))
+ else
  {
-  const FName Set(*(TEXT("set:")+Field(Scenes[SceneIndex]->AsObject(),TEXT("id"))));
-  for(TActorIterator<AActor> It(GetWorld());It;++It)
-  {
-   if(!It->ActorHasTag(Set)||It->IsHidden())continue;
-   for(FName Tag:It->Tags)
-   {
-    FString Role=Tag.ToString();if(Role.RemoveFromStart(TEXT("actor:"))&&CurrentSentence.Contains(Role,ESearchCase::IgnoreCase))
-    {Anchor=It->GetActorLocation()+FVector(0,0,145)+Right*65;break;}
-    FString Word=Tag.ToString();if(Word.RemoveFromStart(TEXT("word:"))&&CurrentSentence.Contains(Word,ESearchCase::IgnoreCase))
-    {FVector Origin,Extent;It->GetActorBounds(false,Origin,Extent);Anchor=Origin+FVector(0,0,FMath::Min(Extent.Z,70.)+32)+Right*38;break;}
-   }
-  }
-  int32 Row=0;
-  for(const auto& Element:Elements)
-  {
-   FVector Location=Anchor-Up*(Row++*30+22);auto* A=GetWorld()->SpawnActor<AWordQuestMemoryFragment>(Location,(Eye-Location).Rotation());
-   A->Setup(UI,Element,false,FVector2D(1100,FMath::Clamp(140.f+Element.Text.Len()*1.3f,180.f,520.f)));A->Tags.Add(TEXT("memory_sentence"));Fragments.Add(A);
-  }
+  PC->GetPlayerViewPoint(Eye,View);
+ }
+ const FVector Forward=View.Vector(),Right=FRotationMatrix(View).GetUnitAxis(EAxis::Y),Up=FRotationMatrix(View).GetUnitAxis(EAxis::Z);
+ const float PanelDistance=bCompleted?155.f:285.f;
+ FVector Anchor=Eye+Forward*PanelDistance;
+ if(bSceneInteractionPending)
+ {
+  BuildSceneInteraction(Eye);
   return;
  }
- FString Question;TArray<FWordQuestMemoryElement> Actions;
- for(const auto& Element:Elements)
+ auto Elements=UI->WorldElements();
+ if(bAwaitingSceneAdvance&&!UI->IsExercise()&&!bCompleted&&Error.IsEmpty())
+  Elements.Add({TEXT("继续 · Enter"),-1,20,false});
+ if(bSceneInteractionDone&&!bSceneInteractionAcknowledged)
+  Elements.Add({TEXT("继续回忆"),FWordQuestArticleRoute::AcknowledgeSceneAction,22,false});
+ if(!TravelMessage.IsEmpty()) Elements.Insert({TravelMessage,MIN_int32,22,false},0);
+ if(bCompleted)
  {
-  if(Element.Action==MIN_int32&&!Element.bInput)
+  const auto Next=ArticleRoute.Next();
+  if(CanReturnTo2090()) Elements.Add({TEXT("返回 2090"),FWordQuestArticleRoute::ReturnTo2090Action,23,false});
+  else if(Next.IsAvailable()) Elements.Add({TEXT("继续 · ")+Next.GetLabel(),Next.GetDirectoryAction(),23,false});
+  Elements.Add({TEXT("Textbook directory"),FWordQuestArticleRoute::OpenDirectoryAction,22,false});
+ }
+ else if(!Error.IsEmpty())
+ {
+  Elements.Add({TEXT("教材目录"),FWordQuestArticleRoute::OpenDirectoryAction,22,false});
+ }
+
+ const auto* Actors=ActorsBySet.Find(ActiveSet);
+ if(!bCompleted&&Error.IsEmpty()&&Actors)
+ {
+  for(const auto& ActorRef:*Actors)
   {
-   if(Element.Text.Contains(TEXT(" / "))&&Element.Text.Len()<12)continue;
-   if(!Question.IsEmpty())Question+=TEXT("\n\n");Question+=Element.Text;
+   const AActor* Actor=ActorRef.Get();
+   if(!Actor||Actor->IsHidden()) continue;
+   for(const FName Tag:Actor->Tags)
+   {
+    FString Role=Tag.ToString();
+    if(Role.RemoveFromStart(TEXT("actor:"))&&CurrentSentence.Contains(Role,ESearchCase::IgnoreCase))
+    {
+     Anchor=Actor->GetActorLocation()+FVector(0,0,145)+Right*65;
+     break;
+    }
+    FString Word=Tag.ToString();
+    if(Word.RemoveFromStart(TEXT("word:"))&&CurrentSentence.Contains(Word,ESearchCase::IgnoreCase))
+    {
+     FVector Origin,Extent;
+     Actor->GetActorBounds(false,Origin,Extent);
+     Anchor=Origin+FVector(0,0,FMath::Min(Extent.Z,70.)+32)+Right*38;
+     break;
+    }
+   }
   }
-  else Actions.Add(Element);
  }
- if(!Question.IsEmpty())
+ int32 Row=0;
+ for(auto& Element:Elements)
  {
-  const FVector Location=Anchor+Up*65;auto* A=GetWorld()->SpawnActor<AWordQuestMemoryFragment>(Location,(Eye-Location).Rotation());A->Setup(UI,{Question,MIN_int32,20,false},true,FVector2D(1700,FMath::Clamp(180.f+Question.Len()*.48f,280.f,760.f)));A->Tags.Add(TEXT("memory_question"));Fragments.Add(A);
+  const bool bSourceSentence=!CurrentSentence.IsEmpty()&&Element.Text==CurrentSentence;
+  if(bSourceSentence)
+  {
+   if(CurrentHighlightForms.IsEmpty()) continue;
+   Element.Text=FString::Join(CurrentHighlightForms,TEXT("   "));
+   Element.Highlights=CurrentHighlightForms;
+   Element.HighlightWords=CurrentHighlightWords;
+  }
+  const FVector Location=Anchor-Up*(Row++*30+22);
+  if(auto* Fragment=GetWorld()->SpawnActor<AWordQuestMemoryFragment>(Location,(Eye-Location).Rotation()))
+  {
+   Fragment->Setup(UI,Element,false,FVector2D(1100,FMath::Clamp(140.f+Element.Text.Len()*1.3f,180.f,520.f)));
+   if(bSourceSentence) Fragment->Tags.Add(TEXT("memory_sentence"));
+   Fragments.Add(Fragment);
+  }
  }
- const int32 Columns=Actions.Num()>8?3:2;
- for(int32 I=0;I<Actions.Num();I++)
+}
+
+void UWordQuestMemoryDirector::BuildSceneInteraction(const FVector& Eye)
+{
+ const auto* Actors=ActorsBySet.Find(ActiveSet);
+ if(!Actors) return;
+ TSet<FName> BuiltKits;
+ for(const auto& Ref:*Actors)
  {
-  const int32 Col=I%Columns,Row=I/Columns;const float X=(Col-(Columns-1)*.5f)*83.f;
-  FVector Location=Anchor+Right*X+Up*(-8-Row*22.f)+Forward*((I%3)-1)*4.f;
-  auto* A=GetWorld()->SpawnActor<AWordQuestMemoryFragment>(Location,(Eye-Location).Rotation());
-  A->Setup(UI,Actions[I],true,FVector2D(1000,240));A->Tags.Add(Actions[I].bInput?TEXT("memory_world_input"):TEXT("memory_choice_fragment"));Fragments.Add(A);
+  auto* Prop=Ref.Get();
+  if(!Prop||Prop->IsHidden()) continue;
+  const FName* Kit=SceneInteractionKits.FindByPredicate([Prop](FName Candidate){return Prop->ActorHasTag(Candidate);});
+  if(!Kit||BuiltKits.Contains(*Kit)) continue;
+  FVector Center, Bounds;
+  Prop->GetActorBounds(false,Center,Bounds);
+  const FVector TowardPlayer=(Eye-Center).GetSafeNormal2D();
+  const double SurfaceOffset=FMath::Abs(TowardPlayer.X)*Bounds.X+FMath::Abs(TowardPlayer.Y)*Bounds.Y;
+  const FVector Label=Center+TowardPlayer*(SurfaceOffset+8)+FVector(0,0,Bounds.Z+18);
+  if(auto* Fragment=GetWorld()->SpawnActor<AWordQuestMemoryFragment>(Label,(Eye-Label).Rotation()))
+  {
+   const FString Prompt=SceneInteractionKits.Num()==1?SceneInteractionPrompt
+    : (*Kit==FName(TEXT("kit:car"))?TEXT("手机叫车"):TEXT("扫码解锁单车"));
+   Fragment->Setup(UI,{Prompt,FWordQuestArticleRoute::SceneInteractionAction,24,false},false,FVector2D(760,150));
+   Fragment->Tags.Add(TEXT("memory_scene_interaction"));
+   Fragments.Add(Fragment);
+   BuiltKits.Add(*Kit);
+  }
  }
 }
 void UWordQuestMemoryDirector::ReloadCurrentHighlights()
@@ -658,38 +1065,68 @@ void UWordQuestMemoryDirector::TickWorldInteraction(float Real)
 {
  auto* PC=UGameplayStatics::GetPlayerController(this,0);if(!PC||!PC->PlayerCameraManager)return;
  if(PC->WasInputKeyJustPressed(EKeys::P)||PC->WasInputKeyJustPressed(EKeys::Gamepad_Special_Right)){ToggleDirectory();return;}
- if(bTransition&&(PC->WasInputKeyJustPressed(EKeys::SpaceBar)||PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom))){HandleWorldAction(-30);return;}
+ if(bTransition)
+ {
+  if(PC->WasInputKeyJustPressed(EKeys::SpaceBar)||PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom))
+   SkipTransition();
+  return;
+ }
+ const bool bExercise=IsExerciseOpen();
+ if(PC->WasInputKeyJustPressed(EKeys::Escape)||PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Right))
+ {
+  if(bDirectoryOpen){ToggleDirectory();return;}
+  if(bExercise){SetExerciseOpen(false);return;}
+ }
+ if(bExercise) return;
+ const bool bModal=bDirectoryOpen;
+ if(!bModal&&PC->WasInputKeyJustPressed(EKeys::R))
+ {
+  ReplayCurrentSentence();
+  return;
+ }
+ const bool bGamepadConfirm=PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom);
+ const bool bEnter=PC->WasInputKeyJustPressed(EKeys::Enter);
+ if(!bModal&&!bSceneInteractionPending&&(bEnter||(!bCompleted&&Error.IsEmpty()&&bGamepadConfirm)))
+ {
+  if(bCompleted) ContinueFromCompletion();
+  else if(bSceneInteractionDone&&!bSceneInteractionAcknowledged) HandleWorldAction(FWordQuestArticleRoute::AcknowledgeSceneAction);
+  else if(Error.IsEmpty()) Advance();
+  else ToggleDirectory();
+  return;
+ }
  FVector Start=PC->PlayerCameraManager->GetCameraLocation(),Direction=PC->PlayerCameraManager->GetCameraRotation().Vector();
  float TouchX=0,TouchY=0;bool TouchDown=false;PC->GetInputTouchState(ETouchIndex::Touch1,TouchX,TouchY,TouchDown);
  if(TouchDown)
  {
-  const FVector2D Position(TouchX,TouchY);if(!bTouchWasDown)TouchOrigin=Position;
-  if(bTouchWasDown&&FVector2D::Distance(Position,TouchOrigin)>12&&!UGameplayStatics::IsGamePaused(this)){const FVector2D Drag=Position-LastTouchPosition;FRotator Rotation=PC->GetControlRotation();Rotation.Yaw+=Drag.X*.12f;Rotation.Pitch=FMath::ClampAngle(Rotation.Pitch-Drag.Y*.12f,-75,75);PC->SetControlRotation(Rotation);}
-  LastTouchPosition=Position;PC->DeprojectScreenPositionToWorld(TouchX,TouchY,Start,Direction);
+  PC->DeprojectScreenPositionToWorld(TouchX,TouchY,Start,Direction);
+ }
+ else if(bModal)
+ {
+  float MouseX=0,MouseY=0;
+  if(PC->GetMousePosition(MouseX,MouseY)) PC->DeprojectScreenPositionToWorld(MouseX,MouseY,Start,Direction);
  }
  FHitResult Hit;FCollisionQueryParams Query(SCENE_QUERY_STAT(MemoryGaze),true);if(PC->GetPawn())Query.AddIgnoredActor(PC->GetPawn());GetWorld()->LineTraceSingleByChannel(Hit,Start,Start+Direction*1500,ECC_Visibility,Query);
- if(WorldPointer)WorldPointer->SetCustomHitResult(Hit);
  auto* Fragment=Cast<AWordQuestMemoryFragment>(Hit.GetActor());
- const bool Press=PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)||(TouchDown&&!bTouchWasDown)||PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom);
+ const bool Press=PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)||(TouchDown&&!bTouchWasDown)||bGamepadConfirm
+  ||(bEnter&&bSceneInteractionPending&&Fragment&&Fragment->ActorHasTag(TEXT("memory_scene_interaction")));
  if(Fragment&&Fragment->ActorHasTag(TEXT("memory_sentence")))ReadingGaze+=Real;else ReadingGaze=FMath::Max(0.f,ReadingGaze-Real*.5f);
  if(PC->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Right)||PC->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Down))FocusedFragment=(FocusedFragment+1)%FMath::Max(1,Fragments.Num());
  if(PC->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Left)||PC->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Up))FocusedFragment=(FocusedFragment+FMath::Max(1,Fragments.Num())-1)%FMath::Max(1,Fragments.Num());
- if(PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom)&&Fragments.IsValidIndex(FocusedFragment))Fragment=Fragments[FocusedFragment];
+ if(bGamepadConfirm&&Fragments.IsValidIndex(FocusedFragment))Fragment=Fragments[FocusedFragment];
  if(Press&&Fragment)
  {
-  bEditingWorldText=Fragment->IsInput();
-  if(bEditingWorldText){if(WorldPointer){WorldPointer->PressPointerKey(EKeys::LeftMouseButton);WorldPointer->ReleasePointerKey(EKeys::LeftMouseButton);WorldPointer->SetFocus(Fragment->GetInputWidget());}Fragment->FocusInput();}
-  else if(Fragment->GetAction()!=MIN_int32)UI->HandleAction(Fragment->GetAction());
+  if(Fragment->IsInput())
+  {
+   bEditingWorldText=true;
+   Fragment->FocusInput();
+  }
+  else if(Fragment->GetAction()!=MIN_int32) UI->HandleAction(Fragment->GetAction());
+  if(bTravelRequested||bDirectoryOpen){bTouchWasDown=TouchDown;return;}
  }
- if(bEditingWorldText&&WorldPointer)
+ if(bDirectoryOpen||IsExerciseOpen()||bCompleted||!Error.IsEmpty())
  {
-  const bool Upper=PC->IsInputKeyDown(EKeys::LeftShift)||PC->IsInputKeyDown(EKeys::RightShift);
-  for(TCHAR C='A';C<='Z';C++)if(PC->WasInputKeyJustPressed(FKey(FName(*FString::Chr(C)))))WorldPointer->SendKeyChar(FString::Chr(Upper?C:FChar::ToLower(C)));
-  for(TCHAR C='0';C<='9';C++)if(PC->WasInputKeyJustPressed(FKey(FName(*FString::Chr(C)))))WorldPointer->SendKeyChar(FString::Chr(C));
-  if(PC->WasInputKeyJustPressed(EKeys::SpaceBar))WorldPointer->SendKeyChar(TEXT(" "));
-  if(PC->WasInputKeyJustPressed(EKeys::Period))WorldPointer->SendKeyChar(TEXT("."));if(PC->WasInputKeyJustPressed(EKeys::Comma))WorldPointer->SendKeyChar(TEXT(","));if(PC->WasInputKeyJustPressed(EKeys::Apostrophe))WorldPointer->SendKeyChar(TEXT("'"));
-  if(PC->WasInputKeyJustPressed(EKeys::BackSpace))WorldPointer->PressAndReleaseKey(EKeys::BackSpace);
-  if(PC->WasInputKeyJustPressed(EKeys::Enter)){bEditingWorldText=false;UI->HandleAction(-2);}
+  bTouchWasDown=TouchDown;
+  return;
  }
  AActor* Target=Hit.GetActor();FString Word;
  if(bProbeGazeOverride){Target=GazeActor.Get();Word=GazeWord;}
@@ -723,21 +1160,150 @@ void UWordQuestMemoryDirector::TickWorldInteraction(float Real)
  if(WordPulse>0){WordPulse=FMath::Max(0.f,WordPulse-Real);if(WordFragment)WordFragment->SetActorScale3D(FVector(1+.05f*FMath::Sin(WordPulse/.55f*PI)));}
  bTouchWasDown=TouchDown;
 }
+bool UWordQuestMemoryDirector::IsExerciseOpen() const
+{
+ return UI&&UI->IsExercise()&&!bExerciseSuspended;
+}
+void UWordQuestMemoryDirector::SetExerciseOpen(bool bOpen)
+{
+ if(!UI||!UI->IsExercise()||bDirectoryOpen) return;
+ bExerciseSuspended=!bOpen;
+ UGameplayStatics::SetGamePaused(this,bOpen);
+ SetLearningInputMode(bOpen);
+ if(Grade)
+ {
+  Grade->Settings.bOverride_ColorSaturation=bOpen;
+  Grade->Settings.ColorSaturation=FVector4(.12,.12,.12,1);
+ }
+ RebuildWorldFragments();
+ UE_LOG(LogTemp,Display,TEXT("练习状态：%s"),bOpen?TEXT("作答中，Esc 可暂离"):TEXT("已暂离，Enter 继续原题"));
+}
+void UWordQuestMemoryDirector::SetLearningInputMode(bool bUseCursor)
+{
+ auto* PC=UGameplayStatics::GetPlayerController(this,0);
+ if(!PC) return;
+ PC->bShowMouseCursor=bUseCursor;
+ if(bUseCursor)
+ {
+  FInputModeGameAndUI Mode;
+  Mode.SetHideCursorDuringCapture(false);
+  Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+  PC->SetInputMode(Mode);
+ }
+ else
+ {
+  FInputModeGameOnly Mode;
+  Mode.SetConsumeCaptureMouseDown(false);
+  PC->SetInputMode(Mode);
+ }
+}
 void UWordQuestMemoryDirector::ToggleDirectory()
 {
+ if(bTransition||bTravelRequested) return;
+ auto* PC=UGameplayStatics::GetPlayerController(this,0);
+ if(!PC||!PC->PlayerCameraManager) return;
+ bEditingWorldText=false;
  bDirectoryOpen=!bDirectoryOpen;
- if(!bDirectoryOpen){UGameplayStatics::SetGamePaused(this,UI&&UI->IsExercise());RebuildWorldFragments();return;}
- UGameplayStatics::SetGamePaused(this,true);ClearWorldFragments(true);
- auto* PC=UGameplayStatics::GetPlayerController(this,0);if(!PC||!PC->PlayerCameraManager)return;
+ Narration.SetPaused(bDirectoryOpen);
+ TravelMessage.Reset();
+ const bool bLearningOverlay=bDirectoryOpen||IsExerciseOpen();
+ UGameplayStatics::SetGamePaused(this,bLearningOverlay);
+ SetLearningInputMode(bLearningOverlay);
+ if(!bDirectoryOpen){RebuildWorldFragments();return;}
+ RebuildDirectory();
+}
+void UWordQuestMemoryDirector::RebuildDirectory()
+{
+ if(UI) UI->SetExercisePresentation(false,false);
+ auto* PC=UGameplayStatics::GetPlayerController(this,0);
+ if(!PC||!PC->PlayerCameraManager) return;
+ const int32 Selection=FocusedFragment;
+ ClearWorldFragments(false);
  const FVector Eye=PC->PlayerCameraManager->GetCameraLocation();const FRotator View=PC->PlayerCameraManager->GetCameraRotation();const FVector Right=FRotationMatrix(View).GetUnitAxis(EAxis::Y),Up=FRotationMatrix(View).GetUnitAxis(EAxis::Z),Center=Eye+View.Vector()*240;
- for(int32 U=1;U<=6;U++)for(int32 Article=0;Article<3;Article++)
+ for(int32 Index=0;Index<FWordQuestArticleRoute::ArticleCount;++Index)
  {
-  const int32 Index=(U-1)*3+Article;const FVector Position=Center+Right*((Article-1)*85.f)+Up*(75-(U-1)*26.f);auto* A=GetWorld()->SpawnActor<AWordQuestMemoryFragment>(Position,(Eye-Position).Rotation());A->Setup(UI,{FString::Printf(TEXT("Unit %02d / Text %c"),U,TCHAR('A'+Article)),10000+Index,22,false},false,FVector2D(1000,200));Fragments.Add(A);
+  const FWordQuestArticleRoute Route(Index);
+  const bool bAvailable=Route.IsAvailable();
+  const FVector Position=Center+Right*((Route.GetSectionIndex()-1)*85.f)+Up*(75-(Route.GetUnit()-1)*26.f);
+  if(auto* Fragment=GetWorld()->SpawnActor<AWordQuestMemoryFragment>(Position,(Eye-Position).Rotation()))
+  {
+   const FString Label=bAvailable?Route.GetLabel():Route.GetLabel()+TEXT(" / Map pending");
+   const int32 Action=bAvailable?Route.GetDirectoryAction():MIN_int32;
+   Fragment->Setup(UI,{Label,Action,22,false},false,FVector2D(1000,200));
+   Fragments.Add(Fragment);
+  }
+ }
+ if(Fragments.IsValidIndex(Selection)) FocusedFragment=Selection;
+ if(!TravelMessage.IsEmpty())
+ {
+  const FVector Position=Center-Up*90.f;
+  if(auto* Fragment=GetWorld()->SpawnActor<AWordQuestMemoryFragment>(Position,(Eye-Position).Rotation()))
+  {
+   Fragment->Setup(UI,{TravelMessage,MIN_int32,22,false},false,FVector2D(1350,200));
+   Fragments.Add(Fragment);
+  }
+ }
+}
+void UWordQuestMemoryDirector::HandleTravelFailure(UWorld* FailedWorld, ETravelFailure::Type FailureType, const FString& Reason)
+{
+ if(bTravelRequested&&FailedWorld&&FailedWorld==GetWorld()&&FailureType==ETravelFailure::ClientTravelFailure)
+  RestoreArticleNavigation(Reason);
+}
+void UWordQuestMemoryDirector::RestoreArticleNavigation(const FString& Reason)
+{
+ bTravelRequested=false;
+ TravelMessage=TEXT("篇章无法加载，请重试或选择其他篇章。");
+ UE_LOG(LogTemp,Error,TEXT("教材篇章跳转失败：%s"),*Reason);
+ if(bDirectoryOpen)
+ {
+  UGameplayStatics::SetGamePaused(this,true);
+  RebuildDirectory();
+ }
+ else
+ {
+  RebuildWorldFragments();
  }
 }
 void UWordQuestMemoryDirector::HandleWorldAction(int32 Action)
 {
+ if(!UI||bTravelRequested) return;
+ if(Action==FWordQuestArticleRoute::SuspendExerciseAction&&IsExerciseOpen()&&!bDirectoryOpen)
+ {
+  SetExerciseOpen(false);
+  return;
+ }
+ if(Action==FWordQuestArticleRoute::SceneInteractionAction&&bSceneInteractionPending&&!bDirectoryOpen)
+ {
+  bSceneInteractionPending=false;
+  bSceneInteractionDone=true;
+  SetMessage(SceneInteractionResult);
+  return;
+ }
+ if(Action==FWordQuestArticleRoute::AcknowledgeSceneAction&&bSceneInteractionDone&&!bSceneInteractionAcknowledged&&!bDirectoryOpen)
+ {
+  bSceneInteractionAcknowledged=true;
+  FinishScene();
+  return;
+ }
+ if(Action==FWordQuestArticleRoute::ReturnTo2090Action&&CanReturnTo2090()&&!bTravelRequested&&!bDirectoryOpen)
+ {
+  if(!FPackageName::DoesPackageExist(FWordQuestArticleRoute::OpeningMap))
+  {
+   RestoreArticleNavigation(TEXT("2090 公寓地图不可用"));
+   return;
+  }
+  bTravelRequested=true;
+  UGameplayStatics::OpenLevel(this,FName(FWordQuestArticleRoute::OpeningMap),true,FWordQuestArticleRoute::EpilogueOption);
+  return;
+ }
  if(Action==-30&&bTransition){TransitionClock=3;return;}
- if(Action==-40){ToggleDirectory();return;}
- if(Action>=10000&&Action<10018){const int32 Index=Action-10000;UGameplayStatics::SetGamePaused(this,false);UGameplayStatics::OpenLevel(this,FName(*FString::Printf(TEXT("L_U%02d_%c"),Index/3+1,TCHAR('A'+Index%3))));}
+ if(Action==FWordQuestArticleRoute::OpenDirectoryAction){ToggleDirectory();return;}
+ if(Action<FWordQuestArticleRoute::DirectoryActionBase||bTravelRequested||bTransition) return;
+ const FWordQuestArticleRoute Route(Action-FWordQuestArticleRoute::DirectoryActionBase);
+ if(!bDirectoryOpen&&(!bCompleted||Action!=ArticleRoute.Next().GetDirectoryAction())) return;
+ if(!Route.IsValid()) return;
+ TravelMessage.Reset();
+ bTravelRequested=true;
+ if(!Route.Open(this))
+  RestoreArticleNavigation(FString::Printf(TEXT("地图不可用 %s"),*Route.GetPackageName()));
 }

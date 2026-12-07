@@ -79,7 +79,7 @@ bool UWordQuestRenderDiagnostics::InjectNavigationKey(UObject* Context,FName Nam
 #if WITH_EDITOR
  auto* PC=UGameplayStatics::GetPlayerController(Context,0);if(!PC)return false;
  const FString Key=Name.ToString();const bool Axis=Key==TEXT("MouseX")||Key==TEXT("MouseY");
- if(!Axis&&Key!=TEXT("W")&&Key!=TEXT("A")&&Key!=TEXT("S")&&Key!=TEXT("D")&&Key!=TEXT("C")&&Key!=TEXT("LeftControl"))return false;
+ if(!Axis&&Key!=TEXT("W")&&Key!=TEXT("A")&&Key!=TEXT("S")&&Key!=TEXT("D")&&Key!=TEXT("C")&&Key!=TEXT("LeftControl")&&Key!=TEXT("Escape")&&Key!=TEXT("Enter")&&Key!=TEXT("P"))return false;
  PC->InputKey(FInputKeyParams(FKey(Name),Axis?IE_Axis:(Pressed?IE_Pressed:IE_Released),double(Amount)));return true;
 #else
  return false;

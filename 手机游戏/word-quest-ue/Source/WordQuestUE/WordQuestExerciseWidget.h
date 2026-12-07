@@ -8,6 +8,7 @@
 class UWordQuestMemoryDirector;
 class UVerticalBox;
 class UEditableTextBox;
+class UBorder;
 class UTextBlock;
 class UWordQuestExerciseWidget;
 
@@ -36,27 +37,40 @@ public:
  TArray<FWordQuestMemoryElement> WorldElements() const;
  void SetWorldAnswer(const FString& Answer);
  void SetCompleteness(float Value){Completeness=FMath::Clamp(Value,0.f,1.f);InvalidateLayoutAndVolatility();}
+ void SetLearningTask(const FString& Task);
+ void SetExercisePresentation(bool bShowExercise,bool bShowCaption);
+ FString GetExerciseLearningTask() const;
  FString Result() const {return LastResult;}
  bool IsExercise() const {return bExercise;}
 protected:
+ virtual FReply NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event) override;
  virtual int32 NativePaint(const FPaintArgs&,const FGeometry&,const FSlateRect&,FSlateWindowElementList&,int32,const FWidgetStyle&,bool) const override;
 private:
  void Rebuild();
  void DrawItem();
+ UFUNCTION() void OnAnswerCommitted(const FText& Text,ETextCommit::Type Commit);
  void Submit();
  bool PersistNote(const FString& Answer);
- void AddText(const FString& Text,int32 Size=20);
+ void AddText(const FString& Text,int32 Size=20,bool bEmphasis=false);
+ UWordQuestMemoryButton* MakeButton(const FString& Text,int32 Value,bool bPrimary=false);
  void AddButton(const FString& Text,int32 Value);
  FString AnswerString() const;
  UPROPERTY() TObjectPtr<UWordQuestMemoryDirector> Director;
  UPROPERTY() TObjectPtr<UVerticalBox> Body;
+ UPROPERTY() TObjectPtr<UVerticalBox> Response;
+ UPROPERTY() TObjectPtr<class UScrollBox> ExerciseScroll;
  UPROPERTY() TObjectPtr<UEditableTextBox> Input;
  UPROPERTY() TObjectPtr<UTextBlock> Feedback;
+ UPROPERTY() TObjectPtr<UTextBlock> LearningTask;
+ UPROPERTY() TObjectPtr<UBorder> ExerciseFrame;
+ UPROPERTY() TObjectPtr<UBorder> CaptionFrame;
+ UPROPERTY() TObjectPtr<UTextBlock> ReadingCaption;
  UPROPERTY() TObjectPtr<UButton> LinkLeft;
  UPROPERTY() TObjectPtr<UButton> LinkRight;
  TSharedPtr<FJsonObject> ExerciseData;
  TArray<TSharedPtr<FJsonValue>> Items;
- int32 ItemIndex=0, LastItem=0, Selected=-1, ActiveBlank=0, LeftMatch=-1;
+ FString DisplayedLearningTask;
+ int32 FirstItem=0, ItemIndex=0, LastItem=0, Selected=-1, ActiveBlank=0, LeftMatch=-1;
  TArray<FString> Blanks, BuildTokens, ChoiceBank, TranslationLines;
  int32 TranslationLineIndex=0;
  TMap<int32,int32> Matches;

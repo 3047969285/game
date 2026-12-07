@@ -28,10 +28,7 @@ void UWordQuestMemoryNavigation::TickComponent(float Dt,ELevelTick TickType,FAct
  if(UGameplayStatics::IsGamePaused(this)){Stop(TEXT("paused"));return;}
  if(auto* Director=GetOwner()->FindComponentByClass<UWordQuestMemoryDirector>())
  {
-  const FString State=Director->GetPlaybackState();
-  if(State.Contains(TEXT("transition=1"))){Stop(TEXT("transition"));return;}
-  if(State.Contains(TEXT("world_input=1"))){Stop(TEXT("editing"));return;}
-  FString Before,Error;if(State.Split(TEXT(" error="),&Before,&Error)&&!Error.IsEmpty()){Stop(TEXT("error"));return;}
+  if(const TCHAR* Reason=Director->GetWorldInputBlockReason()){Stop(Reason);return;}
  }
  if(auto* Npc=GetOwner()->FindComponentByClass<UWordQuestNpcDirector>())
   if(Npc->IsInputActive()){Stop(TEXT("npc_input"));return;}
@@ -64,7 +61,8 @@ void UWordQuestMemoryNavigation::TickComponent(float Dt,ELevelTick TickType,FAct
  auto Dead=[](float V){return FMath::Abs(V)<.15f?0.f:FMath::Sign(V)*(FMath::Abs(V)-.15f)/.85f;};
  Move+=FVector2D(Dead(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX)),Dead(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftY)));
  float MouseX=0,MouseY=0;PC->GetInputMouseDelta(MouseX,MouseY);
- Look=FVector2D(MouseX*.12f,-MouseY*.12f);
+ // UE viewport MouseY is positive when the cursor moves up.
+ Look=FVector2D(MouseX*.12f,MouseY*.12f);
  Look+=FVector2D(Dead(PC->GetInputAnalogKeyState(EKeys::Gamepad_RightX))*100.f*Dt,-Dead(PC->GetInputAnalogKeyState(EKeys::Gamepad_RightY))*80.f*Dt);
  float X=0,Y=0,X2=0,Y2=0;bool Down=false,Down2=false;
  PC->GetInputTouchState(ETouchIndex::Touch1,X,Y,Down);PC->GetInputTouchState(ETouchIndex::Touch2,X2,Y2,Down2);

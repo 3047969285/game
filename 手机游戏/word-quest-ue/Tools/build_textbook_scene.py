@@ -33,7 +33,7 @@ def reuse_staged_people(u, scene, actors):
     for person in scene.get('people', []):
         role = person['role']
         actor = existing.get(role)
-        cid = resolve_cast(person)
+        cid = resolve_cast(person, scene['id'])
         required = ('character:' + cid, 'pose:' + person.get('pose', 'stand'))
         if not actor or not all(actor.actor_has_tag(tag) for tag in required):
             raise RuntimeError(f"现有关卡缺少匹配的角色：{scene['id']}/{role}")

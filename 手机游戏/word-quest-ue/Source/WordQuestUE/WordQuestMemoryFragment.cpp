@@ -1,4 +1,6 @@
 #include "WordQuestMemoryFragment.h"
+#include "WordQuestArticleRoute.h"
+#include "InputCoreTypes.h"
 #include "WordQuestWorldTextFont.h"
 #include "WordQuestExerciseWidget.h"
 #include "Blueprint/WidgetTree.h"
@@ -31,9 +33,11 @@ void UWordQuestMemoryFragmentWidget::Setup(UWordQuestExerciseWidget* Controller,
  Font.OutlineSettings.OutlineColor = FLinearColor(.012f,.017f,.019f,1.f);
  if(Element.bInput)
  {
-  Editor=WidgetTree->ConstructWidget<UEditableTextBox>();Editor->SetText(FText::FromString(Element.Text));Editor->SetForegroundColor(Ink);
+  Editor=WidgetTree->ConstructWidget<UEditableTextBox>();Editor->SetText(FText::FromString(Element.Text));Editor->SetForegroundColor(Ink);Editor->SetHintText(FText::FromString(TEXT("点击输入答案")));
   auto Style=Editor->GetWidgetStyle();Style.SetFont(Font);Style.BackgroundImageNormal.DrawAs=ESlateBrushDrawType::NoDrawType;Style.BackgroundImageHovered.DrawAs=ESlateBrushDrawType::NoDrawType;Style.BackgroundImageFocused.DrawAs=ESlateBrushDrawType::NoDrawType;Style.ForegroundColor=FSlateColor(Ink);Editor->SetWidgetStyle(Style);
-  Editor->OnTextChanged.AddDynamic(this,&UWordQuestMemoryFragmentWidget::Changed);Root->AddChild(Editor);
+  Editor->OnTextChanged.AddDynamic(this,&UWordQuestMemoryFragmentWidget::Changed);
+  Editor->OnTextCommitted.AddDynamic(this,&UWordQuestMemoryFragmentWidget::Commit);
+  Root->AddChild(Editor);
  }
  else if(!Element.Highlights.IsEmpty())
  {
@@ -70,12 +74,26 @@ void UWordQuestMemoryFragmentWidget::Setup(UWordQuestExerciseWidget* Controller,
   else Root->AddChild(Label);
  }
 }
+FReply UWordQuestMemoryFragmentWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event)
+{
+ if(Host&&Editor&&Event.GetKey()==EKeys::Escape)
+ {
+  Host->HandleAction(FWordQuestArticleRoute::SuspendExerciseAction);
+  return FReply::Handled();
+ }
+ return Super::NativeOnPreviewKeyDown(Geometry,Event);
+}
 void UWordQuestMemoryFragmentWidget::Press(){if(Host)Host->HandleAction(Action);}
 void UWordQuestMemoryFragmentWidget::Changed(const FText& Text){if(Host)Host->SetWorldAnswer(Text.ToString());}
+void UWordQuestMemoryFragmentWidget::Commit(const FText& Text,ETextCommit::Type Method)
+{
+ if(!Host||Method!=ETextCommit::OnEnter) return;
+ Host->SetWorldAnswer(Text.ToString());
+ Host->HandleAction(-2);
+}
 void UWordQuestMemoryFragmentWidget::SetIntensity(float Alpha){SetRenderOpacity(FMath::Clamp(Alpha,0.f,1.f));}
 void UWordQuestMemoryFragmentWidget::SetText(const FString& Text){if(Label)Label->SetText(FText::FromString(Text));}
 void UWordQuestMemoryFragmentWidget::FocusInput(){if(Editor)Editor->SetKeyboardFocus();}
-UWidget* UWordQuestMemoryFragmentWidget::GetInputWidget()const{return Editor.Get();}
 
 AWordQuestMemoryFragment::AWordQuestMemoryFragment()
 {
@@ -107,6 +125,5 @@ void AWordQuestMemoryFragment::Setup(UWordQuestExerciseWidget* Host,const FWordQ
 void AWordQuestMemoryFragment::SetIntensity(float Alpha){if(Content)Content->SetIntensity(Alpha);Glass->SetVisibility(bHasGlass&&Alpha>.05f);}
 void AWordQuestMemoryFragment::SetText(const FString& Text){if(Content)Content->SetText(Text);}
 void AWordQuestMemoryFragment::FocusInput(){if(Content)Content->FocusInput();}
-UWidget* AWordQuestMemoryFragment::GetInputWidget()const{return Content?Content->GetInputWidget():nullptr;}
 
 bool AWordQuestMemoryFragment::IsWorldSpace() const { return Surface && bWorldSpace; }

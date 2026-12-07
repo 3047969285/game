@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "GameFramework/Actor.h"
+#include "Types/SlateEnums.h"
 #include "WordQuestMemoryFragment.generated.h"
 
 class UWordQuestExerciseWidget;
@@ -30,10 +31,12 @@ public:
  void SetIntensity(float Alpha);
  void SetText(const FString& Text);
  void FocusInput();
- UWidget* GetInputWidget() const;
+protected:
+ virtual FReply NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event) override;
 private:
  UFUNCTION() void Press();
  UFUNCTION() void Changed(const FText& Text);
+ UFUNCTION() void Commit(const FText& Text,ETextCommit::Type Method);
  UPROPERTY() TObjectPtr<UWordQuestExerciseWidget> Host;
  UPROPERTY() TObjectPtr<UEditableTextBox> Editor;
  UPROPERTY() TObjectPtr<UTextBlock> Label;
@@ -51,7 +54,6 @@ public:
  void SetIntensity(float Alpha);
  void SetText(const FString& Text);
  void FocusInput();
- UWidget* GetInputWidget() const;
  int32 GetAction() const {return Action;}
  /** 验证用：该碎片是否真的挂在世界空间（World space widget）。 */
  bool IsWorldSpace() const;

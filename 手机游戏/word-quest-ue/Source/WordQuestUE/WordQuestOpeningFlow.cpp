@@ -1,4 +1,6 @@
 #include "WordQuestOpeningFlow.h"
+#include "WordQuestArticleRoute.h"
+#include "WordQuestTextbookSession.h"
 #include "WordQuestWorldTextFont.h"
 #include "Camera/CameraActor.h"
 #include "Blueprint/WidgetTree.h"
@@ -6,6 +8,8 @@
 #include "Components/TextBlock.h"
 #include "Dom/JsonObject.h"
 
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -94,7 +98,7 @@ void UWordQuestOpeningFlow::BeginPlay()
   return;
  }
  if (Cameras!=1 || Anchors!=1 || !Camera || !AnchorActor) { Fail(TEXT("opening_requires_unique_camera_and_anchor")); return; }
- if (!LoadScript()) return;
+ if (!bUnit01Epilogue && !LoadScript()) return;
  Controller=UGameplayStatics::GetPlayerController(GetWorld(),0);
  if (!Controller) { Fail(TEXT("missing_player_controller")); return; }
  // The anchor remains an authored scene prerequisite. Place its text in a readable
@@ -103,10 +107,17 @@ void UWordQuestOpeningFlow::BeginPlay()
  CameraStart=Camera->GetActorTransform();
  PreviousView=Controller->GetViewTarget(); Controller->SetViewTargetWithBlend(Camera,1.f);
  Controller->SetIgnoreMoveInput(true); Controller->SetIgnoreLookInput(true); Controller->bShowMouseCursor=true;
- Phase=TEXT("narration"); ShowLine();
+ FInputModeGameAndUI InputMode;
+ InputMode.SetHideCursorDuringCapture(false);
+ InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+ Controller->SetInputMode(InputMode);
+ if (GEngine) GEngine->OnTravelFailure().AddUObject(this, &UWordQuestOpeningFlow::HandleTravelFailure);
+ if (bUnit01Epilogue) ShowEpilogue();
+ else { Phase=TEXT("narration"); ShowLine(); }
 }
 void UWordQuestOpeningFlow::EndPlay(const EEndPlayReason::Type Reason)
 {
+ if (GEngine) GEngine->OnTravelFailure().RemoveAll(this);
  for (auto Text : Texts) if (IsValid(Text)) Text->Destroy();
  if (Controller) { Controller->SetIgnoreMoveInput(false); Controller->SetIgnoreLookInput(false); if (PreviousView) Controller->SetViewTarget(PreviousView); }
  Super::EndPlay(Reason);
@@ -139,18 +150,31 @@ void UWordQuestOpeningFlow::SetText(int32 Index, const FString& Value, const FVe
 void UWordQuestOpeningFlow::ShowLine()
 {
  Elapsed=0; const auto& Entry=Lines[Line];
- SetText(0,Entry->GetStringField(TEXT("text"))+TEXT("\n")+Entry->GetStringField(TEXT("zh")),Anchor);
- if (Entry->GetStringField(TEXT("kind"))==TEXT("choice"))
+ const bool bChoice=Entry->GetStringField(TEXT("kind"))==TEXT("choice");
+ const TCHAR* Task=bChoice?TEXT("点击回忆选项，进入第一单元"):TEXT("Enter 继续 · Esc 跳到第一单元");
+ SetText(0,Entry->GetStringField(TEXT("text"))+TEXT("\n")+Entry->GetStringField(TEXT("zh"))+TEXT("\n")+Task,Anchor);
+ if (bChoice)
  {
   Phase=TEXT("waiting"); const auto Options=Entry->GetArrayField(TEXT("options"));
   for (int32 I=0; I<2; ++I) SetText(I+1,Options[I]->AsObject()->GetStringField(TEXT("label")),Anchor+Camera->GetActorRightVector()*(I==0?-24.f:24.f)-Camera->GetActorUpVector()*26.f);
  }
  UE_LOG(LogTemp,Display,TEXT("开场流程状态：%s"),*GetOpeningState());
 }
+void UWordQuestOpeningFlow::ShowEpilogue()
+{
+ Phase=TEXT("unit01_epilogue");
+ SetText(0,TEXT("2090 · 第一单元\n一天不用手机。留一次面对面的谈话，记下你有什么发现。"),Anchor);
+ SetText(1,TEXT("重温第一单元"),Anchor-Camera->GetActorUpVector()*28);
+}
 FString UWordQuestOpeningFlow::GetOpeningState() const { return FString::Printf(TEXT("phase=%s line=%d error=%s"),*Phase,Line,*Error); }
 void UWordQuestOpeningFlow::AdvanceOpening()
 {
- if (Phase==TEXT("narration")) { if (Line+1<Lines.Num()) { ++Line; ShowLine(); } }
+ if (Phase==TEXT("unit01_epilogue"))
+ {
+  if (Lines.IsEmpty()&&!LoadScript()) return;
+  BeginRecall();
+ }
+ else if (Phase==TEXT("narration")) { if (Line+1<Lines.Num()) { ++Line; ShowLine(); } }
  else if (Phase==TEXT("waiting")) { if (Choice==0) ConfirmRecall(); else WaitBeforeRecall(); }
 }
 void UWordQuestOpeningFlow::ConfirmRecall() { if (Phase==TEXT("waiting")) BeginRecall(); }
@@ -164,12 +188,29 @@ void UWordQuestOpeningFlow::WaitBeforeRecall()
 void UWordQuestOpeningFlow::SkipOpening() { if (Phase==TEXT("narration") || Phase==TEXT("waiting") || Phase==TEXT("pause")) BeginRecall(); }
 void UWordQuestOpeningFlow::BeginRecall()
 {
+ Error.Reset();
  Phase=TEXT("transition"); Elapsed=0; CameraStart=Camera->GetActorTransform();
  for (int32 I=1; I<Texts.Num(); ++I) SetText(I,TEXT(""),Texts[I]->GetActorLocation());
 }
+void UWordQuestOpeningFlow::HandleTravelFailure(UWorld* FailedWorld, ETravelFailure::Type FailureType, const FString& Reason)
+{
+ if (Phase==TEXT("loading") && FailedWorld && FailedWorld==GetWorld() && FailureType==ETravelFailure::ClientTravelFailure)
+  RestoreRecallChoice(Reason);
+}
+void UWordQuestOpeningFlow::RestoreRecallChoice(const FString& Reason)
+{
+ Error=Reason;
+ UE_LOG(LogTemp,Error,TEXT("无法从序幕进入第一单元：%s"),*Error);
+ Camera->SetActorTransform(CameraStart);
+ Line=Lines.Num()-1;
+ Choice=0;
+ if (bUnit01Epilogue) ShowEpilogue();
+ else ShowLine();
+ SetText(0,TEXT("第一单元暂时无法进入，请重试。"),Anchor);
+}
 void UWordQuestOpeningFlow::SelectAt(float X,float Y)
 {
- if (Phase!=TEXT("waiting")) { AdvanceOpening(); return; }
+ if (Phase!=TEXT("waiting")&&Phase!=TEXT("unit01_epilogue")) { AdvanceOpening(); return; }
  FVector Origin, Direction; if (!Controller->DeprojectScreenPositionToWorld(X,Y,Origin,Direction)) return;
  int32 Selected=-1; float BestDistance=TNumericLimits<float>::Max();
  for (int32 I=1; I<Texts.Num(); ++I) if (Texts[I])
@@ -199,7 +240,18 @@ void UWordQuestOpeningFlow::TickComponent(float Dt,ELevelTick Type,FActorCompone
   FHitResult Hit; FCollisionQueryParams Params; Params.AddIgnoredActor(Camera);
   if (!GetWorld()->LineTraceSingleByChannel(Hit,Start,End,ECC_Visibility,Params)) Camera->SetActorLocation(FMath::Lerp(Start,End,Smooth));
   SetText(0,FString::Printf(TEXT("2090  →  %04d\n%s"),FMath::RoundToInt(FMath::Lerp(2090.f,2026.f,Smooth)),(FMath::FloorToInt(Elapsed*10)%2)?TEXT("━━━━━━━━━━━━"):TEXT("────────────")),Anchor+FVector(0,0,20.f*FMath::Sin(T*PI)));
-  if (Elapsed>=3.f) { Phase=TEXT("loading"); UGameplayStatics::OpenLevel(this,FName(TEXT("/Game/Memory/Scenes/U01/L_U01_A"))); }
+  if (Elapsed>=3.f)
+  {
+   Phase=TEXT("loading");
+   const FWordQuestArticleRoute FirstArticle(0);
+   if (!FirstArticle.Open(this))
+    RestoreRecallChoice(FString::Printf(TEXT("地图不可用 %s"),*FirstArticle.GetPackageName()));
+   else if (bUnit01Epilogue)
+   {
+    if (auto* Session=GetWorld()->GetGameInstance()->GetSubsystem<UWordQuestTextbookSession>())
+     Session->ResetUnit(1);
+   }
+  }
   return;
  }
  if (Phase==TEXT("pause") && Elapsed>=4.f) { Choice=0; ShowLine(); }

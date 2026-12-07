@@ -88,6 +88,8 @@ def pose_book(u, eas, actor, scene_id):
     center = midpoint + depth*(8.8*scale) + normal*(1.25*scale)
     rotation = u.MathLibrary.make_rot_from_xy(across, depth)
     book = eas.spawn_actor_from_class(u.StaticMeshActor, center, rotation)
+    if not book:
+        raise RuntimeError('无法创建 Paul 手中的书')
     book.set_actor_label('FINISH_'+scene_id+'_paul_open_book')
     book.set_editor_property('tags', list(map(u.Name, ('textbook_generated','set:'+scene_id,'layer:always',
                            'first_room_finish','clutter','source:authored','prop_visual:held_book'))))
@@ -102,8 +104,11 @@ def pose_book(u, eas, actor, scene_id):
     component.set_mobility(u.ComponentMobility.MOVABLE)
     component.set_static_mesh(mesh)
     component.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
-    if not book.set_actor_location_and_rotation(center, rotation, False, True):
-        raise RuntimeError('无法设置书的世界位置与角度')
+    book.set_actor_location_and_rotation(center, rotation, False, True)
+    if ((book.get_actor_location() - center).length() > .1
+            or (book.get_actor_forward_vector() - across).length() > .01
+            or (book.get_actor_up_vector() - normal).length() > .01):
+        raise RuntimeError('书的世界位置或纸面朝向与阅读姿势不一致')
     book.set_actor_scale3d(u.Vector(scale, scale, scale))
     hand = u.Name('hand_l')
     local = u.MathLibrary.make_relative_transform(book.get_actor_transform(), body.get_socket_transform(hand))

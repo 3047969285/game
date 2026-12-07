@@ -5,6 +5,9 @@
 #include "Sound/SoundWave.h"
 #include "WordQuestNpcDirector.h"
 #include "Components/BoxComponent.h"
+#include "Components/LightComponent.h"
+#include "Components/SphereComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "Engine/StaticMesh.h"
@@ -59,6 +62,26 @@ void UWordQuestWorldInteraction::BeginPlay()
  {
   AActor* Actor=*It;
   if(Actor->ActorHasTag(TEXT("step_surface:carpet"))) CarpetSurfaces.Add(Actor);
+  if(Actor->ActorHasTag(TEXT("interactive:lamp")))
+  {
+   FVector Centre,Extent;
+   Actor->GetActorBounds(false,Centre,Extent);
+   auto* Target=NewObject<USphereComponent>(Actor,TEXT("RoomLampGazeTarget"));
+   Target->SetupAttachment(Actor->GetRootComponent());
+   Target->SetSphereRadius(16.f);
+   Target->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+   Target->SetCollisionResponseToAllChannels(ECR_Ignore);
+   Target->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+   Target->SetGenerateOverlapEvents(false);
+   Actor->AddInstanceComponent(Target);
+   Target->RegisterComponent();
+   Target->SetWorldLocation(FVector(Centre.X,Centre.Y,Centre.Z+Extent.Z-12.f));
+  }
+  if(Actor->ActorHasTag(TEXT("room:lamp_beam")))
+  {
+   if(auto* Beam=Actor->FindComponentByClass<ULightComponent>())
+    LampBeamIntensity.Add(Beam,Beam->Intensity);
+  }
   if(Actor->ActorHasTag(TEXT("step_surface:wood")))
   {
    if(WoodSteps.IsEmpty())
@@ -72,6 +95,7 @@ void UWordQuestWorldInteraction::BeginPlay()
     };
     WoodSteps={Sound(TEXT("S_FloorWood_01")),Sound(TEXT("S_FloorWood_02")),Sound(TEXT("S_FloorWood_03"))};
     CarpetSteps={Sound(TEXT("S_Rug_01")),Sound(TEXT("S_Rug_02")),Sound(TEXT("S_Rug_03"))};
+    LampSwitchSound=Sound(TEXT("S_LampSwitch"));
     if(!ContactSounds.Contains(TEXT("wood"))) ContactSounds.Add(TEXT("wood"),Sound(TEXT("S_WoodContact")));
    }
   }
@@ -179,8 +203,7 @@ bool UWordQuestWorldInteraction::IsAvailable()const
  if(auto* Npc=GetOwner()->FindComponentByClass<UWordQuestNpcDirector>())if(Npc->IsInputActive())return false;
  if(auto* D=GetOwner()->FindComponentByClass<UWordQuestMemoryDirector>())
  {
-  const FString State=D->GetPlaybackState();if(State.Contains(TEXT("transition=1"))||State.Contains(TEXT("world_input=1"))||State.Contains(TEXT("paused=1")))return false;
-  FString Before,Error;if(State.Split(TEXT(" error="),&Before,&Error)&&!Error.IsEmpty())return false;
+  if(D->GetWorldInputBlockReason()) return false;
  }
  return true;
 }
@@ -231,7 +254,9 @@ void UWordQuestWorldInteraction::TickComponent(float Dt,ELevelTick TickType,FAct
  if(bProbeFocusLock&&Focused.IsValid())Candidate=Focused.Get();
  else
  {
-  if(!Candidate||Tagged(Candidate,TEXT("physics_mode:")).IsEmpty()||Candidate->IsHidden())Candidate=nullptr;
+  if(!Candidate||Candidate->IsHidden()
+     ||(Tagged(Candidate,TEXT("physics_mode:")).IsEmpty()
+        &&!Candidate->ActorHasTag(TEXT("interactive:lamp")))) Candidate=nullptr;
   if(Focused.Get()!=Candidate){ClearFocus();Focused=Candidate;}
  }
  if(Candidate)
@@ -292,6 +317,7 @@ bool UWordQuestWorldInteraction::Interact()
  if(!IsAvailable())return false;
  if(Held.IsValid()){ReleaseHeld();return true;}
  AActor* Actor=Focused.Get();if(!Actor||GazeClock<GazeSeconds)return false;
+ if(Actor->ActorHasTag(TEXT("interactive:lamp"))) return ToggleRoomLamp(Actor);
  if(auto* Joint=Constraints.Find(Actor))
  {
   const bool Open=!OpenConstraints.Contains(Actor);if(Open)OpenConstraints.Add(Actor);else OpenConstraints.Remove(Actor);
@@ -302,6 +328,38 @@ bool UWordQuestWorldInteraction::Interact()
  if(Tagged(Actor,TEXT("physics_mode:"))!=TEXT("pickup"))return PushFocused();
  auto* Body=BodyFor(Actor);if(!Body||!Body->IsSimulatingPhysics()||Body->GetMass()>3.f||!Handle)return false;
  Held=Body;InspectOffset=FRotator::ZeroRotator;Body->WakeAllRigidBodies();Handle->GrabComponentAtLocationWithRotation(Body,NAME_None,Body->Bounds.Origin,Body->GetComponentRotation());++GrabCount;return true;
+}
+bool UWordQuestWorldInteraction::ToggleRoomLamp(AActor* Lamp)
+{
+ if(Lamp->IsHidden()) return false;
+
+ TArray<AActor*> Attached;
+ Lamp->GetAttachedActors(Attached);
+ TArray<ULightComponent*,TInlineAllocator<2>> Beams;
+ for(AActor* Actor:Attached)
+ {
+  auto* Beam=Actor->FindComponentByClass<ULightComponent>();
+  if(Beam&&LampBeamIntensity.Contains(Beam)) Beams.Add(Beam);
+ }
+
+ auto* Shade=Lamp->FindComponentByClass<UStaticMeshComponent>();
+ const int32 Diffuser=Shade?Shade->GetMaterialIndex(TEXT("M_diffuser")):INDEX_NONE;
+ if(Beams.Num()!=2||Diffuser==INDEX_NONE)
+ {
+  UE_LOG(LogTemp,Error,TEXT("落地灯装配缺少光源或内衬：%s"),*GetNameSafe(Lamp));
+  return false;
+ }
+ auto* Material=Shade->CreateDynamicMaterialInstance(Diffuser);
+ if(!Material) return false;
+
+ const bool bTurnOn=Beams[0]->Intensity<=0.f;
+ for(ULightComponent* Beam:Beams)
+  Beam->SetIntensity(bTurnOn?LampBeamIntensity.FindChecked(Beam):0.f);
+ Material->SetScalarParameterValue(TEXT("EmissiveStrength"),bTurnOn?3.f:0.f);
+ if(LampSwitchSound)
+  UGameplayStatics::PlaySoundAtLocation(this,LampSwitchSound,Shade->Bounds.Origin,.38f);
+ ++ConstraintCount;
+ return true;
 }
 void UWordQuestWorldInteraction::ReleaseHeld(bool bThrow)
 {

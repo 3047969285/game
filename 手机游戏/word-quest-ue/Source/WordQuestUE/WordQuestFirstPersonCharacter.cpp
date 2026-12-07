@@ -23,8 +23,9 @@ AWordQuestFirstPersonCharacter::AWordQuestFirstPersonCharacter()
  EyeCamera->Filmback.SensorWidth=36.f;EyeCamera->Filmback.SensorHeight=20.25f;
  EyeCamera->LensSettings.MinFocalLength=12.f;EyeCamera->LensSettings.MaxFocalLength=70.f;
  EyeCamera->SetCurrentAperture(8.f);SetHorizontalFov(80.f);
- EyeCamera->FocusSettings.FocusMethod=ECameraFocusMethod::Manual;
- EyeCamera->FocusSettings.ManualFocusDistance=400.f;EyeCamera->FocusSettings.bSmoothFocusChanges=true;EyeCamera->FocusSettings.FocusSmoothingInterpSpeed=3.f;
+ EyeCamera->FocusSettings.FocusMethod=ECameraFocusMethod::Disable;
+ EyeCamera->bOverride_CustomNearClippingPlane=true;
+ EyeCamera->CustomNearClippingPlane=3.f;
  auto& PP=EyeCamera->PostProcessSettings;
  PP.bOverride_AutoExposureMethod=true;PP.AutoExposureMethod=EAutoExposureMethod::AEM_Histogram;
  PP.bOverride_AutoExposureApplyPhysicalCameraExposure=true;PP.AutoExposureApplyPhysicalCameraExposure=true;
@@ -55,7 +56,7 @@ void AWordQuestFirstPersonCharacter::PlaceView(FVector EyePosition,FRotator Rota
  GetCharacterMovement()->StopMovementImmediately();TeleportTo(Base,FRotator(0,Rotation.Yaw,0),false,true);
  EyeHeight=StandingEyeHeight;StepPhase=0;BobZ=BobY=0;
  if(Controller)Controller->SetControlRotation(Rotation);
- EyeCamera->SetRelativeLocation(FVector(0,0,EyeHeight-GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+ UpdateEyeLocation(Rotation.Pitch);
 }
 void AWordQuestFirstPersonCharacter::SetHorizontalFov(float Degrees)
 {
@@ -64,7 +65,36 @@ void AWordQuestFirstPersonCharacter::SetHorizontalFov(float Degrees)
 }
 void AWordQuestFirstPersonCharacter::SetHeadBobEnabled(bool Enabled){bHeadBobEnabled=Enabled;}
 void AWordQuestFirstPersonCharacter::SetCrouching(bool Enabled){if(Enabled)Crouch();else UnCrouch();}
-FVector AWordQuestFirstPersonCharacter::GetEyeWorldLocation()const{return EyeCamera->GetComponentLocation();}
+FVector AWordQuestFirstPersonCharacter::GetPawnViewLocation() const
+{
+ return EyeCamera ? EyeCamera->GetComponentLocation() : Super::GetPawnViewLocation();
+}
+FVector AWordQuestFirstPersonCharacter::GetEyeWorldLocation()const{return GetPawnViewLocation();}
+void AWordQuestFirstPersonCharacter::UpdateEyeLocation(float Pitch)
+{
+ constexpr double NeckToEyeCm = 18.0;
+ const double DownAngle = FMath::DegreesToRadians(FMath::Clamp(-FRotator::NormalizeAxis(Pitch),0.f,75.f));
+ const FVector Neutral(0,BobY,EyeHeight-GetCapsuleComponent()->GetScaledCapsuleHalfHeight()+BobZ);
+ const FVector Lean(NeckToEyeCm*FMath::Sin(DownAngle),0,NeckToEyeCm*(FMath::Cos(DownAngle)-1.0));
+ const FVector Desired=Neutral+Lean;
+ // Sweep outward from within the capsule, including when the player looks straight ahead.
+ const FVector Pivot(0,0,Neutral.Z-NeckToEyeCm);
+ const auto* Capsule=GetCapsuleComponent();
+ const FTransform CapsuleTransform=Capsule->GetComponentTransform();
+ const FVector Start=CapsuleTransform.TransformPosition(Pivot);
+ const FVector End=CapsuleTransform.TransformPosition(Desired);
+ const FCollisionShape EyeClearance=FCollisionShape::MakeSphere(8.f);
+ FCollisionQueryParams Query(SCENE_QUERY_STAT(FirstPersonHeadClearance),false,this);
+ if(IsValid(FirstPersonBodyActor)) Query.AddIgnoredActor(FirstPersonBodyActor);
+
+ FHitResult CameraHit,BodyHit;
+ double Travel=1.0;
+ if(GetWorld()->SweepSingleByChannel(CameraHit,Start,End,FQuat::Identity,ECC_Camera,EyeClearance,Query))
+  Travel=CameraHit.Time;
+ if(GetWorld()->SweepSingleByProfile(BodyHit,Start,End,FQuat::Identity,Capsule->GetCollisionProfileName(),EyeClearance,Query))
+  Travel=FMath::Min(Travel,static_cast<double>(BodyHit.Time));
+ EyeCamera->SetRelativeLocation(FMath::Lerp(Pivot,Desired,Travel));
+}
 void AWordQuestFirstPersonCharacter::Tick(float Dt)
 {
  Super::Tick(Dt);if(!Controller||UGameplayStatics::IsGamePaused(this))return;
@@ -84,17 +114,14 @@ void AWordQuestFirstPersonCharacter::Tick(float Dt)
  BobZ=FMath::Lerp(BobZ,FMath::Sin(StepPhase)*.55f*Amount,K);
  BobY=FMath::Lerp(BobY,FMath::Sin(StepPhase*.5f)*.25f*Amount,K);
  EyeHeight=FMath::Lerp(EyeHeight,bIsCrouched?CrouchingEyeHeight:StandingEyeHeight,1.f-FMath::Exp(-8.f*Dt));
- EyeCamera->SetRelativeLocation(FVector(0,BobY,EyeHeight-GetCapsuleComponent()->GetScaledCapsuleHalfHeight()+BobZ));
+ UpdateEyeLocation(Controller->GetControlRotation().Pitch);
  if(IsValid(FirstPersonBodyActor))
  {
   FTransform Placement=BodyFeetTransform;
   Placement.AddToTranslation(FVector(0,0,-GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
   FirstPersonBodyActor->SetActorRelativeTransform(Placement);
  }
- FHitResult Hit;FCollisionQueryParams Query(SCENE_QUERY_STAT(EyeFocus),false,this);
- const FVector Start=GetEyeWorldLocation();
- if(GetWorld()->LineTraceSingleByChannel(Hit,Start,Start+EyeCamera->GetForwardVector()*1000.f,ECC_Visibility,Query))
-  EyeCamera->FocusSettings.ManualFocusDistance=FMath::Clamp(Hit.Distance,100.f,1000.f);
+
 }
 void AWordQuestFirstPersonCharacter::EndPlay(const EEndPlayReason::Type Reason)
 {
