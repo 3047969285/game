@@ -818,13 +818,13 @@ bool UWordQuestMemoryDirector::CaptureResponsiveUI(int32 Width,int32 Height,cons
 {return CaptureTo(TEXT("Saved/QA/c9-exercises"),Width,Height,Name);}
 bool UWordQuestMemoryDirector::CaptureEvidenceIn(const FString& Folder,const FString& Name)
 {return CaptureTo(Folder,1280,720,Name);}
-bool UWordQuestMemoryDirector::CaptureScreenEvidenceIn(const FString& Folder,const FString& Name)
+bool UWordQuestMemoryDirector::CaptureScreenEvidenceIn(const FString& Folder,const FString& Name,bool bIncludeUI)
 {
  // 视口截图：包含玩家视角和世界内 Widget（字幕/断片/玻璃质感），SceneCapture2D 拍不到 Slate Widget。
  if(Name.Contains(TEXT(".."))||Name.Contains(TEXT("/"))||Folder.Contains(TEXT("..")))return false;
  const FString Absolute=FPaths::ConvertRelativePathToFull(FPaths::ProjectDir()/Folder/(Name+TEXT(".png")));
  IFileManager::Get().MakeDirectory(*FPaths::GetPath(Absolute),true);
- FScreenshotRequest::RequestScreenshot(Absolute,true,false);
+ FScreenshotRequest::RequestScreenshot(Absolute,bIncludeUI,false);
  return true;
 }
 bool UWordQuestMemoryDirector::CaptureResponsiveEvidenceIn(const FString& Folder,int32 Width,int32 Height,const FString& Name)

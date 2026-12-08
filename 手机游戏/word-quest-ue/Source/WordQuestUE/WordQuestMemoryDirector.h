@@ -42,7 +42,7 @@ public:
  UFUNCTION(BlueprintCallable) bool SkipTransition();
  UFUNCTION(BlueprintCallable) bool CaptureEvidenceIn(const FString& Folder,const FString& Name);
  UFUNCTION(BlueprintCallable) bool CaptureResponsiveEvidenceIn(const FString& Folder,int32 Width,int32 Height,const FString& Name);
- UFUNCTION(BlueprintCallable) bool CaptureScreenEvidenceIn(const FString& Folder,const FString& Name);
+ UFUNCTION(BlueprintCallable) bool CaptureScreenEvidenceIn(const FString& Folder,const FString& Name,bool bIncludeUI=true);
  void SetMessage(const FString& Message);
  void RebuildWorldFragments();
  void NotifyExerciseAttempt(bool Accepted);
