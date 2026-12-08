@@ -12,6 +12,7 @@ class UWordQuestFaceGaze : public UAnimInstance
 public:
  UPROPERTY(Transient) TObjectPtr<UAnimSequence> Sequence;
  TWeakObjectPtr<USkeletalMeshComponent> BodySource;
+ bool bShareLocalPose = false;
  FVector Target = FVector::ZeroVector;
  float Time = 0.f;
  float Weight = 0.f;

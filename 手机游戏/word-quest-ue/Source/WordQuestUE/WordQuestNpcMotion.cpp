@@ -87,12 +87,15 @@ void UWordQuestNpcMotion::InitializeAuthoredIdle()
  IdleSequence = nullptr;
  bPoseApplied = false;
  const FName SetTag(*(TEXT("set:") + CurrentScene));
+ USkeletalMeshComponent* PoseBody = nullptr;
  for (USkeletalMeshComponent* Mesh : Meshes)
  {
-  if (!Mesh || Mesh->LeaderPoseComponent.IsValid() || Mesh->GetBoneIndex(TEXT("pelvis")) == INDEX_NONE) continue;
+  if (!Mesh || Mesh->LeaderPoseComponent.IsValid() || Mesh->GetBoneIndex(TEXT("pelvis")) == INDEX_NONE
+      || Mesh->GetBoneIndex(TEXT("FACIAL_L_Eye")) != INDEX_NONE) continue;
   auto* Instance = Mesh->GetSingleNodeInstance();
   auto* Sequence = Instance ? Cast<UAnimSequence>(Instance->GetAnimationAsset()) : nullptr;
   if (!Sequence || !Sequence->GetPathName().StartsWith(TEXT("/Game/Memory/Characters/Poses/A_MH_")) || Sequence->GetPlayLength() < 2.f) continue;
+  PoseBody = Mesh;
   IdleSequence = Sequence;
   IdleTime = Instance->GetCurrentTime();
   break;
@@ -136,16 +139,16 @@ void UWordQuestNpcMotion::InitializeAuthoredIdle()
   if (Instance) Instance->SetPlaying(false);
   if (Mesh->GetBoneIndex(TEXT("FACIAL_L_Eye")) != INDEX_NONE && Mesh->GetBoneIndex(TEXT("FACIAL_R_Eye")) != INDEX_NONE)
   {
-   if (bSnapshot)
-   {
-    Mesh->SetLeaderPoseComponent(nullptr);
-    Mesh->AddTickPrerequisiteComponent(Leader);
-   }
+   if (bSnapshot) Mesh->SetLeaderPoseComponent(nullptr);
+   auto* PoseSource = bSnapshot ? Leader : PoseBody;
+   Mesh->AddTickPrerequisiteComponent(PoseSource);
+   if (!bSnapshot) PoseSource->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
    Mesh->SetAnimInstanceClass(UWordQuestFaceGaze::StaticClass());
    if (auto* Eyes = Cast<UWordQuestFaceGaze>(Mesh->GetAnimInstance()))
    {
     Eyes->Sequence = IdleSequence;
-    if (bSnapshot) Eyes->BodySource = Leader;
+    Eyes->BodySource = PoseSource;
+    Eyes->bShareLocalPose = bSnapshot;
     Mesh->SetDisablePostProcessBlueprint(true);
     if (HeldBook.IsValid() || ChessBoard.IsValid()) Mesh->SetForcedLOD(1);
 

@@ -21,25 +21,28 @@ public:
   FAnimInstanceProxy::PreUpdate(Instance, Delta);
   const auto* Face = CastChecked<UWordQuestFaceGaze>(Instance);
   Sequence = Face->Sequence.Get();
+  bShareLocalPose = Face->bShareLocalPose;
   USkeletalMeshComponent* Body = Face->BodySource.Get();
   if (Body)
   {
-   // Snapshot faces have a different skeleton. Capture shared local transforms
-   // on the game thread after the body tick, never read components in Evaluate.
+   // The face and body can have distinct reference proportions. Copy shared
+   // joints in component space, then evaluate the facial-only bones locally.
    if (Source.Get() != Body)
    {
     Source = Body;
-    Shared.Reset();
+
     const auto& Ref = Face->GetSkelMeshComponent()->GetSkeletalMeshAsset()->GetSkeleton()->GetReferenceSkeleton();
+    Shared.Init(INDEX_NONE, Ref.GetNum());
     for (int32 I = 0; I < Ref.GetNum(); ++I)
     {
      const int32 BodyIndex = Body->GetBoneIndex(Ref.GetBoneName(I));
-     if (BodyIndex != INDEX_NONE) Shared.Emplace(I, BodyIndex);
+     Shared[I] = BodyIndex;
     }
    }
-   LocalPose = Body->GetBoneSpaceTransforms();
+   BodyPose = bShareLocalPose ? Body->GetBoneSpaceTransforms() : Body->GetComponentSpaceTransforms();
+   BodyToFace = Body->GetComponentTransform().GetRelativeTransform(Face->GetSkelMeshComponent()->GetComponentTransform());
   }
-  else LocalPose.Reset();
+  else BodyPose.Reset();
   Time = Face->Time;
   Weight = Face->Weight;
   const FTransform& Mesh = Face->GetSkelMeshComponent()->GetComponentTransform();
@@ -50,13 +53,28 @@ public:
  bool Evaluate(FPoseContext& Output) override
  {
   if (!Sequence) return false;
-  if (!LocalPose.IsEmpty())
+  if (!BodyPose.IsEmpty())
   {
    Output.ResetToRefPose();
-   for (const auto& Pair : Shared)
+   const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+   if (!bShareLocalPose) ResolvedPose.SetNumUninitialized(Output.Pose.GetNumBones());
+   for (const FCompactPoseBoneIndex Index : Output.Pose.ForEachBoneIndex())
    {
-    const auto Index = Output.Pose.GetBoneContainer().GetCompactPoseIndexFromSkeletonIndex(Pair.Key);
-    if (Index.IsValid() && LocalPose.IsValidIndex(Pair.Value)) Output.Pose[Index] = LocalPose[Pair.Value];
+    const int32 SkeletonIndex = Bones.GetSkeletonIndex(Index);
+    const int32 BodyIndex = Shared.IsValidIndex(SkeletonIndex) ? Shared[SkeletonIndex] : INDEX_NONE;
+    if (bShareLocalPose)
+    {
+     if (BodyPose.IsValidIndex(BodyIndex)) Output.Pose[Index] = BodyPose[BodyIndex];
+     continue;
+    }
+    const FCompactPoseBoneIndex Parent = Bones.GetParentBoneIndex(Index);
+    const FTransform ParentPose = Parent.IsValid() ? ResolvedPose[Parent.GetInt()] : FTransform::Identity;
+    if (BodyPose.IsValidIndex(BodyIndex))
+    {
+     ResolvedPose[Index.GetInt()] = BodyPose[BodyIndex] * BodyToFace;
+     Output.Pose[Index] = ResolvedPose[Index.GetInt()].GetRelativeTransform(ParentPose);
+    }
+    else ResolvedPose[Index.GetInt()] = Output.Pose[Index] * ParentPose;
    }
   }
   else
@@ -103,11 +121,13 @@ public:
  }
 private:
  TWeakObjectPtr<USkeletalMeshComponent> Source;
- TArray<TPair<int32, int32>> Shared;
- TArray<FTransform> LocalPose;
+ TArray<int32> Shared;
+ TArray<FTransform> BodyPose, ResolvedPose;
+ FTransform BodyToFace = FTransform::Identity;
  const UAnimSequence* Sequence = nullptr;
  FVector Target = FVector::ZeroVector;
  FVector Up = FVector::UpVector;
+ bool bShareLocalPose = false;
  float Time = 0.f;
  float Weight = 0.f;
 };

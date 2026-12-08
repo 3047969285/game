@@ -10,6 +10,33 @@ from textbook_environment import spawn_hdri_sky,should_spawn_hdri_dome
 from room_shell import apply_room_lighting
 from textbook_reveal_materials import set_solid_reveal_mask,textured_reveal
 
+# Low-intensity bounced light at the main cast blocking, in scene-local metres.
+# Scene key, weather and exposure remain independently authored.
+TEXT_A_CAST_FILL = {
+    'u01a_s1': ((0.0, 1.0, 2.3), 720.0),
+    'u01a_s2': ((0.3, 0.7, 2.1), 950.0),
+    'u01a_s3': ((0.0, 0.5, 2.3), 1300.0),
+    'u01a_s6': ((0.0, 0.2, 1.9), 780.0),
+    'u01a_s8': ((0.0, 0.9, 2.2), 810.0),
+}
+
+
+def apply_text_a_cast_fill(u, scene, fill):
+    location, lumens = TEXT_A_CAST_FILL[scene['id']]
+    fill.modify()
+    fill.set_actor_location(u.Vector(*world_cm(scene, location)), False, False)
+    light = fill.light_component
+    light.modify()
+    light.set_mobility(u.ComponentMobility.MOVABLE)
+    light.set_editor_property('intensity_units', u.LightUnits.LUMENS)
+    light.set_intensity(lumens)
+    light.set_editor_property('attenuation_radius', 460.0)
+    light.set_editor_property('source_radius', 45.0)
+    light.set_editor_property('volumetric_scattering_intensity', 0.0)
+    light.set_cast_shadows(False)
+    light.set_light_color(u.LinearColor(0.84, 0.88, 0.94, 1.0))
+
+
 def scene_exposure_profile(light):
     """Keep the authored grade responsive to light changes instead of locking exposure."""
     raw=light.get('exposure',-3)
@@ -304,6 +331,8 @@ def editor_main(u):
             pp.set_editor_property('settings',settings)
             if room:
                 apply_room_lighting(u,scene)
+            if sid in TEXT_A_CAST_FILL:
+                apply_text_a_cast_fill(u, scene, fill)
             if sid == 'u01a_s1':
                 from first_room_finish import apply_first_room_finish
                 apply_first_room_finish(u, eas, scene)
