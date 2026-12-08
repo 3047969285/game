@@ -8,7 +8,7 @@ import traceback
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from textbook_character_staging import refresh_scene_characters
-from textbook_scene_contract import ROOT, level_path, read_unit, world_cm
+from textbook_scene_contract import ROOT, level_path, props_for, read_unit, world_cm
 from textbook_set_surfaces import apply_surfaces, load_surfaces
 
 PLANT_PARTS = {
@@ -35,7 +35,15 @@ DRESSING = {
     "u01a_s3": OFFICE,
     "u01a_s4": (("potted_plant_04",-4.95,2.55,0,1.3,0), ("tree_small_02",4.5,1.9,0,3.4,12),
                   ("tree_small_02",9.3,1.9,0,3.7,-14), ("shrub_01",8.1,2.45,0,.55,0)),
-    "u01a_s5": OFFICE,
+    "u01a_s5": (
+        ("potted_plant_04", -3.62, -1.88, .02, .91, 12),
+        ("potted_plant_02", 3.06, -1.91, .02, .75, -18),
+        ("cardboard_box_01", 3.28, 2.53, .02, .36, -9),
+        ("metal_trash_can", 3.08, 1.01, .02, .51, 5),
+        ("book_encyclopedia_set_01", -1.19, .23, .75, .18, 11),
+        ("cardboard_box_01", -.18, 2.03, .75, .16, -13),
+        ("book_encyclopedia_set_01", 1.31, 2.04, .75, .17, -7),
+    ),
     "u01a_s6": (("potted_plant_04",-1.75,.7,0,1.04,15), ("potted_plant_04",1.8,.66,0,1.16,-15)),
     "u01a_s7": (("cardboard_box_01",7.4,1.59,0,.37,9), ("potted_plant_02",-4.25,1.55,0,.8,-5)),
     "u01a_s8": (("potted_plant_02",2.52,1.55,0,.95,0), ("throw_pillows_01",1.45,-.33,.55,.32,25)),
@@ -107,6 +115,50 @@ def place_details(u, eas, scene, meshes):
             actor.set_actor_scale3d(u.Vector(scale, scale, scale))
 
 
+def place_cockpit_chairs(u, eas, scene):
+    if scene['id'] != 'u01a_s5':
+        return 0
+    mesh = u.load_asset('/Game/Memory/Props/SM_office_chair')
+    if not isinstance(mesh, u.StaticMesh):
+        raise RuntimeError('缺少项目自制办公椅网格')
+    seated = [person for person in scene['people'] if person['pose'].startswith('sit_')]
+    for person in seated:
+        x, y, _ = person['pos']
+        actor = eas.spawn_actor_from_class(
+            u.StaticMeshActor, u.Vector(*world_cm(scene, (x, y, .012))),
+            # The imported chair faces opposite the MetaHuman actor's forward axis.
+            u.Rotator(yaw=person.get('yaw', 0) + 180.0))
+        actor.set_actor_label('CHAIR_' + scene['id'] + '_' + person['role'])
+        actor.set_editor_property('tags', [u.Name(tag) for tag in (
+            'textbook_generated', 'unit01_detail', 'set:' + scene['id'], 'layer:always', 'source:project')])
+        component = actor.static_mesh_component
+        component.set_mobility(u.ComponentMobility.MOVABLE)
+        component.set_static_mesh(mesh)
+        component.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
+    return len(seated)
+
+
+def ground_cockpit_headphones(u, scene, actors):
+    if scene['id'] != 'u01a_s5':
+        return 0
+    selected = [actor for actor in actors if actor.actor_has_tag('set:' + scene['id'])]
+    count = 0
+    for index, prop in enumerate(props_for(scene)):
+        if prop['kit'] != 'headphones':
+            continue
+        matches = [actor for actor in selected if actor.actor_has_tag(f'prop:{index}')]
+        if len(matches) != 1:
+            raise RuntimeError(f"找不到第五幕第 {index} 号耳机道具")
+        actor = matches[0]
+        center, extent = actor.get_actor_bounds(False)
+        offset = actor.get_actor_location() - (center - u.Vector(0, 0, extent.z))
+        x, y, _ = prop['pos']
+        actor.modify()
+        actor.set_actor_location(u.Vector(*world_cm(scene, [x + .28, y + .47, .76])) + offset, False, False)
+        count += 1
+    return count
+
+
 def load_detail_meshes(u, mapping):
     ids = {row[0] for rows in DRESSING.values() for row in rows}
     meshes = {}
@@ -142,6 +194,8 @@ def main(u):
         for scene in article['scenes']:
             result = refresh_scene_characters(u, actors, scene['id'])
             place_details(u, eas, scene, meshes)
+            ground_cockpit_headphones(u, scene, actors)
+            place_cockpit_chairs(u, eas, scene)
             surface_count = apply_surfaces(u, eas, scene, actors, surfaces)
             print('WQ_U01_DETAIL ' + json.dumps({'scene':scene['id'], 'details':len(DRESSING.get(scene['id'], ())),
                                                   'head_anchors':result,'surfaces':surface_count},ensure_ascii=False), flush=True)

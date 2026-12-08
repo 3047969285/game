@@ -21,8 +21,16 @@ SURFACES = {
         (-5.7, 1.37, 0, .17, 4.1, 2.95, 'plaster_warm'),
     ),
     'u01a_s5': (
-        (3.58, .65, 0, .16, 5.8, 2.8, 'plaster'),
+        (3.58, .49, 0, .16, 5.82, 2.8, 'plaster'),
+        (0, -2.44, 0, 8.3, .16, 2.8, 'plaster_warm'),
+        (-4.10, 2.31, 0, .16, 1.99, 2.8, 'plaster'),
+        (-4.10, -1.98, 0, .16, .93, 2.8, 'plaster'),
+        (-.24, .47, -.049, 7.87, 5.74, .06, 'wood_floor'),
         (.06, 3.22, 0, 7.1, .026, .10, 'wood_floor'),
+        (-.09, -2.34, .01, 7.98, .025, .10, 'wood_floor'),
+        (3.48, .48, .01, .025, 5.65, .10, 'wood_floor'),
+        (-.36, -2.31, .98, 6.75, .033, .42, 'plaster'),
+        (3.47, .58, .98, .033, 4.92, .42, 'plaster_warm'),
     ),
     'u01a_s6': (
         (0, 3.21, 0, 7.8, .17, 2.9, 'brick_red'),
@@ -111,7 +119,10 @@ def apply_surfaces(u, eas, scene, actors, assets):
         comp.set_mobility(u.ComponentMobility.MOVABLE)
         comp.set_static_mesh(mesh)
         comp.set_material(0, materials[finish])
-        comp.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
+        if sid == 'u01a_s5' and height >= 2.0:
+            comp.set_collision_profile_name('BlockAll')
+        else:
+            comp.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
         actor.set_actor_scale3d(u.Vector(*scale))
     if sid in SURFACES and scene['light'].get('type') == 'interior':
         key = next((actor for actor in actors if actor.get_actor_label() == 'KEY_' + sid), None)

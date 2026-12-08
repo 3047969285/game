@@ -84,7 +84,7 @@ def editor_main(u):
     details = None
     detail_surfaces = None
     if data['unit'] == 1:
-        from refine_unit01_sets import load_detail_meshes, place_details
+        from refine_unit01_sets import ground_cockpit_headphones, load_detail_meshes, place_cockpit_chairs, place_details
         details = load_detail_meshes(u, mapping_doc['clutter_imported'])
         from textbook_set_surfaces import apply_surfaces, load_surfaces
         detail_surfaces = load_surfaces(u)
@@ -272,6 +272,9 @@ def editor_main(u):
                 from textbook_character_staging import refresh_scene_characters
                 staged['head_anchors'] = refresh_scene_characters(u, eas.get_all_level_actors(), sid)
                 place_details(u, eas, scene, details)
+                if sid == "u01a_s5":
+                    ground_cockpit_headphones(u, scene, eas.get_all_level_actors())
+                    place_cockpit_chairs(u, eas, scene)
             staging_reports.append(staged)
             light=scene.get('light',{}); lc=color(light.get('color','#B8D1D5')); intensity=float(light.get('intensity',6.))
             # Local rect sunlight avoids cross-set directional-light leakage (60 m separation).
