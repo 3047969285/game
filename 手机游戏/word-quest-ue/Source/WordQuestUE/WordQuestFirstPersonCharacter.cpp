@@ -58,6 +58,11 @@ void AWordQuestFirstPersonCharacter::PlaceView(FVector EyePosition,FRotator Rota
  if(Controller)Controller->SetControlRotation(Rotation);
  UpdateEyeLocation(Rotation.Pitch);
 }
+void AWordQuestFirstPersonCharacter::SetSceneExposureBias(float BiasEV)
+{
+ EyeCamera->PostProcessSettings.AutoExposureBias = BiasEV;
+}
+
 void AWordQuestFirstPersonCharacter::SetHorizontalFov(float Degrees)
 {
  const float Fov=FMath::Clamp(Degrees,65.f,100.f);

@@ -47,6 +47,10 @@ def validate(data):
                 names.add(shot['name']); triple(shot['pos'],'shot.pos'); triple(shot['look'],'shot.look')
                 if shot['pos']==shot['look'] or not 5<=shot.get('fov',40)<=150: raise ValueError('Invalid camera')
             light=scene.get('light',{})
+            if 'play_exposure_bias' in light:
+                bias = light['play_exposure_bias']
+                if type(bias) not in (int, float) or not math.isfinite(bias) or not -3 <= bias <= 3:
+                    raise ValueError(f'第一人称曝光补偿超出范围：{scene["id"]}')
             if light.get('type','interior') not in ('sun','interior'): raise ValueError('Invalid light')
     return data
 

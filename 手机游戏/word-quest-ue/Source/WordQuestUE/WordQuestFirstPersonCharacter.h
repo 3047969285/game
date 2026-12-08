@@ -16,6 +16,7 @@ public:
  virtual FVector GetPawnViewLocation() const override;
  virtual void EndPlay(const EEndPlayReason::Type Reason) override;
  UFUNCTION(BlueprintCallable) void PlaceView(FVector EyePosition,FRotator Rotation);
+ void SetSceneExposureBias(float BiasEV);
  UFUNCTION(BlueprintCallable) void SetHorizontalFov(float Degrees);
  UFUNCTION(BlueprintCallable) void SetHeadBobEnabled(bool Enabled);
  UFUNCTION(BlueprintCallable) void SetCrouching(bool Enabled);

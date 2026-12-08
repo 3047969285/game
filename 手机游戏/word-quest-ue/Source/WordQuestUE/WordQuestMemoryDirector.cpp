@@ -215,6 +215,18 @@ void UWordQuestMemoryDirector::EnterScene()
   Error=TEXT("Scene identity, origin or paragraph data is invalid.");
   return;
  }
+ double ExposureBias = 0.;
+ const TSharedPtr<FJsonObject>* Light = nullptr;
+ if (Scene->TryGetObjectField(TEXT("light"), Light))
+ {
+  const auto Bias = (*Light)->TryGetField(TEXT("play_exposure_bias"));
+  if (Bias && (Bias->Type != EJson::Number || !Bias->TryGetNumber(ExposureBias) ||
+               !FMath::IsFinite(ExposureBias) || ExposureBias < -3. || ExposureBias > 3.))
+  {
+   Error = FString::Printf(TEXT("场景 %s 的第一人称曝光补偿无效。"), *Id);
+   return;
+  }
+ }
  const FVector Origin=FVector((*OriginValues)[0]->AsNumber(),(*OriginValues)[1]->AsNumber(),(*OriginValues)[2]->AsNumber())*100.0;
  TArray<FString> SceneSentences, SceneExercises;
  TArray<int32> SceneParagraphs, SceneVoiceIndices;
@@ -404,6 +416,7 @@ void UWordQuestMemoryDirector::EnterScene()
  if(ViewCamera){ViewCamera->Destroy();ViewCamera=nullptr;}
  Human->PlaceView(FVector(Pos.X,Pos.Y,Origin.Z+Human->StandingEyeHeight),Rot);
  Human->SetHorizontalFov(80.f);
+ Human->SetSceneExposureBias(static_cast<float>(ExposureBias));
  if(PC->PlayerCameraManager)PC->PlayerCameraManager->UnlockFOV();
  PC->SetViewTargetWithBlend(Human,0.f);LastPlayerPosition=Human->GetActorLocation();
  const FVector SpawnLocation=Human->GetActorLocation();
