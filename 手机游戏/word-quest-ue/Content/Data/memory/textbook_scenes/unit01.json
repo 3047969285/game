@@ -1775,6 +1775,7 @@
             5
           ],
           "light": {
+            "play_exposure_bias": -1.4,
             "type": "interior",
             "dir": [
               0.0,
