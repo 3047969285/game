@@ -76,10 +76,37 @@ def expected_scene_props(scene):
  replaced=set(scene.get('room',{}).get('replaces',[]))
  return [(index,prop) for index,prop in enumerate(props_for(scene)) if prop['kit'] not in replaced]
 
+class CharacterMaterialAudit:
+ """Report missing MetaHuman texture packages referenced by visible character materials."""
+ def __init__(self,u):
+  self.u=u
+  self.registry=u.AssetRegistryHelpers.get_asset_registry()
+  self.dependencies=u.AssetRegistryDependencyOptions(
+   include_soft_package_references=False,include_hard_package_references=True)
+  self.checked={}
+
+ def missing_by_material(self, actors):
+  missing={}
+  for actor in actors:
+   if not (actor.actor_has_tag('memory_face') or any(str(tag).startswith('actor:') for tag in actor.tags)):
+    continue
+   for mesh in actor.get_components_by_class(self.u.SkeletalMeshComponent):
+    for material in mesh.get_materials():
+     if not material:continue
+     path=str(material.get_path_name()).rsplit('.',1)[0]
+     if path not in self.checked:
+      dependencies=self.registry.get_dependencies(path,self.dependencies) or []
+      self.checked[path]=sorted(str(dep) for dep in dependencies
+       if str(dep).startswith('/MetaHumanCharacter/Optional/BodyTextures/')
+       and not self.registry.get_assets_by_package_name(dep,True))
+     if self.checked[path]:missing[path]=self.checked[path]
+  return dict(sorted(missing.items()))
+
 def editor_main(u):
  data=read_unit(int(os.environ.get('WQ_TEXTBOOK_UNIT','1')),os.environ.get('WQ_TEXTBOOK_SOURCE')); mapping=read_asset_map()
  mapping_doc=json.loads((ROOT/'Content/Data/memory/kit_assets.json').read_text())
  les=u.get_editor_subsystem(u.LevelEditorSubsystem);eas=u.get_editor_subsystem(u.EditorActorSubsystem)
+ material_audit=CharacterMaterialAudit(u)
  jobs=[(a,s,shot) for a in data['articles'] for s in a['scenes'] for shot in s['shots']]
  if os.environ.get('WQ_TEXTBOOK_SECTION'):jobs=[job for job in jobs if job[0]['section']==os.environ['WQ_TEXTBOOK_SECTION']]
  if os.environ.get('WQ_TEXTBOOK_SHOT'):jobs=[job for job in jobs if job[1]['id']+'/'+job[2]['name']==os.environ['WQ_TEXTBOOK_SHOT']]
@@ -103,6 +130,10 @@ def editor_main(u):
   issues=[];unfinished=sum(a.actor_has_tag('needs_final_asset') for a in selected);placeholders=sum(a.actor_has_tag('placeholder') for a in selected)
   if unfinished:issues.append(f'{unfinished} actors need final assets')
   if placeholders:issues.append(f'{placeholders} placeholders (including people)')
+  missing_material_packages=material_audit.missing_by_material(selected)
+  if missing_material_packages:
+   packages=sorted({package for paths in missing_material_packages.values() for package in paths})
+   issues.append('缺少 MetaHuman 人物皮肤纹理：'+', '.join(packages))
   missing_kits=sorted({p['kit'] for _,p in expected if not asset_spec(mapping,p['kit']).get('asset') or not u.EditorAssetLibrary.does_asset_exist(asset_spec(mapping,p['kit']).get('asset',''))})
   if missing_kits:issues.append('kits missing final assets: '+', '.join(missing_kits))
   for tag in ['environment:ppv','environment:fog','environment:sky']:
@@ -114,7 +145,7 @@ def editor_main(u):
    spec=asset_spec(mapping,p['kit'])
    if spec.get('asset') and spec.get('source')=='polyhaven' and not spec.get('quality_verified',False):issues.append('Poly Haven scan needs PBR/bevel/triangle visual review: '+p['kit'])
    elif spec.get('asset') and spec.get('source') not in ('fab','megascans','scan','polyhaven') and not spec.get('quality_verified',False):issues.append('non-scan asset needs PBR/bevel/triangle verification: '+p['kit'])
-  return {'scene':scene['id'],'props':len(props),'cameras':len(scene['shots']),'decals':len(decals),'needs_final_asset':unfinished,'placeholders':placeholders,'unmapped_kits':missing_kits,'quality':'FAIL' if issues else 'REVIEW_REQUIRED','issues':issues,'shots':[],'captures':[]}
+  return {'scene':scene['id'],'props':len(props),'cameras':len(scene['shots']),'decals':len(decals),'needs_final_asset':unfinished,'placeholders':placeholders,'unmapped_kits':missing_kits,'missing_character_material_packages':missing_material_packages,'quality':'FAIL' if issues else 'REVIEW_REQUIRED','issues':issues,'shots':[],'captures':[]}
  def request_screenshot(camera,path):
   task=u.AutomationLibrary.take_high_res_screenshot(*SCENE_SIZE,str(path),camera=camera,delay=3.0,force_game_view=True)
   if not task.is_valid_task():raise RuntimeError('UE high-resolution screenshot request was rejected: '+str(path))
