@@ -34,10 +34,14 @@ SURFACES = {
     ),
     'u01a_s6': (
         (0, 3.21, 0, 7.8, .17, 2.9, 'brick_red'),
-        (-3.94, .09, 0, .17, 6.1, 2.9, 'brick_red'),
-        (0, -3.17, 0, 7.8, .17, 2.9, 'brick_red'),
-        (0, -3.07, 0, 7.78, .027, .095, 'wood_floor'),
-        (0, .0, -.07, 7.85, 6.1, .065, 'wood_floor'),
+        (-3.94, -.82, 0, .17, 8.0, 2.9, 'brick_red'),
+        (3.94, -.82, 0, .17, 8.0, 2.9, 'plaster_warm'),
+        (0, -4.88, 0, 7.8, .17, 2.9, 'plaster_warm'),
+        (0, -4.78, .01, 7.78, .027, .095, 'wood_floor'),
+        (0, -.82, -.049, 7.85, 7.97, .06, 'wood_floor'),
+        (0, 3.10, .01, 7.7, .025, .10, 'wood_floor'),
+        (0, 2.94, 0, 2.65, .36, .92, 'wood_floor'),
+        (0, 2.93, .92, 2.72, .41, .045, 'marble'),
     ),
     'u01a_s7': (
         (-2.1, 2.40, 0, 3.35, .15, 2.68, 'plaster_warm'),
@@ -119,7 +123,7 @@ def apply_surfaces(u, eas, scene, actors, assets):
         comp.set_mobility(u.ComponentMobility.MOVABLE)
         comp.set_static_mesh(mesh)
         comp.set_material(0, materials[finish])
-        if sid == 'u01a_s5' and height >= 2.0:
+        if sid in ('u01a_s5', 'u01a_s6') and height >= 2.0:
             comp.set_collision_profile_name('BlockAll')
         else:
             comp.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)

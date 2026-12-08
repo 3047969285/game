@@ -44,7 +44,13 @@ DRESSING = {
         ("cardboard_box_01", -.18, 2.03, .75, .16, -13),
         ("book_encyclopedia_set_01", 1.31, 2.04, .75, .17, -7),
     ),
-    "u01a_s6": (("potted_plant_04",-1.75,.7,0,1.04,15), ("potted_plant_04",1.8,.66,0,1.16,-15)),
+    "u01a_s6": (
+        ("potted_plant_04", -2.45, 2.40, .01, 1.04, 15),
+        ("potted_plant_02", 2.60, 2.35, .01, 1.10, -15),
+        ("ceramic_vase_01", -.97, 2.86, .965, .30, 12),
+        ("book_encyclopedia_set_01", .77, 2.86, .965, .24, -11),
+        ("standing_picture_frame_01", .02, 2.87, .965, .30, 90),
+    ),
     "u01a_s7": (("cardboard_box_01",7.4,1.59,0,.37,9), ("potted_plant_02",-4.25,1.55,0,.8,-5)),
     "u01a_s8": (("potted_plant_02",2.52,1.55,0,.95,0), ("throw_pillows_01",1.45,-.33,.55,.32,25)),
     "u01b_s1": (("street_lamp_01",-4.1,5.4,0,3.6,0), ("street_lamp_01",4.2,7.4,0,3.7,180),
@@ -159,6 +165,56 @@ def ground_cockpit_headphones(u, scene, actors):
     return count
 
 
+def dress_cafe_table(u, scene, actors):
+    if scene['id'] != 'u01a_s6':
+        return 0
+    selected = [actor for actor in actors if actor.actor_has_tag('set:' + scene['id'])]
+    tables = [actor for actor in selected if actor.actor_has_tag('kit:cafe_table')]
+    if len(tables) != 1:
+        raise RuntimeError('第六幕需要一张已摆放的咖啡桌')
+    center, extent = tables[0].get_actor_bounds(False)
+    tabletop = float(center.z + extent.z)
+    seats = sorted(scene['people'], key=lambda person: person['pos'][0])
+    tea_meshes = '/Game/PolyHaven/Models/tea_set_01/tea_set_01_2k/StaticMeshes/tea_set_01'
+    meshes = {key: u.load_asset(path) for key, path in (
+        ('chair', '/Game/Memory/Props/SM_chair'),
+        ('coffee_cup', tea_meshes + '_cup_small_01'),
+    )}
+    if any(not isinstance(mesh, u.StaticMesh) for mesh in meshes.values()):
+        raise RuntimeError('缺少咖啡区的茶杯或木椅网格')
+    count = 0
+    chair_index = 0
+    for index, prop in enumerate(props_for(scene)):
+        kind = prop['kit']
+        if kind not in meshes:
+            continue
+        matches = [actor for actor in selected if actor.actor_has_tag(f'prop:{index}')]
+        if len(matches) != 1:
+            raise RuntimeError(f'咖啡区缺少第 {index} 号道具')
+        actor = matches[0]
+        actor.modify()
+        component = actor.static_mesh_component
+        component.modify()
+        component.set_static_mesh(meshes[kind])
+        component.set_editor_property('override_materials', [])
+        if kind == 'chair':
+            seat = seats[chair_index]
+            chair_index += 1
+            actor.set_actor_rotation(u.Rotator(yaw=seat['yaw']), False)
+            actor.set_actor_scale3d(u.Vector(1, 1, .94))
+            x, y, z = world_cm(scene, seat['pos'])
+            floor_z = z + 1.1
+        else:
+            actor.set_actor_scale3d(u.Vector(1, 1, 1))
+            x, y, _ = world_cm(scene, prop['pos'])
+            y -= 10
+            floor_z = tabletop + .15
+        bottom = float(meshes[kind].get_bounding_box().min.z) * actor.get_actor_scale3d().z
+        actor.set_actor_location(u.Vector(x, y, floor_z - bottom), False, False)
+        count += 1
+    return count
+
+
 def load_detail_meshes(u, mapping):
     ids = {row[0] for rows in DRESSING.values() for row in rows}
     meshes = {}
@@ -196,6 +252,7 @@ def main(u):
             place_details(u, eas, scene, meshes)
             ground_cockpit_headphones(u, scene, actors)
             place_cockpit_chairs(u, eas, scene)
+            dress_cafe_table(u, scene, actors)
             surface_count = apply_surfaces(u, eas, scene, actors, surfaces)
             print('WQ_U01_DETAIL ' + json.dumps({'scene':scene['id'], 'details':len(DRESSING.get(scene['id'], ())),
                                                   'head_anchors':result,'surfaces':surface_count},ensure_ascii=False), flush=True)
