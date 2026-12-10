@@ -964,6 +964,84 @@
    "yaw_offset": 0,
    "materials": {},
    "quality_verified": false
+  },
+  "ping_pong_ball": {
+   "asset": "/Game/Memory/Props/Unit06/SM_ping_pong_ball",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "ice_bucket": {
+   "asset": "/Game/Memory/Props/Unit06/SM_ice_bucket",
+   "source": "code",
+   "scale": 0.999999944310992,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "microwave": {
+   "asset": "/Game/Memory/Props/Unit06/SM_microwave",
+   "source": "code",
+   "scale": 1.0000000154754454,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "apartment_key": {
+   "asset": "/Game/Memory/Props/Unit06/SM_apartment_key",
+   "source": "code",
+   "scale": 1.008403413873738,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "church_donation_box": {
+   "asset": "/Game/Memory/Props/Unit06/SM_church_donation_box",
+   "source": "code",
+   "scale": 0.9994390889372062,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "waiting_list_board": {
+   "asset": "/Game/Memory/Props/Unit06/SM_waiting_list_board",
+   "source": "code",
+   "scale": 0.999999990255694,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "food_pack": {
+   "asset": "/Game/Memory/Props/Unit06/SM_food_pack",
+   "source": "code",
+   "scale": 0.9978400789262105,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "motel_bed": {
+   "asset": "/Game/Memory/Props/Unit06/SM_motel_bed",
+   "source": "code",
+   "scale": 1.0002484092855166,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "cash_envelope": {
+   "asset": "/Game/Memory/Props/Unit06/SM_cash_envelope",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "moving_box": {
+   "asset": "/Game/PolyHaven/Models/cardboard_box_01/cardboard_box_01_2k/StaticMeshes/cardboard_box_01_2k",
+   "source": "polyhaven",
+   "fit": "size",
+   "materials": {}
   }
  },
  "clutter_polyhaven": [

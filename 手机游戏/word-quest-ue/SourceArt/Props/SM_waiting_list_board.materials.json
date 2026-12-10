@@ -1,0 +1,55 @@
+{
+ "kit": "waiting_list_board",
+ "dims_m": [
+  1.16,
+  0.235,
+  1.58
+ ],
+ "materials": {
+  "M_wood": {
+   "color": "#705C47",
+   "roughness": 0.55,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_cork": {
+   "color": "#A8835C",
+   "roughness": 0.91,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_printed_forms": {
+   "color": "#D8CFB9",
+   "roughness": 0.87,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_push_pin": {
+   "color": "#714A34",
+   "roughness": 0.56,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_rules": {
+   "color": "#6E7473",
+   "roughness": 0.87,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

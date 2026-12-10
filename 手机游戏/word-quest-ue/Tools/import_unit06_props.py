@@ -1,4 +1,4 @@
-"""Import the three authored Unit 06 Text C meshes in the locked UE editor."""
+"""Import the authored Unit 06 meshes in the locked UE editor."""
 import json
 import math
 import os
@@ -6,15 +6,20 @@ import traceback
 
 from import_unit01_scene_props import MAP, SOURCE, import_mesh
 
-UNIT_KITS = ('bookshop_front', 'survey_chart_board', 'trade_zone_gate')
+UNIT_KITS = {
+    'section_a': ('ping_pong_ball', 'ice_bucket', 'microwave', 'apartment_key',
+                  'church_donation_box', 'waiting_list_board', 'food_pack',
+                  'motel_bed', 'cash_envelope'),
+    'section_c': ('bookshop_front', 'survey_chart_board', 'trade_zone_gate'),
+}
 DESTINATION = '/Game/Memory/Props/Unit06'
 
 
-def main(u):
+def main(u, section=None):
     document = json.loads(MAP.read_text())
     editor = u.EditorAssetLibrary
     tools = u.AssetToolsHelpers.get_asset_tools()
-    for kit in UNIT_KITS:
+    for kit in (UNIT_KITS[section] if section else (kit for kits in UNIT_KITS.values() for kit in kits)):
         path = import_mesh(u, kit, tools, editor, DESTINATION)
         mesh = u.load_asset(path)
         dimensions = json.loads((SOURCE / f'SM_{kit}.materials.json').read_text())['dims_m']
@@ -30,6 +35,13 @@ def main(u):
             **document['kits'].get(kit, {}), 'asset': path, 'source': 'code',
             'scale': scale, 'yaw_offset': 0, 'materials': {}, 'quality_verified': False,
         }
+    if section in (None, 'section_a'):
+        cardboard = document['clutter_imported']['cardboard_box_01']
+        if not editor.does_asset_exist(cardboard):
+            raise FileNotFoundError(cardboard)
+        document['kits']['moving_box'] = {
+            'asset': cardboard, 'source': 'polyhaven', 'fit': 'size', 'materials': {},
+        }
     pending = MAP.with_suffix('.json.tmp')
     pending.write_text(json.dumps(document, ensure_ascii=False, indent=1) + '\n')
     pending.replace(MAP)
@@ -38,7 +50,7 @@ def main(u):
 if __name__ == '__main__':
     try:
         import unreal
-        main(unreal)
+        main(unreal, os.environ.get("WQ_TEXTBOOK_SECTION"))
         unreal.log_warning('WQ_U06_PROP_IMPORT_DONE')
         os._exit(0)
     except Exception:

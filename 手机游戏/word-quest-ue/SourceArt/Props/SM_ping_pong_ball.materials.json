@@ -1,0 +1,19 @@
+{
+ "kit": "ping_pong_ball",
+ "dims_m": [
+  0.04,
+  0.04,
+  0.04
+ ],
+ "materials": {
+  "M_seamless_polymer": {
+   "color": "#F1EEE4",
+   "roughness": 0.44,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

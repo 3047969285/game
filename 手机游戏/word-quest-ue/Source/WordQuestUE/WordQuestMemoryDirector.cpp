@@ -405,7 +405,11 @@ void UWordQuestMemoryDirector::EnterScene()
  auto* Human=Cast<AWordQuestFirstPersonCharacter>(PC->GetPawn());
  if(!Human)
  {
-  Human=GetWorld()->SpawnActor<AWordQuestFirstPersonCharacter>();
+  const auto* Capsule=GetDefault<AWordQuestFirstPersonCharacter>()->GetCapsuleComponent();
+  const FVector SpawnLocation(Pos.X,Pos.Y,Origin.Z+Capsule->GetScaledCapsuleHalfHeight()+2.f);
+  FActorSpawnParameters SpawnParams;
+  SpawnParams.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButDontSpawnIfColliding;
+  Human=GetWorld()->SpawnActor<AWordQuestFirstPersonCharacter>(SpawnLocation,FRotator(0,Rot.Yaw,0),SpawnParams);
   if(Human)PC->Possess(Human);
  }
  if(!Human)
@@ -432,8 +436,8 @@ void UWordQuestMemoryDirector::EnterScene()
  ChineseSentences.Reset();
  SentenceIndex=0;
  ExerciseIndex=0;
- LayerReveal=LayerTarget=0;
- UpdateLayers(0);
+ LayerReveal=LayerTarget=Field(Scene,TEXT("initial_layer"))==TEXT("now")?1.f:0.f;
+ UpdateLayers(LayerReveal);
  UE_LOG(LogTemp,Display,TEXT("已进入教材场景 %s，句子数=%d"),*Id,Sentences.Num());
  const FString PreExercise=Field(Scene,TEXT("pre_exercise"));
  bPreReadingExercise=!PreExercise.IsEmpty();
@@ -458,12 +462,19 @@ void UWordQuestMemoryDirector::DisplaySentence()
    UE_LOG(LogTemp,Error,TEXT("无法播放教材旁白 %s"),*Spoken->WavePath);
  }
  CurrentSentence=Sentences[SentenceIndex];ReloadCurrentHighlights();auto Scene=Scenes[SceneIndex]->AsObject();
- if(Section==TEXT("section_b"))
+ double RevealSentence=0;
+ if(Scene->TryGetNumberField(TEXT("then_sentence"),RevealSentence))
+ {
+  if(SentenceIndex+1>=int32(RevealSentence))LayerTarget=0;
+ }
+ else if(Scene->TryGetNumberField(TEXT("now_sentence"),RevealSentence))
+ {
+  if(SentenceIndex+1>=int32(RevealSentence))LayerTarget=1;
+ }
+ else if(Section==TEXT("section_b"))
  {
   const FString Lower=CurrentSentence.ToLower();
-  bool Now=Lower.Contains(TEXT("now"))||Lower.Contains(TEXT("today"))||Lower.Contains(TEXT("these days"));
-  double Trigger=0;if(Scene->TryGetNumberField(TEXT("now_sentence"),Trigger))Now=SentenceIndex+1>=int32(Trigger);
-  if(Now)LayerTarget=1;
+  if(Lower.Contains(TEXT("now"))||Lower.Contains(TEXT("today"))||Lower.Contains(TEXT("these days")))LayerTarget=1;
  }
  UI->ShowMemory(Field(Scene,TEXT("title")),CurrentSentence,bChinese?TEXT("中文译文尚未提供"):TEXT(""),TEXT(""));MatchWords(CurrentSentence);
 }

@@ -2,10 +2,10 @@
 Only generated actors are replaced; authored assets and manual actors are preserved.
 Every referenced kit must resolve to its final mapped mesh and material.
 """
-import os,sys,math,argparse,json,hashlib
+import os,sys,math,argparse,json,re
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from textbook_scene_contract import ROOT,read_unit,world_cm,shot_camera,shot_fov,scene_fog_density,prop_tags,level_path,read_asset_map,asset_spec,props_for,mapped_surface_clutter,kit_surface_role,scene_surface_role
+from textbook_scene_contract import ROOT,read_unit,world_cm,shot_camera,shot_fov,scene_fog_density,prop_tags,level_path,read_asset_map,asset_spec,props_for,mapped_surface_clutter,kit_surface_role,scene_surface_role,article_source_tag
 from textbook_environment import spawn_hdri_sky,should_spawn_hdri_dome
 from room_shell import apply_room_lighting
 from textbook_reveal_materials import set_solid_reveal_mask,textured_reveal
@@ -51,19 +51,21 @@ def scene_exposure_profile(light):
 def reuse_staged_people(u, scene, actors):
     from textbook_character_staging import resolve_cast
 
-    existing = {str(tag).split(':', 1)[1]: actor
-                for actor in actors if actor.actor_has_tag('set:' + scene['id'])
-                for tag in actor.tags if str(tag).startswith('actor:')}
+    existing = [actor for actor in actors if actor.actor_has_tag('set:' + scene['id'])
+                and any(str(tag).startswith('actor:') for tag in actor.tags)]
     if len(existing) != len(scene.get('people', [])):
         raise RuntimeError('现有关卡演员数量与剧本不符：' + scene['id'])
     people = []
     for person in scene.get('people', []):
         role = person['role']
-        actor = existing.get(role)
         cid = resolve_cast(person, scene['id'])
-        required = ('character:' + cid, 'pose:' + person.get('pose', 'stand'))
-        if not actor or not all(actor.actor_has_tag(tag) for tag in required):
-            raise RuntimeError(f"现有关卡缺少匹配的角色：{scene['id']}/{role}")
+        required = ('actor:' + role, 'character:' + cid,
+                    'pose:' + person.get('pose', 'stand'), 'layer:' + person.get('layer', 'always'))
+        matches = [actor for actor in existing if all(actor.actor_has_tag(tag) for tag in required)]
+        if len(matches) != 1:
+            raise RuntimeError(f"现有关卡角色匹配数应为 1：{scene['id']}/{role}，实际 {len(matches)}")
+        actor = matches[0]
+        existing.remove(actor)
         actor.set_actor_location(u.Vector(*world_cm(scene, person['pos'])), False, False)
         actor.set_actor_rotation(u.Rotator(yaw=float(person.get('yaw', 0))), False)
         source = next(str(tag).split(':', 1)[1] for tag in actor.tags if str(tag).startswith('source:'))
@@ -138,10 +140,10 @@ def editor_main(u):
                     strength=u.MaterialEditingLibrary.get_material_instance_scalar_parameter_value(source,'EmissiveStrength');v=u.LinearColor(v.r*strength,v.g*strength,v.b*strength,1)
                 u.MaterialEditingLibrary.set_material_instance_vector_parameter_value(mi,n,v)
             for n in ['Roughness','Metallic','Opacity']:u.MaterialEditingLibrary.set_material_instance_scalar_parameter_value(mi,n,u.MaterialEditingLibrary.get_material_instance_scalar_parameter_value(source,n))
-        elif source.get_name().startswith('M_Unit01_'):
+        elif re.match(r'^M_Unit[0-9]{2}_', source.get_name()):
             # The imported Blender materials declare their defaults in a
             # sidecar. Seed the reveal instance with those same values.
-            kit, slot = source.get_name().removeprefix('M_Unit01_').split('_M_', 1)
+            kit, slot = source.get_name().split('_', 2)[2].split('_M_', 1)
             sidecar = ROOT/'SourceArt/Props'/f'SM_{kit}.materials.json'
             spec = json.loads(sidecar.read_text())['materials']['M_'+slot]
             from import_unit01_scene_props import linear_color
@@ -183,8 +185,7 @@ def editor_main(u):
                 retained_people.append(a)
             else:
                 eas.destroy_actor(a)
-        digest=hashlib.sha256(json.dumps(data,sort_keys=True).encode()).hexdigest()
-        spawn(u.TargetPoint,'TEXTBOOK_SOURCE_METADATA',[0,0,0],['source:'+digest])
+        spawn(u.TargetPoint,'TEXTBOOK_SOURCE_METADATA',[0,0,0],[article_source_tag(data, article)])
         for scene in article['scenes']:
             sid=scene['id']; base=['set:'+sid]
             room=scene.get('room')

@@ -2,7 +2,6 @@
 #include "WordQuestHUD.h"
 #include "WordQuestMemoryDirector.h"
 #include "WordQuestMemoryNavigation.h"
-#include "WordQuestFirstPersonCharacter.h"
 #include "WordQuestWorldInteraction.h"
 #include "WordQuestNpcDirector.h"
 #include "GameFramework/HUD.h"
@@ -11,7 +10,7 @@
 
 AWordQuestMemoryGameMode::AWordQuestMemoryGameMode()
 {
-	DefaultPawnClass = AWordQuestFirstPersonCharacter::StaticClass();
+	DefaultPawnClass = nullptr;
 	PlayerControllerClass = APlayerController::StaticClass();
 	HUDClass = AHUD::StaticClass();
 	MemoryDirector = CreateDefaultSubobject<UWordQuestMemoryDirector>(TEXT("MemoryDirector"));

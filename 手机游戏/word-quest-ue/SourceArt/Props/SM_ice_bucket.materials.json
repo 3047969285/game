@@ -1,0 +1,37 @@
+{
+ "kit": "ice_bucket",
+ "dims_m": [
+  0.274,
+  0.274,
+  0.256
+ ],
+ "materials": {
+  "M_brushed_steel": {
+   "color": "#828B90",
+   "roughness": 0.32,
+   "metallic": 0.85,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_rim": {
+   "color": "#B7BEC1",
+   "roughness": 0.22,
+   "metallic": 0.85,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_frosted_ice": {
+   "color": "#BFD5DE",
+   "roughness": 0.25,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

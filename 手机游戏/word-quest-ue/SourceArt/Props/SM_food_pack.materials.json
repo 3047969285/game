@@ -1,0 +1,37 @@
+{
+ "kit": "food_pack",
+ "dims_m": [
+  0.187,
+  0.115,
+  0.231
+ ],
+ "materials": {
+  "M_uncoated_paper": {
+   "color": "#B49A6E",
+   "roughness": 0.79,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_label_paper": {
+   "color": "#D3C7A8",
+   "roughness": 0.81,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_print": {
+   "color": "#546B54",
+   "roughness": 0.75,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

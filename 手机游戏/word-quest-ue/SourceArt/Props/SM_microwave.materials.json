@@ -1,0 +1,55 @@
+{
+ "kit": "microwave",
+ "dims_m": [
+  0.493,
+  0.451,
+  0.305
+ ],
+ "materials": {
+  "M_appliance_steel": {
+   "color": "#A0A4A5",
+   "roughness": 0.34,
+   "metallic": 0.64,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_polymer": {
+   "color": "#1B2124",
+   "roughness": 0.44,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_door_glass": {
+   "color": "#262C30",
+   "roughness": 0.18,
+   "metallic": 0.24,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_handle": {
+   "color": "#858D90",
+   "roughness": 0.26,
+   "metallic": 0.78,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_display": {
+   "color": "#153331",
+   "roughness": 0.29,
+   "metallic": 0.0,
+   "emission": "#70B6A1",
+   "emission_strength": 0.14,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

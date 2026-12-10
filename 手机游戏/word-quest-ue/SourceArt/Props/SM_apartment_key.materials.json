@@ -1,0 +1,19 @@
+{
+ "kit": "apartment_key",
+ "dims_m": [
+  0.048,
+  0.024,
+  0.006
+ ],
+ "materials": {
+  "M_cut_brass": {
+   "color": "#B09A62",
+   "roughness": 0.38,
+   "metallic": 0.88,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

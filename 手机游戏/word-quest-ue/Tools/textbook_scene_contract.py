@@ -1,4 +1,5 @@
 """Pure schema/coordinate contract for textbook scene generation (no Unreal import)."""
+import hashlib
 import json
 import math
 import re
@@ -35,6 +36,11 @@ def validate(data):
             ids.add(sid); triple(scene['origin'],'origin')
             if not isinstance(scene.get('paragraphs'),list) or any(type(n)!=int or n<1 for n in scene['paragraphs']): raise ValueError('Invalid paragraph indexes')
             if not scene['paragraphs'] and not scene.get('exercises'):raise ValueError('Empty set must contain an exercise')
+            if scene.get('initial_layer', 'then') not in ('then', 'now'):
+                raise ValueError('无效的开场时间层：' + sid)
+            transition_fields = [key for key in ('now_sentence', 'then_sentence') if key in scene]
+            if len(transition_fields)>1 or any(type(scene[key]) is not int or scene[key]<1 for key in transition_fields):
+                raise ValueError('无效的今昔切换句：' + sid)
             for prop in scene.get('props',[]):
                 if not re.fullmatch(r'[A-Za-z0-9_]+',prop['kit']): raise ValueError('Unsafe kit name')
                 triple(prop['pos'],'prop.pos'); triple(prop.get('size',[1,1,1]),'prop.size')
@@ -120,6 +126,12 @@ def move_camera_to_minimum_subject_distance(position,focus,distance_cm):
     return p
 
 def level_path(data,article): return f"/Game/Memory/Scenes/U{data['unit']:02d}/{article['level']}"
+
+def article_source_tag(data, article):
+    source = {**data, 'articles': [article]}
+    digest = hashlib.sha256(json.dumps(source, sort_keys=True).encode()).hexdigest()
+    return 'article-source:' + digest
+
 
 def prop_tags(scene,prop,index):
     tags=['textbook_generated','set:'+scene['id'],'layer:'+prop.get('layer','always'),f'prop:{index}','kit:'+prop['kit']]

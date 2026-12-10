@@ -1,0 +1,46 @@
+{
+ "kit": "church_donation_box",
+ "dims_m": [
+  0.59,
+  0.47,
+  0.891
+ ],
+ "materials": {
+  "M_edge_oak": {
+   "color": "#514030",
+   "roughness": 0.54,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_stained_oak": {
+   "color": "#70563F",
+   "roughness": 0.56,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_slot": {
+   "color": "#17120D",
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_aged_brass": {
+   "color": "#897345",
+   "roughness": 0.43,
+   "metallic": 0.63,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

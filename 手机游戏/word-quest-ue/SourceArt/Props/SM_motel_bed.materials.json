@@ -1,0 +1,55 @@
+{
+ "kit": "motel_bed",
+ "dims_m": [
+  2.013,
+  1.418,
+  0.59
+ ],
+ "materials": {
+  "M_walnut_veneer": {
+   "color": "#584034",
+   "roughness": 0.49,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_mattress_ticking": {
+   "color": "#D7C7B1",
+   "roughness": 0.89,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_sage_quilt": {
+   "color": "#677467",
+   "roughness": 0.91,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_pillow_cotton": {
+   "color": "#CAC3AC",
+   "roughness": 0.94,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_quilt_binding": {
+   "color": "#4C584D",
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

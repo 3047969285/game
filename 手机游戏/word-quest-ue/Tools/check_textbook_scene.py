@@ -4,7 +4,7 @@ A successful capture is not a visual PASS. Missing final assets / people / surfa
 import os,sys,json,argparse,hashlib,time,subprocess,math,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from textbook_scene_contract import ROOT,read_unit,level_path,prop_tags,props_for,read_asset_map,asset_spec,world_cm,shot_camera,shot_fov,scene_fog_density,move_camera_outside_bounds,move_camera_to_minimum_subject_distance
+from textbook_scene_contract import ROOT,read_unit,level_path,prop_tags,props_for,read_asset_map,asset_spec,world_cm,shot_camera,shot_fov,scene_fog_density,move_camera_outside_bounds,move_camera_to_minimum_subject_distance,article_source_tag
 from textbook_environment import scene_hdri_path,spawn_hdri_sky
 from acceptance_resolution import SCENE_SIZE
 
@@ -32,10 +32,10 @@ def load_capture_level(level_editor, path, discard_policy):
 
 from textbook_character_staging import refresh_scene_characters
 
-def camera_obstacle_bounds(u, focus, scene_id, actors):
+def camera_obstacle_bounds(u, focus, scene_id, actors, inactive_layer):
  focus_point=[float(focus.x),float(focus.y),float(focus.z)];obstacles=[]
  for actor in actors:
-  if not actor.actor_has_tag('set:'+scene_id) or actor.actor_has_tag('environment:sky') or actor.actor_has_tag('layer:now'):continue
+  if not actor.actor_has_tag('set:'+scene_id) or actor.actor_has_tag('environment:sky') or actor.actor_has_tag('layer:'+inactive_layer):continue
   if not (isinstance(actor,u.StaticMeshActor) or actor.actor_has_tag('memory_face')
           or any(str(tag).startswith('actor:') for tag in actor.tags)):continue
   center,extent=actor.get_actor_bounds(False)
@@ -47,9 +47,9 @@ def camera_obstacle_bounds(u, focus, scene_id, actors):
   obstacles.append((actor,center_values,extent_values))
  return obstacles
 
-def resolve_camera_bounds(u, position, focus, scene_id, actors):
+def resolve_camera_bounds(u, position, focus, scene_id, actors, inactive_layer):
  current=[float(position.x),float(position.y),float(position.z)];adjustments=[]
- geometry=camera_obstacle_bounds(u,focus,scene_id,actors)
+ geometry=camera_obstacle_bounds(u,focus,scene_id,actors,inactive_layer)
  # A basket or phone insert is deliberately closer than a portrait.
  # Keep the intended framing distance if an obstacle moves the camera.
  clearance_distance=min(190.0,(position-focus).length())
@@ -173,15 +173,19 @@ def editor_main(u):
       def temp_spawn(cls,label,loc,tags):
        x=eas.spawn_actor_from_class(cls,u.Vector(*loc));x.set_actor_label(label);x.set_actor_location(u.Vector(*loc),False,True);x.set_editor_property('tags',[u.Name(t) for t in ['textbook_generated']+tags]);return x
       spawn_hdri_sky(u,temp_spawn,scene,u.load_asset(sky_path));actors=list(eas.get_all_level_actors())
-    digest=hashlib.sha256(json.dumps(data,sort_keys=True).encode()).hexdigest();assert any(a.actor_has_tag('source:'+digest) for a in actors),'Scene JSON changed since build; rebuild first'
+    legacy='source:'+hashlib.sha256(json.dumps(data,sort_keys=True).encode()).hexdigest()
+    current=article_source_tag(data, article)
+    assert any(a.get_actor_label()=='TEXTBOOK_SOURCE_METADATA'
+               and (a.actor_has_tag(current) or a.actor_has_tag(legacy)) for a in actors), '篇章场景数据已变化，需要重建'
     if not any(r['scene']==scene['id'] for r in results):results.append(audit(article,scene,actors))
+    inactive_layer='then' if scene.get('initial_layer')=='now' else 'now'
     for a in actors:
      is_set=any(str(t).startswith('set:') for t in a.tags)
      if is_set:
       active=a.actor_has_tag('set:'+scene['id'])
       # Match the game's initial period on each set. Showing the two
       # periods together makes coincident meshes (e.g. the boards) overlap.
-      visible=active and not a.actor_has_tag('layer:now')
+      visible=active and not a.actor_has_tag('layer:'+inactive_layer)
       a.set_is_temporarily_hidden_in_editor(not visible)
       a.set_actor_hidden_in_game(not visible)
       if isinstance(a,u.PostProcessVolume):a.set_editor_property('enabled',active)
@@ -206,7 +210,7 @@ def editor_main(u):
     # and stitches them, avoiding a large SceneCapture render target.
     camera_position,camera_look=shot_camera(scene,shot)
     requested_location=u.Vector(*world_cm(scene,camera_position));look=u.Vector(*world_cm(scene,camera_look))
-    location,camera_adjustments=resolve_camera_bounds(u,requested_location,look,scene['id'],actors)
+    location,camera_adjustments=resolve_camera_bounds(u,requested_location,look,scene['id'],actors,inactive_layer)
     rotation=u.MathLibrary.find_look_at_rotation(location,look)
     cam.set_actor_location(location,False,True);cam.set_actor_rotation(rotation,False)
     cine=cam.get_cine_camera_component(); filmback=cine.get_editor_property('filmback')
@@ -227,7 +231,7 @@ def editor_main(u):
     cine.set_editor_property('post_process_settings',settings);cine.set_editor_property('post_process_blend_weight',1.)
     u.get_editor_subsystem(u.UnrealEditorSubsystem).set_level_viewport_camera_info(location,rotation)
     intersections=[];lights=[]
-    for actor,center,extent in camera_obstacle_bounds(u,look,scene['id'],actors):
+    for actor,center,extent in camera_obstacle_bounds(u,look,scene['id'],actors,inactive_layer):
      if all(abs([location.x,location.y,location.z][i]-center[i])<extent[i] for i in range(3)):
       intersections.append(actor.get_actor_label())
     for a in actors:

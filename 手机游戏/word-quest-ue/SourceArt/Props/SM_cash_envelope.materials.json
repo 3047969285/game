@@ -1,0 +1,28 @@
+{
+ "kit": "cash_envelope",
+ "dims_m": [
+  0.16,
+  0.083,
+  0.004
+ ],
+ "materials": {
+  "M_envelope": {
+   "color": "#C1AA83",
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_fold": {
+   "color": "#A9926B",
+   "roughness": 0.87,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}
