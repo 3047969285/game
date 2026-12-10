@@ -1,0 +1,46 @@
+{
+ "kit": "eye_model",
+ "dims_m": [
+  0.87,
+  0.699,
+  1.795
+ ],
+ "materials": {
+  "M_display_stand": {
+   "color": "#465364",
+   "roughness": 0.64,
+   "metallic": 0.15,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_enamel_surface": {
+   "color": "#DADCD2",
+   "roughness": 0.28,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_iris": {
+   "color": "#587A7C",
+   "roughness": 0.33,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_pupil": {
+   "color": "#111B22",
+   "roughness": 0.22,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

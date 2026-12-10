@@ -1,0 +1,73 @@
+{
+ "kit": "toy_stall",
+ "dims_m": [
+  2.43,
+  1.213,
+  2.21
+ ],
+ "materials": {
+  "M_woven_canopy": {
+   "color": "#607A78",
+   "roughness": 0.88,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_canopy_seam": {
+   "color": "#D0C2A1",
+   "roughness": 0.88,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_wooden_shelving": {
+   "color": "#79634C",
+   "roughness": 0.63,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_wool_russet": {
+   "color": "#A77A5E",
+   "roughness": 0.91,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_sewn_eyes": {
+   "color": "#302A26",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_wool_green": {
+   "color": "#829183",
+   "roughness": 0.91,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_wool_cream": {
+   "color": "#C1B398",
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

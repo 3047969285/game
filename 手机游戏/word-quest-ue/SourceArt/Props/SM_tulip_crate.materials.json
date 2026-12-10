@@ -1,0 +1,64 @@
+{
+ "kit": "tulip_crate",
+ "dims_m": [
+  0.61,
+  0.412,
+  0.307
+ ],
+ "materials": {
+  "M_unfinished_pine": {
+   "color": "#A08765",
+   "roughness": 0.72,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_packing_compost": {
+   "color": "#4B3D2F",
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_leaves": {
+   "color": "#587544",
+   "roughness": 0.77,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_vermilion": {
+   "color": "#BA453F",
+   "roughness": 0.72,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_tulip_gold": {
+   "color": "#D5A442",
+   "roughness": 0.76,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_wine": {
+   "color": "#7B4056",
+   "roughness": 0.76,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

@@ -1,0 +1,28 @@
+{
+ "kit": "trading_rail",
+ "dims_m": [
+  4.0,
+  0.13,
+  1.004
+ ],
+ "materials": {
+  "M_handrail": {
+   "color": "#544234",
+   "roughness": 0.52,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_brushed_brass": {
+   "color": "#8C7B51",
+   "roughness": 0.34,
+   "metallic": 0.7,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

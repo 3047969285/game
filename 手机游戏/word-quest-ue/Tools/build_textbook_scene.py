@@ -74,6 +74,33 @@ def reuse_staged_people(u, scene, actors):
     return {'scene': scene['id'], 'people': people, 'errors': []}
 
 
+def require_article_inputs(article, mapping, asset_exists):
+    from textbook_character_staging import resolve_cast
+
+    issues = []
+    for scene in article['scenes']:
+        sid = scene['id']
+        replaced = scene.get('room', {}).get('replaces', ())
+        for kit in sorted({prop['kit'] for prop in props_for(scene)} - set(replaced)):
+            spec = asset_spec(mapping, kit)
+            asset = spec.get('asset') or spec.get('path')
+            if not asset or not asset_exists(asset):
+                issues.append(f'{sid} 缺少道具 {kit}（{asset or "未映射"}）')
+                continue
+            overrides = spec.get('materials', {})
+            paths = overrides.values() if isinstance(overrides, dict) else overrides
+            for path in paths:
+                if not asset_exists(path):
+                    issues.append(f'{sid} 的 {kit} 缺少材质 {path}')
+        for person in scene.get('people', ()):
+            try:
+                resolve_cast(person, sid)
+            except ValueError as error:
+                issues.append(f'{sid} 角色 {person["role"]}：{error}')
+    if issues:
+        raise ValueError('篇章缺少构建资源\n' + '\n'.join(dict.fromkeys(issues)))
+
+
 def editor_main(u):
     data=read_unit(int(os.environ.get('WQ_TEXTBOOK_UNIT','1')),os.environ.get('WQ_TEXTBOOK_SOURCE'))
     from textbook_reference_audit import require_references
@@ -130,7 +157,12 @@ def editor_main(u):
             else:
                 set_solid_reveal_mask(u, m)
             u.MaterialEditingLibrary.recompile_material(m);u.EditorAssetLibrary.save_loaded_asset(m)
-        parent=u.load_asset(parent_path); dest='/Game/Memory/Materials/MI_Reveal_'+source.get_name()
+        parent=u.load_asset(parent_path)
+        if not translucent and set_solid_reveal_mask(u, parent):
+            u.MaterialEditingLibrary.recompile_material(parent)
+            if not u.EditorAssetLibrary.save_loaded_asset(parent):
+                raise RuntimeError('无法保存回忆显隐材质：'+parent_path)
+        dest='/Game/Memory/Materials/MI_Reveal_'+source.get_name()
         mi=u.load_asset(dest) if u.EditorAssetLibrary.does_asset_exist(dest) else assets.create_asset('MI_Reveal_'+source.get_name(),'/Game/Memory/Materials',u.MaterialInstanceConstant,u.MaterialInstanceConstantFactoryNew())
         u.MaterialEditingLibrary.set_material_instance_parent(mi,parent)
         if isinstance(source,u.MaterialInstance):
@@ -172,6 +204,7 @@ def editor_main(u):
         return material_asset
     for article in data['articles']:
         if os.environ.get('WQ_TEXTBOOK_SECTION') and article['section']!=os.environ['WQ_TEXTBOOK_SECTION']: continue
+        require_article_inputs(article, mapping, u.EditorAssetLibrary.does_asset_exist)
         path=level_path(data,article)
         if u.EditorAssetLibrary.does_asset_exist(path):
             if not les.load_level(path): raise RuntimeError('Load failed: '+path)

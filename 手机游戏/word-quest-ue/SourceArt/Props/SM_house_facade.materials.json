@@ -1,0 +1,55 @@
+{
+ "kit": "house_facade",
+ "dims_m": [
+  6.19,
+  0.949,
+  3.88
+ ],
+ "materials": {
+  "M_brick_face": {
+   "color": "#9C7761",
+   "roughness": 0.79,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_casing": {
+   "color": "#CEC4AC",
+   "roughness": 0.72,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_shingles": {
+   "color": "#473F3C",
+   "roughness": 0.84,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_painted_door": {
+   "color": "#586354",
+   "roughness": 0.61,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_reflecting_glazing": {
+   "color": "#56656A",
+   "roughness": 0.24,
+   "metallic": 0.18,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

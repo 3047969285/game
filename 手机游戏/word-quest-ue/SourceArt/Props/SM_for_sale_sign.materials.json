@@ -1,0 +1,28 @@
+{
+ "kit": "for_sale_sign",
+ "dims_m": [
+  0.88,
+  0.071,
+  1.23
+ ],
+ "materials": {
+  "M_painted_support": {
+   "color": "#E2DCCB",
+   "roughness": 0.68,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_sign_print": {
+   "color": "#A7473B",
+   "roughness": 0.65,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

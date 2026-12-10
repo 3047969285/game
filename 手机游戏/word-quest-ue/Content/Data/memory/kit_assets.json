@@ -1042,6 +1042,111 @@
    "source": "polyhaven",
    "fit": "size",
    "materials": {}
+  },
+  "oil_barrel": {
+   "asset": "/Game/Memory/Props/Unit06/SM_oil_barrel",
+   "source": "code",
+   "scale": 0.9994507658204601,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "price_board": {
+   "asset": "/Game/Memory/Props/Unit06/SM_price_board",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false,
+   "fit": "size"
+  },
+  "eye_model": {
+   "asset": "/Game/Memory/Props/Unit06/SM_eye_model",
+   "source": "code",
+   "scale": 0.9999999823464789,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "tulip_bed": {
+   "asset": "/Game/Memory/Props/Unit06/SM_tulip_bed",
+   "source": "code",
+   "scale": 1.0000000000000002,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "auction_table": {
+   "asset": "/Game/Memory/Props/Unit06/SM_auction_table",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "tulip_crate": {
+   "asset": "/Game/Memory/Props/Unit06/SM_tulip_crate",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "house_facade": {
+   "asset": "/Game/Memory/Props/Unit06/SM_house_facade",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "for_sale_sign": {
+   "asset": "/Game/Memory/Props/Unit06/SM_for_sale_sign",
+   "source": "code",
+   "scale": 0.9999999963574645,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "price_thermometer": {
+   "asset": "/Game/Memory/Props/Unit06/SM_price_thermometer",
+   "source": "code",
+   "scale": 1.0000000636137902,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "trading_rail": {
+   "asset": "/Game/Memory/Props/Unit06/SM_trading_rail",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "billboard": {
+   "asset": "/Game/Memory/Props/Unit06/SM_billboard",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "stock_index_board": {
+   "asset": "/Game/Memory/Props/Unit06/SM_stock_index_board",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "toy_stall": {
+   "asset": "/Game/Memory/Props/Unit06/SM_toy_stall",
+   "source": "code",
+   "scale": 1.0000000000000002,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
   }
  },
  "clutter_polyhaven": [

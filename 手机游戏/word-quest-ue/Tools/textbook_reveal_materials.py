@@ -6,7 +6,7 @@ def set_solid_reveal_mask(u, material):
     mel = u.MaterialEditingLibrary
     existing = mel.get_material_property_input_node(material, u.MaterialProperty.MP_OPACITY_MASK)
     if existing is not None and existing.get_editor_property("desc") == "WQBoundedReveal":
-        return
+        return False
     reveal = None
     if existing is not None:
         reveal = next((node for node in mel.get_inputs_for_material_expression(material, existing)
@@ -30,6 +30,7 @@ def set_solid_reveal_mask(u, material):
     assert mel.connect_material_expressions(clamp, "", subtract, "B")
     assert mel.connect_material_property(subtract, "", u.MaterialProperty.MP_OPACITY_MASK)
     material.set_editor_property("opacity_mask_clip_value", .001)
+    return True
 
 
 def textured_reveal(u, assets, source):

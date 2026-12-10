@@ -1,0 +1,55 @@
+{
+ "kit": "stock_index_board",
+ "dims_m": [
+  3.0,
+  0.088,
+  1.6
+ ],
+ "materials": {
+  "M_powdercoat": {
+   "color": "#323B44",
+   "roughness": 0.48,
+   "metallic": 0.26,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_glass_backing": {
+   "color": "#182630",
+   "roughness": 0.35,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_annotation": {
+   "color": "#CDD8DA",
+   "roughness": 0.57,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_increase": {
+   "color": "#58B698",
+   "roughness": 0.55,
+   "metallic": 0.0,
+   "emission": "#6FE1B4",
+   "emission_strength": 0.15,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_decrease": {
+   "color": "#C76E5E",
+   "roughness": 0.54,
+   "metallic": 0.0,
+   "emission": "#E37E69",
+   "emission_strength": 0.1,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

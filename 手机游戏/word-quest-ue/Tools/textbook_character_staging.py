@@ -589,6 +589,12 @@ UNIT01_SUPPORTING_CAST = {
 
 UNIT06_CAST = {
     'u06a': {'sue': 'maria', 'friend_a': 'lin', 'cashier': 'paul'},
+    'u06b': {'executive_0': 'paul', 'executive_1': 'maria', 'worker_1': 'me2026',
+             'worker_2': 'lin', 'executive_2': 'paul', 'executive_3': 'maria',
+             'family_a': 'maria', 'family_b': 'paul', 'associate_3': 'me2026',
+             'associate_4': 'lin', 'executive_4': 'maria', 'executive_5': 'paul',
+             'engineer_1': 'lin', 'engineer_2': 'me2026', 'child_1': 'jack',
+             'friend_b': 'maria'},
     'u06c': {'student_1': 'lin', 'student_2': 'me2026', 'student_3': 'jason',
              'pupil_1': 'jack', 'cashier': 'maria', 'associate_5': 'paul',
              'engineer_2': 'paul'},
@@ -604,7 +610,7 @@ def stage_people(u, eas, scene, world_cm, tags=None):
     report = {'scene': scene['id'], 'people': [], 'errors': []}
     mh = None
     for index, person in enumerate(scene.get('people', [])):
-        supporting = scene['id'].startswith(('u01b_', 'u01c_', 'u06a_', 'u06c_'))
+        supporting = scene['id'].startswith(('u01b_', 'u01c_', 'u06a_', 'u06b_', 'u06c_'))
         cid = resolve_cast(person, scene['id'])
         hero_bp = cid in ASSEMBLED_HERO_BLUEPRINTS
         bp = ASSEMBLED_HERO_BLUEPRINTS.get(cid, '')

@@ -1,0 +1,55 @@
+{
+ "kit": "tulip_bed",
+ "dims_m": [
+  2.2,
+  0.8,
+  0.424
+ ],
+ "materials": {
+  "M_moist_soil": {
+   "color": "#4D3C2C",
+   "roughness": 0.97,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_leaves": {
+   "color": "#587544",
+   "roughness": 0.77,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_vermilion": {
+   "color": "#BA453F",
+   "roughness": 0.72,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_tulip_gold": {
+   "color": "#D5A442",
+   "roughness": 0.76,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_wine": {
+   "color": "#7B4056",
+   "roughness": 0.76,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

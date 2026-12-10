@@ -10,9 +10,16 @@ UNIT_KITS = {
     'section_a': ('ping_pong_ball', 'ice_bucket', 'microwave', 'apartment_key',
                   'church_donation_box', 'waiting_list_board', 'food_pack',
                   'motel_bed', 'cash_envelope'),
+    'section_b': ('oil_barrel', 'price_board', 'eye_model', 'tulip_bed', 'auction_table',
+                  'tulip_crate', 'house_facade', 'for_sale_sign', 'price_thermometer',
+                  'trading_rail', 'billboard', 'stock_index_board', 'toy_stall'),
     'section_c': ('bookshop_front', 'survey_chart_board', 'trade_zone_gate'),
 }
 DESTINATION = '/Game/Memory/Props/Unit06'
+FRONT_FACING = {
+    'oil_barrel', 'price_board', 'eye_model', 'house_facade', 'for_sale_sign',
+    'price_thermometer', 'billboard', 'stock_index_board', 'toy_stall',
+}
 
 
 def main(u, section=None):
@@ -33,8 +40,11 @@ def main(u, section=None):
             raise ValueError(f'网格导入比例与 Blender 尺寸不一致：{kit}')
         document['kits'][kit] = {
             **document['kits'].get(kit, {}), 'asset': path, 'source': 'code',
-            'scale': scale, 'yaw_offset': 0, 'materials': {}, 'quality_verified': False,
+            'scale': scale, 'yaw_offset': 180 if kit in FRONT_FACING else 0,
+            'materials': {}, 'quality_verified': False,
         }
+        if kit == 'price_board':
+            document['kits'][kit]['fit'] = 'size'
     if section in (None, 'section_a'):
         cardboard = document['clutter_imported']['cardboard_box_01']
         if not editor.does_asset_exist(cardboard):

@@ -1,0 +1,28 @@
+{
+ "kit": "auction_table",
+ "dims_m": [
+  2.6,
+  1.0,
+  0.894
+ ],
+ "materials": {
+  "M_aged_oak": {
+   "color": "#7E5B42",
+   "roughness": 0.63,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_dark_fittings": {
+   "color": "#453F3D",
+   "roughness": 0.44,
+   "metallic": 0.55,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}
