@@ -389,8 +389,59 @@ def qr_sign():
     finish("qr_sign", parts)
 
 
+def bookshop_front():
+    begin("bookshop_front")
+    brick = mat("warm_masonry", "#846654", .84)
+    oak = mat("oiled_oak", "#3E2B23", .61)
+    glass = mat("tinted_window", "#314A51", .19, .22)
+    brass = mat("brass_trim", "#B69761", .38, .65)
+    parts = [box("lintel", (6,.55,1.0), (0,0,3.5), brick),
+             box("signboard", (4.55,.12,.48), (0,.31,3.5), oak),
+             box("sign_trim", (4.55,.022,.04), (0,.38,3.24), brass)]
+    for side in (-1, 1):
+        x = side * 1.77
+        parts += [box("display_base", (2.04,.5,.49), (x,0,.245), brick),
+                  box("display_glazing", (1.98,.065,2.31), (x,.13,1.645), glass),
+                  box("display_sill", (2.09,.64,.08), (x,0,.53), oak)]
+        for inset in (-1.,0.,1.):
+            parts.append(box("window_mullion", (.062,.18,2.43), (x+inset,.17,1.73), oak))
+    for x in (-2.92,-.69,.69,2.92):
+        parts.append(box("jamb", (.15,.57,3.04), (x,0,1.52), brick))
+    finish("bookshop_front", parts, preview=False)
+
+
+def survey_chart_board():
+    begin("survey_chart_board")
+    paper = mat("paper", "#E3E5DD", .92)
+    edge = mat("frame", "#29373D", .47, .35)
+    ink = mat("ink", "#496B68", .82)
+    parts = [box("backing", (2,.05,1.4), (0,0,.70), edge),
+             box("paper", (1.91,.008,1.32), (0,.027,.70), paper)]
+    for z in (.22,.42,.62,.82,1.02):
+        parts.append(box("grid_rule", (1.61,.004,.008), (0,.033,z), edge, bevel=0))
+    for x,h in zip((-.62,-.23,.15,.53),(.33,.61,.75,.49)):
+        parts.append(box("column", (.24,.005,h), (x,.037,.22+h/2), ink, bevel=0))
+    finish("survey_chart_board", parts, preview=False)
+
+
+def trade_zone_gate():
+    begin("trade_zone_gate")
+    concrete = mat("concrete", "#9A9690", .88)
+    steel = mat("painted_steel", "#2D3E46", .41, .45)
+    trim = mat("aluminium", "#71868E", .34, .65)
+    parts = [box("beam", (6,.39,.57), (0,0,3.715), steel),
+             box("fascia_trim", (5.48,.05,.075), (0,.203,3.55), trim)]
+    for side in (-1,1):
+        x=2.77*side
+        parts += [box("plinth", (.41,.4,.36), (x,0,.18), concrete),
+                  box("steel_pier", (.3,.31,3.07), (x,0,1.895), steel),
+                  box("vertical_trim", (.055,.045,2.69), (x,.162,1.75), trim)]
+    finish("trade_zone_gate", parts, preview=False)
+
+
 KITS = [travel_counter, brochure_rack, resort_poster, review_panel, bank_counter, queue_rope,
-        newsstand, video_shelf, arcade_cabinet, market_shelf, checkout_counter, payment_sign, qr_sign]
+        newsstand, video_shelf, arcade_cabinet, market_shelf, checkout_counter, payment_sign, qr_sign,
+        bookshop_front, survey_chart_board, trade_zone_gate]
 
 _only = {k for k in os.environ.get("KITS", "").split(",") if k}
 for build in KITS:

@@ -18,12 +18,12 @@ NEEDS_IMPORT_HERO = {
 }
 
 
-def import_mesh(u, kit, tools, editor):
+def import_mesh(u, kit, tools, editor, destination=DEST):
     data = json.loads((SOURCE / f"SM_{kit}.materials.json").read_text())
-    path = f"{DEST}/SM_{kit}"
+    path = f"{destination}/SM_{kit}"
     task = u.AssetImportTask()
     task.filename = str(SOURCE / f"SM_{kit}.fbx")
-    task.destination_path = DEST
+    task.destination_path = destination
     task.destination_name = f"SM_{kit}"
     task.automated = True
     task.replace_existing = True
@@ -40,7 +40,7 @@ def import_mesh(u, kit, tools, editor):
     for index, slot in enumerate(mesh.static_materials):
         slot_name = str(slot.material_slot_name).split(".")[0]
         spec = data["materials"][slot_name]
-        mesh.set_material(index, make_material(u, tools, editor, kit, slot_name, spec))
+        mesh.set_material(index, make_material(u, tools, editor, kit, slot_name, spec, destination))
     if not mesh.static_materials or not editor.save_loaded_asset(mesh, False):
         raise RuntimeError(f"无法保存道具：{path}")
     return path
@@ -51,13 +51,13 @@ def linear_color(u, value):
     return u.LinearColor(*(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in channels), 1.0)
 
 
-def make_material(u, tools, editor, kit, slot, spec):
+def make_material(u, tools, editor, kit, slot, spec, destination=DEST):
     mel = u.MaterialEditingLibrary
-    name = f"M_Unit01_{kit}_{slot}"
-    path = f"{DEST}/Materials/{name}"
+    name = f"M_{destination.rsplit('/', 1)[-1]}_{kit}_{slot}"
+    path = f"{destination}/Materials/{name}"
     if editor.does_asset_exist(path):
         return u.load_asset(path)
-    mat = tools.create_asset(name, f"{DEST}/Materials", u.Material, u.MaterialFactoryNew())
+    mat = tools.create_asset(name, f"{destination}/Materials", u.Material, u.MaterialFactoryNew())
 
     def vector(parameter, color, prop):
         node = mel.create_material_expression(mat, u.MaterialExpressionVectorParameter)

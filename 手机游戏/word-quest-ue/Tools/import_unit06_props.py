@@ -1,0 +1,46 @@
+"""Import the three authored Unit 06 Text C meshes in the locked UE editor."""
+import json
+import math
+import os
+import traceback
+
+from import_unit01_scene_props import MAP, SOURCE, import_mesh
+
+UNIT_KITS = ('bookshop_front', 'survey_chart_board', 'trade_zone_gate')
+DESTINATION = '/Game/Memory/Props/Unit06'
+
+
+def main(u):
+    document = json.loads(MAP.read_text())
+    editor = u.EditorAssetLibrary
+    tools = u.AssetToolsHelpers.get_asset_tools()
+    for kit in UNIT_KITS:
+        path = import_mesh(u, kit, tools, editor, DESTINATION)
+        mesh = u.load_asset(path)
+        dimensions = json.loads((SOURCE / f'SM_{kit}.materials.json').read_text())['dims_m']
+        bounds = mesh.get_bounding_box()
+        measured = max(bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y,
+                       bounds.max.z - bounds.min.z)
+        if not math.isfinite(measured) or measured <= 0:
+            raise ValueError(f'无效网格包围盒：{kit}')
+        scale = 100.0 * max(dimensions) / measured
+        if not (.9 <= scale <= 1.1 or 90 <= scale <= 110):
+            raise ValueError(f'网格导入比例与 Blender 尺寸不一致：{kit}')
+        document['kits'][kit] = {
+            **document['kits'].get(kit, {}), 'asset': path, 'source': 'code',
+            'scale': scale, 'yaw_offset': 0, 'materials': {}, 'quality_verified': False,
+        }
+    pending = MAP.with_suffix('.json.tmp')
+    pending.write_text(json.dumps(document, ensure_ascii=False, indent=1) + '\n')
+    pending.replace(MAP)
+
+
+if __name__ == '__main__':
+    try:
+        import unreal
+        main(unreal)
+        unreal.log_warning('WQ_U06_PROP_IMPORT_DONE')
+        os._exit(0)
+    except Exception:
+        traceback.print_exc()
+        os._exit(1)

@@ -1,6 +1,6 @@
 {
  "schema": "wordquest.kit_assets/1",
- "note": "kit -> final asset. source: fab = Megascans/Fab scanned asset (fill 'asset' after download); surface = code geometry with Fab scanned surface materials; code = code-built final (Docs/quality-bar.md §2 applies). Until 'asset' is set, the builder falls back to /Game/Memory/Props/SM_<kit> and tags needs_final_asset.",
+ "note": "每个套件必须明确指定已制作资产。未映射的套件会中止正式关卡构建。",
  "kits": {
   "arcade_cabinet": {
    "source": "fab",
@@ -21,9 +21,9 @@
    "scale_base": 1.0
   },
   "bank_counter": {
-   "source": "fab",
+   "source": "code",
    "search": "bank counter teller",
-   "asset": null,
+   "asset": "/Game/Memory/Props/SM_bank_counter",
    "scale": 1.0,
    "yaw_offset": 0,
    "materials": {}
@@ -39,9 +39,9 @@
    "scale_base": 1.0
   },
   "bike_rack": {
-   "source": "fab",
+   "source": "code",
    "search": "bike rack",
-   "asset": null,
+   "asset": "/Game/Memory/Props/SM_bike_rack",
    "scale": 1.0,
    "yaw_offset": 0,
    "materials": {}
@@ -181,9 +181,9 @@
    "materials": {}
   },
   "checkout_counter": {
-   "source": "polyhaven",
+   "source": "code",
    "search": "checkout counter supermarket",
-   "asset": null,
+   "asset": "/Game/Memory/Props/SM_checkout_counter",
    "scale": 1.0,
    "yaw_offset": 0,
    "materials": {},
@@ -227,10 +227,11 @@
   "cockpit_console": {
    "source": "code",
    "search": "sci-fi console",
-   "asset": null,
+   "asset": "/Game/Memory/Props/Unit01/SM_cockpit_console",
    "scale": 1.0,
    "yaw_offset": 0,
-   "materials": {}
+   "materials": {},
+   "quality_verified": false
   },
   "coffee_cup": {
    "source": "polyhaven",
@@ -255,10 +256,11 @@
   "coupon_card": {
    "source": "code",
    "search": "paper card",
-   "asset": null,
+   "asset": "/Game/Memory/Props/SM_coupon_card",
    "scale": 1.0,
    "yaw_offset": 0,
-   "materials": {}
+   "materials": {},
+   "quality_verified": false
   },
   "cubicle": {
    "source": "fab",
@@ -271,10 +273,11 @@
   "dashboard_screen": {
    "source": "code",
    "search": "screen",
-   "asset": null,
+   "asset": "/Game/Memory/Props/SM_dashboard_screen",
    "scale": 1.0,
    "yaw_offset": 0,
-   "materials": {}
+   "materials": {},
+   "quality_verified": false
   },
   "desk_lamp": {
    "source": "polyhaven",
@@ -287,12 +290,13 @@
    "scale_base": 1.0
   },
   "device_box": {
-   "source": "fab",
+   "source": "code",
    "search": "wooden box small",
-   "asset": null,
+   "asset": "/Game/Memory/Props/Hero/SM_device_box",
    "scale": 1.0,
    "yaw_offset": 0,
-   "materials": {}
+   "materials": {},
+   "quality_verified": false
   },
   "dining_table": {
    "source": "polyhaven",
@@ -323,12 +327,13 @@
    "scale_base": 1.0
   },
   "door": {
-   "source": "fab",
+   "source": "code",
    "search": "interior door",
-   "asset": null,
+   "asset": "/Game/Memory/Props/Unit01/SM_door",
    "scale": 1.0,
    "yaw_offset": 0,
-   "materials": {}
+   "materials": {},
+   "quality_verified": false
   },
   "duster": {
    "source": "fab",
@@ -359,9 +364,9 @@
    "scale_base": 1.0
   },
   "glass_building": {
-   "source": "fab",
+   "source": "code",
    "search": "modern office building",
-   "asset": null,
+   "asset": "/Game/Memory/Props/Unit01/SM_glass_building",
    "scale": 1.0,
    "yaw_offset": 0,
    "materials": {}
@@ -476,9 +481,9 @@
    "scale_base": 1.0
   },
   "lawn": {
-   "source": "code_arch",
+   "source": "code",
    "search": "grass lawn",
-   "asset": null,
+   "asset": "/Game/Memory/Props/Unit01/SM_lawn",
    "scale": 1.0,
    "yaw_offset": 0,
    "materials": {},
@@ -595,7 +600,7 @@
   "payment_sign": {
    "source": "code",
    "search": "QR payment sign",
-   "asset": null,
+   "asset": "/Game/Memory/Props/SM_payment_sign",
    "scale": 1.0,
    "yaw_offset": 0,
    "materials": {}
@@ -631,12 +636,13 @@
    "scale_base": 1.0
   },
   "playground": {
-   "source": "fab",
+   "source": "code",
    "search": "playground slide",
-   "asset": null,
+   "asset": "/Game/Memory/Props/SM_playground",
    "scale": 1.0,
    "yaw_offset": 0,
-   "materials": {}
+   "materials": {},
+   "quality_verified": false
   },
   "projector_screen": {
    "source": "polyhaven",
@@ -651,7 +657,7 @@
   "qr_sign": {
    "source": "code",
    "search": "QR code stand",
-   "asset": null,
+   "asset": "/Game/Memory/Props/SM_qr_sign",
    "scale": 1.0,
    "yaw_offset": 0,
    "materials": {}
@@ -693,10 +699,11 @@
   "resort_poster": {
    "source": "code",
    "search": "framed poster",
-   "asset": null,
+   "asset": "/Game/Memory/Props/SM_resort_poster",
    "scale": 1.0,
    "yaw_offset": 0,
-   "materials": {}
+   "materials": {},
+   "quality_verified": false
   },
   "review_panel": {
    "source": "code",
@@ -727,17 +734,18 @@
    "materials": {}
   },
   "school_bag": {
-   "source": "fab",
+   "source": "code",
    "search": "backpack school",
-   "asset": null,
+   "asset": "/Game/Memory/Props/SM_school_bag",
    "scale": 1.0,
    "yaw_offset": 0,
-   "materials": {}
+   "materials": {},
+   "quality_verified": false
   },
   "shared_bike": {
    "source": "code",
    "search": "shared bicycle",
-   "asset": null,
+   "asset": "/Game/Memory/Props/SM_shared_bike",
    "scale": 1.0,
    "yaw_offset": 0,
    "materials": {}
@@ -803,12 +811,13 @@
    "scale_base": 1.0
   },
   "swing": {
-   "source": "fab",
+   "source": "code",
    "search": "swing set",
-   "asset": null,
+   "asset": "/Game/Memory/Props/SM_swing",
    "scale": 1.0,
    "yaw_offset": 0,
-   "materials": {}
+   "materials": {},
+   "quality_verified": false
   },
   "tablet": {
    "source": "code_hero",
@@ -839,12 +848,13 @@
    "materials": {}
   },
   "travel_counter": {
-   "source": "fab",
+   "source": "code",
    "search": "reception counter",
-   "asset": null,
+   "asset": "/Game/Memory/Props/SM_travel_counter",
    "scale": 1.0,
    "yaw_offset": 0,
-   "materials": {}
+   "materials": {},
+   "quality_verified": false
   },
   "tv": {
    "source": "code_hero",
@@ -906,12 +916,13 @@
    "note": "world-aligned plaster on the unit box (Tools/make_arch_materials.py)"
   },
   "whiteboard": {
-   "source": "fab",
+   "source": "code",
    "search": "whiteboard",
-   "asset": null,
+   "asset": "/Game/Memory/Props/Unit01/SM_whiteboard",
    "scale": 1.0,
    "yaw_offset": 0,
-   "materials": {}
+   "materials": {},
+   "quality_verified": false
   },
   "wifi_router": {
    "source": "fab",
@@ -922,14 +933,37 @@
    "materials": {}
   },
   "window_wall": {
-   "source": "surface",
+   "source": "code",
    "search": "plaster wall window frame",
-   "asset": null,
+   "asset": "/Game/Memory/Props/Unit01/SM_window_wall",
    "scale": 1.0,
    "yaw_offset": 0,
-   "materials": {
-    "0": "/Game/PolyHaven/Materials/painted_plaster_wall/MI_painted_plaster_wall"
-   }
+   "materials": {},
+   "quality_verified": false
+  },
+  "bookshop_front": {
+   "asset": "/Game/Memory/Props/Unit06/SM_bookshop_front",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "survey_chart_board": {
+   "asset": "/Game/Memory/Props/Unit06/SM_survey_chart_board",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "trade_zone_gate": {
+   "asset": "/Game/Memory/Props/Unit06/SM_trade_zone_gate",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
   }
  },
  "clutter_polyhaven": [

@@ -1,0 +1,46 @@
+{
+ "kit": "bookshop_front",
+ "dims_m": [
+  6.0,
+  0.711,
+  4.0
+ ],
+ "materials": {
+  "M_warm_masonry": {
+   "color": "#846654",
+   "roughness": 0.84,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_oiled_oak": {
+   "color": "#3E2B23",
+   "roughness": 0.61,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_brass_trim": {
+   "color": "#B69761",
+   "roughness": 0.38,
+   "metallic": 0.65,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_tinted_window": {
+   "color": "#314A51",
+   "roughness": 0.19,
+   "metallic": 0.22,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

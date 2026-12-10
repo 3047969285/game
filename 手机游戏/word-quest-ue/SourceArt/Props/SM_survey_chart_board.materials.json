@@ -1,0 +1,37 @@
+{
+ "kit": "survey_chart_board",
+ "dims_m": [
+  2.0,
+  0.065,
+  1.4
+ ],
+ "materials": {
+  "M_frame": {
+   "color": "#29373D",
+   "roughness": 0.47,
+   "metallic": 0.35,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_paper": {
+   "color": "#E3E5DD",
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_ink": {
+   "color": "#496B68",
+   "roughness": 0.82,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

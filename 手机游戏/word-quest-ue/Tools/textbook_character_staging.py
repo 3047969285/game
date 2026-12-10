@@ -45,6 +45,8 @@ def resolve_cast(person, scene_id=''):
         return explicit
     if scene_id.startswith(('u01b_', 'u01c_')) and role in UNIT01_SUPPORTING_CAST:
         return UNIT01_SUPPORTING_CAST[role]
+    if scene_id.startswith("u06c_") and role in UNIT06C_CAST:
+        return UNIT06C_CAST[role]
     if role in CAST:
         return role
     if role in ALIASES:
@@ -583,6 +585,13 @@ UNIT01_SUPPORTING_CAST = {
 }
 
 
+UNIT06C_CAST = {
+    'student_1': 'lin', 'student_2': 'me2026', 'student_3': 'jason',
+    'pupil_1': 'jack', 'cashier': 'maria', 'associate_5': 'paul',
+    'engineer_2': 'paul',
+}
+
+
 def stage_people(u, eas, scene, world_cm, tags=None):
     """Build persistent actor snapshots and fail on any missing or invalid character asset.
 
@@ -592,7 +601,7 @@ def stage_people(u, eas, scene, world_cm, tags=None):
     report = {'scene': scene['id'], 'people': [], 'errors': []}
     mh = None
     for index, person in enumerate(scene.get('people', [])):
-        supporting = scene['id'].startswith(('u01b_', 'u01c_'))
+        supporting = scene['id'].startswith(('u01b_', 'u01c_', 'u06c_'))
         cid = resolve_cast(person, scene['id'])
         hero_bp = cid in ASSEMBLED_HERO_BLUEPRINTS
         bp = ASSEMBLED_HERO_BLUEPRINTS.get(cid, '')
