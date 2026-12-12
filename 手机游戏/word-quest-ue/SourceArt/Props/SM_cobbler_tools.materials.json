@@ -1,0 +1,37 @@
+{
+ "kit": "cobbler_tools",
+ "dims_m": [
+  0.59,
+  0.37,
+  0.084
+ ],
+ "materials": {
+  "M_cloth_mat": {
+   "color": "#6A6151",
+   "roughness": 0.94,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_tool_handles": {
+   "color": "#7C5439",
+   "roughness": 0.56,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_tool_steel": {
+   "color": "#737878",
+   "roughness": 0.4,
+   "metallic": 0.82,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

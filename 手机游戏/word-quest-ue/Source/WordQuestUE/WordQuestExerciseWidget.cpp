@@ -187,7 +187,25 @@ bool UWordQuestExerciseWidget::ShowExercise(TSharedPtr<FJsonObject> E,int32 N,in
  bClozeGroup=Str(E,TEXT("kind"))==TEXT("banked_cloze")&&N==0;
  bExercise=true;Selected=-1;Blanks.Reset();BuildTokens.Reset();Matches.Reset();LeftMatch=-1;ActiveBlank=0;bAccepted=false;LastResult.Reset();Rebuild();ExerciseScroll->ScrollToStart();return true;}
 void UWordQuestExerciseWidget::DrawItem(){auto Item=Items[ItemIndex]->AsObject();FString Kind=Str(ExerciseData,TEXT("kind"));AddText(Str(ExerciseData,TEXT("instructions")),18);
- if(!Str(ExerciseData,TEXT("passage")).IsEmpty()){FString Passage=Str(ExerciseData,TEXT("passage"));if(bClozeGroup)for(int32 I=0;I<Blanks.Num();I++)Passage.ReplaceInline(*FString::Printf(TEXT("{{%d}}"),I+1),Blanks[I].IsEmpty()?TEXT("____"):*Blanks[I]);AddText(Passage,23);if(bClozeGroup&&bAccepted)if(auto* T=Cast<UTextBlock>(Body->GetChildAt(Body->GetChildrenCount()-1)))T->SetColorAndOpacity(FLinearColor(.5,.85,.92));}
+ FString Passage=Str(ExerciseData,TEXT("passage"));
+ if(!Passage.IsEmpty())
+ {
+  if(bClozeGroup)
+   for(int32 I=0;I<Blanks.Num();I++)
+    Passage.ReplaceInline(*FString::Printf(TEXT("{{%d}}"),I+1),Blanks[I].IsEmpty()?TEXT("____"):*Blanks[I]);
+  Passage.ReplaceInline(TEXT("\r\n"),TEXT("\n"));
+  TArray<FString> Paragraphs;
+  Passage.ParseIntoArray(Paragraphs,TEXT("\n\n"),true);
+  for(const FString& Paragraph:Paragraphs)
+  {
+   if(Paragraph.TrimStartAndEnd().IsEmpty())continue;
+   AddText(Paragraph,23);
+   auto* PassageLabel=CastChecked<UTextBlock>(Body->GetChildAt(Body->GetChildrenCount()-1));
+   // Use the natural font metrics for long wraps to keep Slate line offsets contiguous.
+   PassageLabel->SetLineHeightPercentage(1.f);
+   if(bClozeGroup&&bAccepted)PassageLabel->SetColorAndOpacity(FLinearColor(.5,.85,.92));
+  }
+ }
  if(Kind==TEXT("translation")&&TranslationLines.IsValidIndex(TranslationLineIndex))AddText(FString::Printf(TEXT("%s。"),*TranslationLines[TranslationLineIndex]),23,true);else AddText(Str(Item,TEXT("prompt")),23,true);
  const TArray<TSharedPtr<FJsonValue>>* Options=nullptr;
  if(Item->TryGetArrayField(TEXT("options"),Options)&&!Options->IsEmpty()){

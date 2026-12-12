@@ -1,0 +1,37 @@
+{
+ "kit": "shoe_pair",
+ "dims_m": [
+  0.16,
+  0.252,
+  0.089
+ ],
+ "materials": {
+  "M_rubber_sole": {
+   "color": "#34302B",
+   "roughness": 0.83,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_leather_76503A": {
+   "color": "#76503A",
+   "roughness": 0.48,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_opening": {
+   "color": "#261D17",
+   "roughness": 0.86,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

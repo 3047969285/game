@@ -1,0 +1,28 @@
+{
+ "kit": "paint_can",
+ "dims_m": [
+  0.284,
+  0.284,
+  0.274
+ ],
+ "materials": {
+  "M_tinplate": {
+   "color": "#8E8B83",
+   "roughness": 0.51,
+   "metallic": 0.72,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_paper_label": {
+   "color": "#7B8F88",
+   "roughness": 0.75,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

@@ -22,12 +22,11 @@ FRONT_FACING = {
 }
 
 
-def main(u, section=None):
-    document = json.loads(MAP.read_text())
+def import_authored_kits(u, document, kits, destination, front_facing=()):
     editor = u.EditorAssetLibrary
     tools = u.AssetToolsHelpers.get_asset_tools()
-    for kit in (UNIT_KITS[section] if section else (kit for kits in UNIT_KITS.values() for kit in kits)):
-        path = import_mesh(u, kit, tools, editor, DESTINATION)
+    for kit in kits:
+        path = import_mesh(u, kit, tools, editor, destination)
         mesh = u.load_asset(path)
         dimensions = json.loads((SOURCE / f'SM_{kit}.materials.json').read_text())['dims_m']
         bounds = mesh.get_bounding_box()
@@ -40,11 +39,18 @@ def main(u, section=None):
             raise ValueError(f'网格导入比例与 Blender 尺寸不一致：{kit}')
         document['kits'][kit] = {
             **document['kits'].get(kit, {}), 'asset': path, 'source': 'code',
-            'scale': scale, 'yaw_offset': 180 if kit in FRONT_FACING else 0,
+            'scale': scale, 'yaw_offset': 180 if kit in front_facing else 0,
             'materials': {}, 'quality_verified': False,
         }
-        if kit == 'price_board':
-            document['kits'][kit]['fit'] = 'size'
+
+
+def main(u, section=None):
+    document = json.loads(MAP.read_text())
+    kits = UNIT_KITS[section] if section else tuple(kit for group in UNIT_KITS.values() for kit in group)
+    import_authored_kits(u, document, kits, DESTINATION, FRONT_FACING)
+    if 'price_board' in kits:
+        document['kits']['price_board']['fit'] = 'size'
+    editor = u.EditorAssetLibrary
     if section in (None, 'section_a'):
         cardboard = document['clutter_imported']['cardboard_box_01']
         if not editor.does_asset_exist(cardboard):

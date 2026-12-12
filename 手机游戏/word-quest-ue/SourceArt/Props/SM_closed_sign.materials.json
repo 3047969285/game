@@ -1,0 +1,28 @@
+{
+ "kit": "closed_sign",
+ "dims_m": [
+  0.4,
+  0.034,
+  0.27
+ ],
+ "materials": {
+  "M_sign_lettering": {
+   "color": "#E1D5B7",
+   "roughness": 0.7,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_sign_stock": {
+   "color": "#76543C",
+   "roughness": 0.72,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

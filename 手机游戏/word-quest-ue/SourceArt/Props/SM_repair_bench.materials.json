@@ -1,0 +1,37 @@
+{
+ "kit": "repair_bench",
+ "dims_m": [
+  1.4,
+  0.7,
+  0.85
+ ],
+ "materials": {
+  "M_worktop_oak": {
+   "color": "#846448",
+   "roughness": 0.65,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_dark_stained_oak": {
+   "color": "#594636",
+   "roughness": 0.73,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_iron_hardware": {
+   "color": "#504A41",
+   "roughness": 0.46,
+   "metallic": 0.73,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

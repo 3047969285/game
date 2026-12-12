@@ -1,0 +1,64 @@
+{
+ "kit": "shoe_rack",
+ "dims_m": [
+  1.582,
+  0.34,
+  1.19
+ ],
+ "materials": {
+  "M_stained_wood": {
+   "color": "#76604A",
+   "roughness": 0.68,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_rubber_sole": {
+   "color": "#34302B",
+   "roughness": 0.83,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_leather_72503D": {
+   "color": "#72503D",
+   "roughness": 0.48,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_opening": {
+   "color": "#261D17",
+   "roughness": 0.86,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_leather_524B44": {
+   "color": "#524B44",
+   "roughness": 0.48,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_leather_91664E": {
+   "color": "#91664E",
+   "roughness": 0.48,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

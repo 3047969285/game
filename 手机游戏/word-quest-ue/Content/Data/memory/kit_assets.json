@@ -1147,6 +1147,71 @@
    "yaw_offset": 180,
    "materials": {},
    "quality_verified": false
+  },
+  "shoe_pair": {
+   "asset": "/Game/Memory/Props/Unit04/SM_shoe_pair",
+   "source": "code",
+   "scale": 1.0000000075688438,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "shoe_rack": {
+   "asset": "/Game/Memory/Props/Unit04/SM_shoe_rack",
+   "source": "code",
+   "scale": 1.000000019290505,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "repair_bench": {
+   "asset": "/Game/Memory/Props/Unit04/SM_repair_bench",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "repair_counter": {
+   "asset": "/Game/Memory/Props/Unit04/SM_repair_counter",
+   "source": "code",
+   "scale": 0.9999999364217163,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "cobbler_tools": {
+   "asset": "/Game/Memory/Props/Unit04/SM_cobbler_tools",
+   "source": "code",
+   "scale": 1.00000006465589,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "paint_can": {
+   "asset": "/Game/Memory/Props/Unit04/SM_paint_can",
+   "source": "code",
+   "scale": 1.0000000470121164,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "closed_sign": {
+   "asset": "/Game/Memory/Props/Unit04/SM_closed_sign",
+   "source": "code",
+   "scale": 0.9999999523162865,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "cobbler_storefront": {
+   "asset": "/Game/Memory/Props/Unit06/SM_bookshop_front",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false,
+   "fit": "size"
   }
  },
  "clutter_polyhaven": [

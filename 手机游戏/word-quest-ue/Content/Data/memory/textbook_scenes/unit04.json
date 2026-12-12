@@ -1799,7 +1799,12 @@
       "color": "#FFE2B8",
       "intensity": 4.0,
       "sky": "#0B1220",
-      "fill": 0.45
+      "fill": 0.45,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      }
      },
      "props": [
       {
@@ -1880,9 +1885,9 @@
       {
        "name": "wide",
        "pos": [
-        0,
-        -4.2,
-        1.6
+        -0.55,
+        -3.14,
+        1.65
        ],
        "look": [
         0,
@@ -1922,7 +1927,70 @@
        "paragraph": 1,
        "sentence": 2
       }
-     ]
+     ],
+     "room": {
+      "x": [
+       -3.35,
+       3.35
+      ],
+      "y": [
+       -3.8,
+       3.18
+      ],
+      "height": 2.78,
+      "replaces": [
+       "wall"
+      ],
+      "materials": {
+       "wall": "plaster_warm",
+       "floor": "wood_floor"
+      },
+      "openings": [
+       {
+        "wall": "west",
+        "type": "window",
+        "center": 0.65,
+        "width": 1.8,
+        "sill": 0.94,
+        "height": 1.32,
+        "mullions": 1
+       }
+      ],
+      "key_light": [
+       -6.4,
+       0.65,
+       3.4
+      ],
+      "fill_light": [
+       1.7,
+       -1.65,
+       2.35
+      ],
+      "exterior_hdri": "suburban_garden",
+      "dressing": [
+       {
+        "id": "ceiling_fixture",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         0.2,
+         0.5,
+         0
+        ],
+        "size": 0.48,
+        "mount": "ceiling"
+       },
+       {
+        "id": "wall_clock",
+        "model": "wall_clock",
+        "pos": [
+         1.6,
+         3.12,
+         2.05
+        ],
+        "size": 0.29
+       }
+      ]
+     }
     },
     {
      "id": "u04b_s2",
@@ -1943,7 +2011,12 @@
       "color": "#FFE2B8",
       "intensity": 4.0,
       "sky": "#0B1220",
-      "fill": 0.45
+      "fill": 0.45,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      }
      },
      "props": [
       {
@@ -2071,7 +2144,7 @@
         0
        ],
        "yaw": 0,
-       "pose": "stitch_shoe",
+       "pose": "sit_type",
        "layer": "always"
       },
       {
@@ -2082,7 +2155,7 @@
         0
        ],
        "yaw": 0,
-       "pose": "sit_wait",
+       "pose": "sit_attentive_left",
        "layer": "always"
       }
      ],
@@ -2090,9 +2163,9 @@
       {
        "name": "wide",
        "pos": [
-        0,
-        -4.4,
-        1.6
+        -0.55,
+        -3.14,
+        1.65
        ],
        "look": [
         0,
@@ -2181,7 +2254,70 @@
        "paragraph": 7,
        "sentence": 1
       }
-     ]
+     ],
+     "room": {
+      "x": [
+       -3.35,
+       3.35
+      ],
+      "y": [
+       -3.8,
+       3.18
+      ],
+      "height": 2.78,
+      "replaces": [
+       "wall"
+      ],
+      "materials": {
+       "wall": "plaster_warm",
+       "floor": "wood_floor"
+      },
+      "openings": [
+       {
+        "wall": "west",
+        "type": "window",
+        "center": 0.65,
+        "width": 1.8,
+        "sill": 0.94,
+        "height": 1.32,
+        "mullions": 1
+       }
+      ],
+      "key_light": [
+       -6.4,
+       0.65,
+       3.4
+      ],
+      "fill_light": [
+       1.7,
+       -1.65,
+       2.35
+      ],
+      "exterior_hdri": "suburban_garden",
+      "dressing": [
+       {
+        "id": "ceiling_fixture",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         0.2,
+         0.5,
+         0
+        ],
+        "size": 0.48,
+        "mount": "ceiling"
+       },
+       {
+        "id": "wall_clock",
+        "model": "wall_clock",
+        "pos": [
+         1.6,
+         3.12,
+         2.05
+        ],
+        "size": 0.29
+       }
+      ]
+     }
     },
     {
      "id": "u04b_s3",
@@ -2200,11 +2336,18 @@
       "color": "#FFF1DC",
       "intensity": 9.0,
       "sky": "#7FA6C9",
-      "fill": 0.8
+      "fill": 0.8,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      },
+      "hdri": "suburban_garden",
+      "play_exposure_bias": -0.4
      },
      "props": [
       {
-       "kit": "storefront",
+       "kit": "cobbler_storefront",
        "pos": [
         0,
         3.1,
@@ -2278,7 +2421,7 @@
         0
        ],
        "yaw": 180,
-       "pose": "wave",
+       "pose": "stand_look",
        "layer": "always"
       },
       {
@@ -2289,7 +2432,7 @@
         0
        ],
        "yaw": 0,
-       "pose": "wave",
+       "pose": "stand_look",
        "layer": "always"
       }
      ],
@@ -2359,11 +2502,18 @@
       "color": "#FFF1DC",
       "intensity": 9.0,
       "sky": "#7FA6C9",
-      "fill": 0.8
+      "fill": 0.8,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      },
+      "hdri": "suburban_garden",
+      "play_exposure_bias": -0.4
      },
      "props": [
       {
-       "kit": "storefront",
+       "kit": "cobbler_storefront",
        "pos": [
         0,
         3.1,
@@ -2639,7 +2789,12 @@
       "color": "#FFE2B8",
       "intensity": 4.0,
       "sky": "#0B1220",
-      "fill": 0.45
+      "fill": 0.45,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      }
      },
      "props": [
       {
@@ -2760,7 +2915,7 @@
         0
        ],
        "yaw": 180,
-       "pose": "ponder",
+       "pose": "sit_read",
        "layer": "always"
       }
      ],
@@ -2768,9 +2923,9 @@
       {
        "name": "front",
        "pos": [
-        0,
-        -4.4,
-        1.6
+        -0.55,
+        -3.14,
+        1.65
        ],
        "look": [
         0.4,
@@ -2848,7 +3003,70 @@
        "paragraph": 14,
        "sentence": 1
       }
-     ]
+     ],
+     "room": {
+      "x": [
+       -3.35,
+       3.35
+      ],
+      "y": [
+       -3.8,
+       3.18
+      ],
+      "height": 2.78,
+      "replaces": [
+       "wall"
+      ],
+      "materials": {
+       "wall": "plaster_warm",
+       "floor": "wood_floor"
+      },
+      "openings": [
+       {
+        "wall": "west",
+        "type": "window",
+        "center": 0.65,
+        "width": 1.8,
+        "sill": 0.94,
+        "height": 1.32,
+        "mullions": 1
+       }
+      ],
+      "key_light": [
+       -6.4,
+       0.65,
+       3.4
+      ],
+      "fill_light": [
+       1.7,
+       -1.65,
+       2.35
+      ],
+      "exterior_hdri": "suburban_garden",
+      "dressing": [
+       {
+        "id": "ceiling_fixture",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         0.2,
+         0.5,
+         0
+        ],
+        "size": 0.48,
+        "mount": "ceiling"
+       },
+       {
+        "id": "wall_clock",
+        "model": "wall_clock",
+        "pos": [
+         1.6,
+         3.12,
+         2.05
+        ],
+        "size": 0.29
+       }
+      ]
+     }
     },
     {
      "id": "u04b_s6",
@@ -2867,11 +3085,18 @@
       "color": "#FFB27A",
       "intensity": 5.0,
       "sky": "#3A4A6B",
-      "fill": 0.5
+      "fill": 0.5,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      },
+      "hdri": "suburban_garden",
+      "play_exposure_bias": -0.4
      },
      "props": [
       {
-       "kit": "storefront",
+       "kit": "cobbler_storefront",
        "pos": [
         0,
         3.1,
@@ -2988,7 +3213,7 @@
         0
        ],
        "yaw": 0,
-       "pose": "stitch_shoe",
+       "pose": "sit_type",
        "layer": "then"
       }
      ],
@@ -3044,7 +3269,8 @@
        "paragraph": 18,
        "sentence": 3
       }
-     ]
+     ],
+     "now_sentence": 4
     },
     {
      "id": "u04b_s7",
@@ -3063,11 +3289,18 @@
       "color": "#FFB27A",
       "intensity": 5.0,
       "sky": "#3A4A6B",
-      "fill": 0.5
+      "fill": 0.5,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      },
+      "hdri": "suburban_garden",
+      "play_exposure_bias": -0.4
      },
      "props": [
       {
-       "kit": "storefront",
+       "kit": "cobbler_storefront",
        "pos": [
         0,
         3.1,
@@ -3172,7 +3405,7 @@
         0
        ],
        "yaw": 0,
-       "pose": "sit_think",
+       "pose": "sit_attentive_right",
        "layer": "always"
       }
      ],

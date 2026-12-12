@@ -45,6 +45,8 @@ def resolve_cast(person, scene_id=''):
         return explicit
     if scene_id.startswith(('u01b_', 'u01c_')) and role in UNIT01_SUPPORTING_CAST:
         return UNIT01_SUPPORTING_CAST[role]
+    if scene_id.startswith('u04b_') and role in UNIT04B_CAST:
+        return UNIT04B_CAST[role]
     if scene_id.startswith('u06'):
         cast = UNIT06_CAST.get(scene_id[:4], {})
         if role in cast:
@@ -587,6 +589,12 @@ UNIT01_SUPPORTING_CAST = {
 }
 
 
+UNIT04B_CAST = {
+    'cobbler': 'paul',
+    'child_1': 'jack', 'child_2': 'jason', 'child_3': 'lin', 'child_4': 'me2026',
+}
+
+
 UNIT06_CAST = {
     'u06a': {'sue': 'maria', 'friend_a': 'lin', 'cashier': 'paul'},
     'u06b': {'executive_0': 'paul', 'executive_1': 'maria', 'worker_1': 'me2026',
@@ -610,7 +618,7 @@ def stage_people(u, eas, scene, world_cm, tags=None):
     report = {'scene': scene['id'], 'people': [], 'errors': []}
     mh = None
     for index, person in enumerate(scene.get('people', [])):
-        supporting = scene['id'].startswith(('u01b_', 'u01c_', 'u06a_', 'u06b_', 'u06c_'))
+        supporting = scene['id'].startswith(('u01b_', 'u01c_', 'u04b_', 'u06a_', 'u06b_', 'u06c_'))
         cid = resolve_cast(person, scene['id'])
         hero_bp = cid in ASSEMBLED_HERO_BLUEPRINTS
         bp = ASSEMBLED_HERO_BLUEPRINTS.get(cid, '')
