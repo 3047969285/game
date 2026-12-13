@@ -624,10 +624,34 @@ const TCHAR* UWordQuestMemoryDirector::GetWorldInputBlockReason() const
  if(!Error.IsEmpty()) return TEXT("error");
  return nullptr;
 }
+namespace
+{
+ const UWordQuestTextbookSession* BookProgress(const UObject* Context)
+ {
+  const auto* Instance = UGameplayStatics::GetGameInstance(Context);
+  return Instance ? Instance->GetSubsystem<UWordQuestTextbookSession>() : nullptr;
+ }
+
+ FWordQuestArticleRoute BookContinuation(const UObject* Context, const FWordQuestArticleRoute& Current)
+ {
+  const auto Next = Current.Next();
+  const auto* Progress = BookProgress(Context);
+  if (Progress && Progress->NextUnread()==INDEX_NONE) return FWordQuestArticleRoute(INDEX_NONE);
+  if (Next.IsValid()) return Next;
+  return Progress ? FWordQuestArticleRoute(Progress->NextUnread()) : Next;
+ }
+}
+
 FString UWordQuestMemoryDirector::GetLearningTask() const
 {
  if(bTravelRequested||bTransition) return TEXT("回忆切换中…");
- if(bDirectoryOpen) return TEXT("教材目录 · 点选篇章 · Esc 返回");
+ if(bDirectoryOpen)
+ {
+  if(const auto* Progress=BookProgress(this))
+   return FString::Printf(TEXT("教材目录 · 已完成 %d/18 · Esc 返回%s"), Progress->CompletedCount(),
+    Progress->HasSaveError()?TEXT(" · 存档异常"):TEXT(""));
+  return TEXT("教材目录 · 点选篇章 · Esc 返回");
+ }
  if(!Error.IsEmpty()) return TEXT("当前场景无法继续 · P 打开教材目录");
  if(bNarrationPausedForNpc) return TEXT("英语对话 · 用英文回复 · Esc 结束");
  if(bExerciseSuspended) return TEXT("练习已暂离 · Enter 返回原题");
@@ -635,7 +659,14 @@ FString UWordQuestMemoryDirector::GetLearningTask() const
  if(bCompleted)
  {
   if(CanReturnTo2090()) return TEXT("第一单元完成 · Enter 返回 2090");
-  return ArticleRoute.Next().IsAvailable()?TEXT("本篇完成 · Enter 读下一篇"):TEXT("本篇完成 · P 打开教材目录");
+  if(const auto* Progress=BookProgress(this))
+  {
+   if(Progress->HasSaveError()) return TEXT("进度未写入磁盘 · P 查看目录");
+   if(Progress->NextUnread()==INDEX_NONE) return TEXT("全书完成 · 18/18 · P 自由重温");
+  }
+  const auto Next=BookContinuation(this, ArticleRoute);
+  if(!Next.IsAvailable()) return TEXT("本篇完成 · P 打开教材目录");
+  return FString(TEXT("本篇完成 · Enter 前往 "))+Next.GetLabel();
  }
  if(bSceneInteractionPending) return SceneInteractionPrompt+TEXT(" · 对准道具标签，点击或按 Enter");
  if(bSceneInteractionDone&&!bSceneInteractionAcknowledged) return TEXT("场景任务完成 · Enter 继续");
@@ -684,7 +715,12 @@ void UWordQuestMemoryDirector::CompleteArticle()
   if(auto* Session=Instance->GetSubsystem<UWordQuestTextbookSession>())
    Session->CompleteArticle(Unit,ArticleRoute.GetSectionIndex());
  if(UI) UI->SetCompleteness(1);
- SetMessage(CanReturnTo2090()?TEXT("第一单元 · 回忆完整"):TEXT("篇章回忆已恢复"));
+ const auto* Progress=BookProgress(this);
+ if(Progress && Progress->HasSaveError()) SetMessage(TEXT("本篇完成 · 进度未写入磁盘"));
+ else if(Progress && Progress->NextUnread()==INDEX_NONE) SetMessage(TEXT("全部 18 篇回忆已恢复"));
+ else if(CanReturnTo2090()) SetMessage(TEXT("第一单元 · 回忆完整"));
+ else if(Progress) SetMessage(FString::Printf(TEXT("回忆已恢复 · %d / 18"),Progress->CompletedCount()));
+ else SetMessage(TEXT("篇章回忆已恢复"));
 }
 bool UWordQuestMemoryDirector::CanReturnTo2090() const
 {
@@ -700,7 +736,7 @@ void UWordQuestMemoryDirector::ContinueFromCompletion()
   HandleWorldAction(FWordQuestArticleRoute::ReturnTo2090Action);
   return;
  }
- const auto Next=ArticleRoute.Next();
+ const auto Next=BookContinuation(this, ArticleRoute);
  if(Next.IsAvailable()) HandleWorldAction(Next.GetDirectoryAction());
  else ToggleDirectory();
 }
@@ -917,10 +953,10 @@ void UWordQuestMemoryDirector::RebuildWorldFragments()
  if(!TravelMessage.IsEmpty()) Elements.Insert({TravelMessage,MIN_int32,22,false},0);
  if(bCompleted)
  {
-  const auto Next=ArticleRoute.Next();
+  const auto Next=BookContinuation(this, ArticleRoute);
   if(CanReturnTo2090()) Elements.Add({TEXT("返回 2090"),FWordQuestArticleRoute::ReturnTo2090Action,23,false});
   else if(Next.IsAvailable()) Elements.Add({TEXT("继续 · ")+Next.GetLabel(),Next.GetDirectoryAction(),23,false});
-  Elements.Add({TEXT("Textbook directory"),FWordQuestArticleRoute::OpenDirectoryAction,22,false});
+  Elements.Add({TEXT("教材目录 · P"),FWordQuestArticleRoute::OpenDirectoryAction,22,false});
  }
  else if(!Error.IsEmpty())
  {
@@ -1251,7 +1287,11 @@ void UWordQuestMemoryDirector::RebuildDirectory()
   const FVector Position=Center+Right*((Route.GetSectionIndex()-1)*85.f)+Up*(75-(Route.GetUnit()-1)*26.f);
   if(auto* Fragment=GetWorld()->SpawnActor<AWordQuestMemoryFragment>(Position,(Eye-Position).Rotation()))
   {
-   const FString Label=bAvailable?Route.GetLabel():Route.GetLabel()+TEXT(" / Map pending");
+   const auto* Progress=BookProgress(this);
+   FString Label=Route.GetLabel();
+   if(!bAvailable) Label+=TEXT(" · 缺地图");
+   else if(Progress && Progress->HasCompleted(Route.GetUnit(),Route.GetSectionIndex())) Label+=TEXT(" · 已完成");
+   else if(Progress && Progress->NextUnread()==Index) Label+=TEXT(" · 推荐");
    const int32 Action=bAvailable?Route.GetDirectoryAction():MIN_int32;
    Fragment->Setup(UI,{Label,Action,22,false},false,FVector2D(1000,200));
    Fragments.Add(Fragment);
@@ -1324,7 +1364,7 @@ void UWordQuestMemoryDirector::HandleWorldAction(int32 Action)
  if(Action==FWordQuestArticleRoute::OpenDirectoryAction){ToggleDirectory();return;}
  if(Action<FWordQuestArticleRoute::DirectoryActionBase||bTravelRequested||bTransition) return;
  const FWordQuestArticleRoute Route(Action-FWordQuestArticleRoute::DirectoryActionBase);
- if(!bDirectoryOpen&&(!bCompleted||Action!=ArticleRoute.Next().GetDirectoryAction())) return;
+ if(!bDirectoryOpen&&(!bCompleted||Action!=BookContinuation(this, ArticleRoute).GetDirectoryAction())) return;
  if(!Route.IsValid()) return;
  TravelMessage.Reset();
  bTravelRequested=true;
