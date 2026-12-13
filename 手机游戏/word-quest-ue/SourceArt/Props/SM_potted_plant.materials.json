@@ -1,0 +1,37 @@
+{
+ "kit": "potted_plant",
+ "dims_m": [
+  0.508,
+  0.422,
+  0.709
+ ],
+ "materials": {
+  "M_terracotta": {
+   "color": "#8B5745",
+   "roughness": 0.82,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_soil": {
+   "color": "#46362A",
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_leaves": {
+   "color": "#4A693F",
+   "roughness": 0.72,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

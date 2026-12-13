@@ -1,0 +1,28 @@
+{
+ "kit": "display_case",
+ "dims_m": [
+  2.02,
+  0.64,
+  1.503
+ ],
+ "materials": {
+  "M_oiled_oak": {
+   "color": "#735541",
+   "roughness": 0.61,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_cabinet_glass": {
+   "color": "#B7C9C8",
+   "roughness": 0.16,
+   "metallic": 0.04,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 0.18,
+   "noise": 0.0
+  }
+ }
+}

@@ -1,0 +1,28 @@
+{
+ "kit": "exhibition_table",
+ "dims_m": [
+  2.4,
+  1.0,
+  0.808
+ ],
+ "materials": {
+  "M_oiled_oak": {
+   "color": "#735541",
+   "roughness": 0.61,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_display_felt": {
+   "color": "#586760",
+   "roughness": 0.91,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

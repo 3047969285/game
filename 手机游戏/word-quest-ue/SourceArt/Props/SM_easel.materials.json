@@ -1,0 +1,28 @@
+{
+ "kit": "easel",
+ "dims_m": [
+  0.726,
+  0.464,
+  1.444
+ ],
+ "materials": {
+  "M_oiled_oak": {
+   "color": "#735541",
+   "roughness": 0.61,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_paper": {
+   "color": "#DED8C5",
+   "roughness": 0.86,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

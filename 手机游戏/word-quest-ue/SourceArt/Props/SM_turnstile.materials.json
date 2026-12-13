@@ -1,0 +1,28 @@
+{
+ "kit": "turnstile",
+ "dims_m": [
+  0.699,
+  0.5,
+  0.99
+ ],
+ "materials": {
+  "M_painted_steel": {
+   "color": "#48585D",
+   "roughness": 0.43,
+   "metallic": 0.55,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_brushed_stainless": {
+   "color": "#879394",
+   "roughness": 0.35,
+   "metallic": 0.82,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

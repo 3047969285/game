@@ -1,0 +1,37 @@
+{
+ "kit": "award_plaque",
+ "dims_m": [
+  0.4,
+  0.051,
+  0.3
+ ],
+ "materials": {
+  "M_oiled_oak": {
+   "color": "#735541",
+   "roughness": 0.61,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_brass_plate": {
+   "color": "#B49965",
+   "roughness": 0.39,
+   "metallic": 0.68,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_ink": {
+   "color": "#364148",
+   "roughness": 0.74,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

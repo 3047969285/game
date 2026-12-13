@@ -1,0 +1,28 @@
+{
+ "kit": "glass_bench",
+ "dims_m": [
+  1.4,
+  0.8,
+  1.012
+ ],
+ "materials": {
+  "M_painted_steel": {
+   "color": "#48585D",
+   "roughness": 0.43,
+   "metallic": 0.55,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_oiled_oak": {
+   "color": "#735541",
+   "roughness": 0.61,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

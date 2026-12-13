@@ -1,0 +1,19 @@
+{
+ "kit": "glass_vase",
+ "dims_m": [
+  0.202,
+  0.202,
+  0.35
+ ],
+ "materials": {
+  "M_translucent_aqua": {
+   "color": "#61969B",
+   "roughness": 0.12,
+   "metallic": 0.05,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 0.46,
+   "noise": 0.0
+  }
+ }
+}

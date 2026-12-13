@@ -1,0 +1,37 @@
+{
+ "kit": "service_robot",
+ "dims_m": [
+  0.462,
+  0.46,
+  1.13
+ ],
+ "materials": {
+  "M_painted_steel": {
+   "color": "#48585D",
+   "roughness": 0.43,
+   "metallic": 0.55,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_robot_enclosure": {
+   "color": "#95A19F",
+   "roughness": 0.43,
+   "metallic": 0.26,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_status_light": {
+   "color": "#438D89",
+   "roughness": 0.3,
+   "metallic": 0.0,
+   "emission": "#71B9B2",
+   "emission_strength": 0.35,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

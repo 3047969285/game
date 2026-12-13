@@ -1,0 +1,28 @@
+{
+ "kit": "piano",
+ "dims_m": [
+  1.49,
+  0.603,
+  1.06
+ ],
+ "materials": {
+  "M_black_lacquer": {
+   "color": "#2F2929",
+   "roughness": 0.29,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_keys_ivory": {
+   "color": "#E5DBC4",
+   "roughness": 0.42,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

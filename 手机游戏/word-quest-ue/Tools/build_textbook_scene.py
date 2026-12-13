@@ -101,10 +101,13 @@ def require_article_inputs(article, mapping, asset_exists):
         raise ValueError('篇章缺少构建资源\n' + '\n'.join(dict.fromkeys(issues)))
 
 
-def editor_main(u):
+def editor_main(u, sections=None, exit_on_success=True):
     data=read_unit(int(os.environ.get('WQ_TEXTBOOK_UNIT','1')),os.environ.get('WQ_TEXTBOOK_SOURCE'))
     from textbook_reference_audit import require_references
-    require_references(data,os.environ.get('WQ_TEXTBOOK_SECTION'))
+    selected = os.environ.get('WQ_TEXTBOOK_SECTION')
+    sections = sections if sections is not None else (selected,) if selected else None
+    for section in sections or (None,):
+        require_references(data,section)
     eas=u.get_editor_subsystem(u.EditorActorSubsystem); les=u.get_editor_subsystem(u.LevelEditorSubsystem)
     mapping=read_asset_map(); mesh_editor=u.get_editor_subsystem(u.StaticMeshEditorSubsystem); nanite_done=set()
     staging_reports=[]
@@ -203,7 +206,7 @@ def editor_main(u):
         if material_asset is None: raise FileNotFoundError(f"Required Poly Haven material is missing: {path}")
         return material_asset
     for article in data['articles']:
-        if os.environ.get('WQ_TEXTBOOK_SECTION') and article['section']!=os.environ['WQ_TEXTBOOK_SECTION']: continue
+        if sections is not None and article['section'] not in sections: continue
         require_article_inputs(article, mapping, u.EditorAssetLibrary.does_asset_exist)
         path=level_path(data,article)
         if u.EditorAssetLibrary.does_asset_exist(path):
@@ -256,9 +259,14 @@ def editor_main(u):
                 if mesh and mesh.get_path_name().startswith('/Game/') and mesh.get_path_name() not in nanite_done:
                     materials=[c.get_material(slot) for slot in range(c.get_num_materials())]
                     nanite_supported=all(not mat or mat.get_blend_mode()!=u.BlendMode.BLEND_TRANSLUCENT for mat in materials)
-                    settings=mesh_editor.get_nanite_settings(mesh); settings.set_editor_property('enabled',nanite_supported); mesh_editor.set_nanite_settings(mesh,settings,True)
+                    settings=mesh_editor.get_nanite_settings(mesh)
+                    if settings.get_editor_property('enabled') != nanite_supported:
+                        settings.set_editor_property('enabled',nanite_supported)
+                        mesh_editor.set_nanite_settings(mesh,settings,True)
+                        if not u.EditorAssetLibrary.save_loaded_asset(mesh):
+                            raise RuntimeError('Could not save Nanite settings for '+asset)
                     if not nanite_supported: tags(a,[str(t) for t in a.tags]+['nanite_unsupported:translucent_material'])
-                    nanite_done.add(mesh.get_path_name()); u.EditorAssetLibrary.save_loaded_asset(mesh)
+                    nanite_done.add(mesh.get_path_name())
             # Scene JSON owns story props; mapped CC0 clutter fills empty
             # tabletops deterministically without changing the authored file.
             from living_room_dressing import spawn_room_dressing
@@ -386,11 +394,13 @@ def editor_main(u):
         fog=spawn(u.ExponentialHeightFog,'MEMORY_VOID_FOG',[0,0,-300],[])
         fog.component.set_editor_property('fog_density',.0015); fog.component.set_editor_property('enable_volumetric_fog',True); fog.component.set_editor_property('fog_inscattering_luminance',u.LinearColor(.004,.006,.011,1))
         gs=u.load_class(None,'/Script/WordQuestUE.WordQuestMemoryGameMode'); world=u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world(); world.get_world_settings().set_editor_property('default_game_mode',gs)
-        les.save_current_level(); u.log('WQ_C7_BUILT '+path)
+        if not les.save_current_level(): raise RuntimeError('Save failed: '+path)
+        u.log('WQ_C7_BUILT '+path)
     report_dir = ROOT / "Saved/QA"
     report_dir.mkdir(parents=True, exist_ok=True)
     (report_dir/f"character-staging-unit{int(os.environ.get('WQ_TEXTBOOK_UNIT','1')):02d}.json").write_text(json.dumps(staging_reports,indent=1,ensure_ascii=False))
-    sys.stdout.flush(); os._exit(0)
+    sys.stdout.flush()
+    if exit_on_success: os._exit(0)
 
 def cli():
     from ue_character_common import run_locked_editor

@@ -1,0 +1,46 @@
+{
+ "kit": "notice_board",
+ "dims_m": [
+  1.2,
+  0.062,
+  0.9
+ ],
+ "materials": {
+  "M_oiled_oak": {
+   "color": "#735541",
+   "roughness": 0.61,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_cork": {
+   "color": "#A37B52",
+   "roughness": 0.94,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_paper": {
+   "color": "#DED8C5",
+   "roughness": 0.86,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_ink": {
+   "color": "#364148",
+   "roughness": 0.74,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

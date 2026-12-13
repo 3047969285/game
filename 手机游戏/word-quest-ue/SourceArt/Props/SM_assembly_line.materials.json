@@ -1,0 +1,37 @@
+{
+ "kit": "assembly_line",
+ "dims_m": [
+  5.0,
+  1.0,
+  0.973
+ ],
+ "materials": {
+  "M_painted_steel": {
+   "color": "#48585D",
+   "roughness": 0.43,
+   "metallic": 0.55,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_belt": {
+   "color": "#252A2D",
+   "roughness": 0.71,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_idler": {
+   "color": "#89959B",
+   "roughness": 0.39,
+   "metallic": 0.77,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

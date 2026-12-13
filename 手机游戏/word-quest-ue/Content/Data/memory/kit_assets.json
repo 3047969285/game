@@ -1212,6 +1212,159 @@
    "materials": {},
    "quality_verified": false,
    "fit": "size"
+  },
+  "assembly_line": {
+   "asset": "/Game/Memory/Props/Unit04/SM_assembly_line",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "notice_board": {
+   "asset": "/Game/Memory/Props/Unit04/SM_notice_board",
+   "source": "code",
+   "scale": 0.9999999364217163,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "time_clock": {
+   "asset": "/Game/Memory/Props/Unit04/SM_time_clock",
+   "source": "code",
+   "scale": 0.9999999781220811,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "garden_tools": {
+   "asset": "/Game/Memory/Props/Unit04/SM_garden_tools",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "potted_plant": {
+   "asset": "/Game/Memory/Props/Unit04/SM_potted_plant",
+   "source": "code",
+   "scale": 0.9999999343633225,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "turnstile": {
+   "asset": "/Game/Memory/Props/Unit04/SM_turnstile",
+   "source": "code",
+   "scale": 0.9999998831103674,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "tapestry": {
+   "asset": "/Game/Memory/Props/Unit04/SM_tapestry",
+   "source": "code",
+   "scale": 1.0000000737440033,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "throne": {
+   "asset": "/Game/Memory/Props/Unit04/SM_throne",
+   "source": "code",
+   "scale": 1.0002773633890107,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "service_robot": {
+   "asset": "/Game/Memory/Props/Unit04/SM_service_robot",
+   "source": "code",
+   "scale": 0.9999999674186552,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "easel": {
+   "asset": "/Game/Memory/Props/Unit04/SM_easel",
+   "source": "code",
+   "scale": 1.0002914579085536,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "piano": {
+   "asset": "/Game/Memory/Props/Unit04/SM_piano",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "job_booth": {
+   "asset": "/Game/Memory/Props/Unit04/SM_job_booth",
+   "source": "code",
+   "scale": 1.00000004242453,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "glass_furnace": {
+   "asset": "/Game/Memory/Props/Unit04/SM_glass_furnace",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "glass_bench": {
+   "asset": "/Game/Memory/Props/Unit04/SM_glass_bench",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "glass_vase": {
+   "asset": "/Game/Memory/Props/Unit04/SM_glass_vase",
+   "source": "code",
+   "scale": 0.9999999739326905,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "display_case": {
+   "asset": "/Game/Memory/Props/Unit04/SM_display_case",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "exhibition_table": {
+   "asset": "/Game/Memory/Props/Unit04/SM_exhibition_table",
+   "source": "code",
+   "scale": 0.9999999364217163,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "award_plaque": {
+   "asset": "/Game/Memory/Props/Unit04/SM_award_plaque",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "workbench": {
+   "asset": "/Game/Memory/Props/Unit04/SM_repair_bench",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false,
+   "fit": "size"
   }
  },
  "clutter_polyhaven": [

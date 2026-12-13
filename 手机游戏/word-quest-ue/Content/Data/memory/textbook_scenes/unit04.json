@@ -24,7 +24,13 @@
       "color": "#CFE3FF",
       "intensity": 3.2,
       "sky": "#0B1220",
-      "fill": 0.35
+      "fill": 0.35,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      },
+      "play_exposure_bias": -0.28
      },
      "props": [
       {
@@ -121,9 +127,9 @@
       {
        "name": "wide",
        "pos": [
-        0,
-        -5.0,
-        1.7
+        -0.45,
+        -3.39,
+        1.68
        ],
        "look": [
         0,
@@ -148,7 +154,6 @@
       }
      ],
      "exercises": [
-      "u04_a_pre_reading#1-3",
       "u04_a_understanding#1"
      ],
      "origin": [
@@ -170,7 +175,72 @@
        "paragraph": 1,
        "sentence": 3
       }
-     ]
+     ],
+     "room": {
+      "x": [
+       -4.05,
+       4.05
+      ],
+      "y": [
+       -4.0,
+       3.16
+      ],
+      "height": 2.93,
+      "replaces": [
+       "wall"
+      ],
+      "materials": {
+       "wall": "plaster",
+       "floor": "concrete"
+      },
+      "openings": [
+       {
+        "wall": "west",
+        "type": "window",
+        "center": 0.72,
+        "width": 1.9,
+        "sill": 1.0,
+        "height": 1.3,
+        "mullions": 1
+       }
+      ],
+      "key_light": [
+       -6.5,
+       0.72,
+       3.4
+      ],
+      "fill_light": [
+       1.7,
+       -1.7,
+       2.45
+      ],
+      "exterior_hdri": "suburban_garden",
+      "dressing": [
+       {
+        "id": "ceiling_light_0",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         -1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       },
+       {
+        "id": "ceiling_light_1",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       }
+      ]
+     },
+     "pre_exercise": "u04_a_pre_reading#1-3"
     },
     {
      "id": "u04a_s2",
@@ -186,9 +256,17 @@
        -0.84
       ],
       "color": "#FFF1DC",
-      "intensity": 9.0,
+      "intensity": 4.3,
       "sky": "#7FA6C9",
-      "fill": 0.8
+      "fill": 0.8,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      },
+      "play_exposure_bias": -0.55,
+      "hdri": "suburban_garden",
+      "hdri_intensity": 0.82
      },
      "props": [
       {
@@ -328,9 +406,9 @@
       {
        "name": "wide",
        "pos": [
-        0,
-        -5.5,
-        1.8
+        0.05,
+        -4.52,
+        1.7
        ],
        "look": [
         0,
@@ -410,9 +488,17 @@
        -0.84
       ],
       "color": "#FFF1DC",
-      "intensity": 9.0,
+      "intensity": 4.3,
       "sky": "#7FA6C9",
-      "fill": 0.8
+      "fill": 0.8,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      },
+      "play_exposure_bias": -0.55,
+      "hdri": "suburban_garden",
+      "hdri_intensity": 0.82
      },
      "props": [
       {
@@ -571,7 +657,7 @@
         0
        ],
        "yaw": 0,
-       "pose": "kneel_plant",
+       "pose": "stand_look",
        "layer": "always"
       },
       {
@@ -590,8 +676,8 @@
       {
        "name": "wide",
        "pos": [
-        0,
-        -5.5,
+        0.05,
+        -4.52,
         1.7
        ],
        "look": [
@@ -681,7 +767,13 @@
       "color": "#CFE3FF",
       "intensity": 3.2,
       "sky": "#0B1220",
-      "fill": 0.35
+      "fill": 0.35,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      },
+      "play_exposure_bias": -0.28
      },
      "props": [
       {
@@ -793,9 +885,9 @@
       {
        "name": "wide",
        "pos": [
-        0,
-        -4.8,
-        1.6
+        -0.45,
+        -3.39,
+        1.68
        ],
        "look": [
         0,
@@ -836,7 +928,71 @@
        "paragraph": 4,
        "sentence": 4
       }
-     ]
+     ],
+     "room": {
+      "x": [
+       -3.65,
+       3.65
+      ],
+      "y": [
+       -4.0,
+       3.16
+      ],
+      "height": 2.93,
+      "replaces": [
+       "wall"
+      ],
+      "materials": {
+       "wall": "plaster_warm",
+       "floor": "wood_floor"
+      },
+      "openings": [
+       {
+        "wall": "west",
+        "type": "window",
+        "center": 0.72,
+        "width": 1.9,
+        "sill": 1.0,
+        "height": 1.3,
+        "mullions": 1
+       }
+      ],
+      "key_light": [
+       -6.5,
+       0.72,
+       3.4
+      ],
+      "fill_light": [
+       1.7,
+       -1.7,
+       2.45
+      ],
+      "exterior_hdri": "suburban_garden",
+      "dressing": [
+       {
+        "id": "ceiling_light_0",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         -1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       },
+       {
+        "id": "ceiling_light_1",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       }
+      ]
+     }
     },
     {
      "id": "u04a_s5",
@@ -854,7 +1010,13 @@
       "color": "#CFE3FF",
       "intensity": 3.2,
       "sky": "#0B1220",
-      "fill": 0.35
+      "fill": 0.35,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      },
+      "play_exposure_bias": -0.28
      },
      "props": [
       {
@@ -989,9 +1151,9 @@
       {
        "name": "wide",
        "pos": [
-        0,
-        -5.0,
-        1.7
+        -0.45,
+        -3.39,
+        1.68
        ],
        "look": [
         0,
@@ -1068,7 +1230,71 @@
        "paragraph": 5,
        "sentence": 6
       }
-     ]
+     ],
+     "room": {
+      "x": [
+       -4.05,
+       4.05
+      ],
+      "y": [
+       -4.0,
+       3.16
+      ],
+      "height": 2.93,
+      "replaces": [
+       "wall"
+      ],
+      "materials": {
+       "wall": "plaster",
+       "floor": "concrete"
+      },
+      "openings": [
+       {
+        "wall": "west",
+        "type": "window",
+        "center": 0.72,
+        "width": 1.9,
+        "sill": 1.0,
+        "height": 1.3,
+        "mullions": 1
+       }
+      ],
+      "key_light": [
+       -6.5,
+       0.72,
+       3.4
+      ],
+      "fill_light": [
+       1.7,
+       -1.7,
+       2.45
+      ],
+      "exterior_hdri": "suburban_garden",
+      "dressing": [
+       {
+        "id": "ceiling_light_0",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         -1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       },
+       {
+        "id": "ceiling_light_1",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       }
+      ]
+     }
     },
     {
      "id": "u04a_s6",
@@ -1086,7 +1312,13 @@
       "color": "#FFE2B8",
       "intensity": 4.0,
       "sky": "#0B1220",
-      "fill": 0.45
+      "fill": 0.45,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      },
+      "play_exposure_bias": -0.28
      },
      "props": [
       {
@@ -1216,9 +1448,9 @@
       {
        "name": "then",
        "pos": [
-        0,
-        -4.6,
-        1.5
+        -0.45,
+        -3.39,
+        1.68
        ],
        "look": [
         0,
@@ -1314,7 +1546,72 @@
        "paragraph": 6,
        "sentence": 5
       }
-     ]
+     ],
+     "room": {
+      "x": [
+       -3.65,
+       3.65
+      ],
+      "y": [
+       -4.0,
+       3.16
+      ],
+      "height": 2.93,
+      "replaces": [
+       "wall"
+      ],
+      "materials": {
+       "wall": "plaster_warm",
+       "floor": "wood_floor"
+      },
+      "openings": [
+       {
+        "wall": "west",
+        "type": "window",
+        "center": 0.72,
+        "width": 1.9,
+        "sill": 1.0,
+        "height": 1.3,
+        "mullions": 1
+       }
+      ],
+      "key_light": [
+       -6.5,
+       0.72,
+       3.4
+      ],
+      "fill_light": [
+       1.7,
+       -1.7,
+       2.45
+      ],
+      "exterior_hdri": "suburban_garden",
+      "dressing": [
+       {
+        "id": "ceiling_light_0",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         -1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       },
+       {
+        "id": "ceiling_light_1",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       }
+      ]
+     },
+     "now_sentence": 5
     },
     {
      "id": "u04a_s7",
@@ -1332,7 +1629,13 @@
       "color": "#FFE2B8",
       "intensity": 4.0,
       "sky": "#0B1220",
-      "fill": 0.45
+      "fill": 0.45,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      },
+      "play_exposure_bias": -0.28
      },
      "props": [
       {
@@ -1465,7 +1768,7 @@
         0
        ],
        "yaw": 0,
-       "pose": "paint",
+       "pose": "stand_point",
        "layer": "always"
       },
       {
@@ -1476,7 +1779,7 @@
         0
        ],
        "yaw": 0,
-       "pose": "play_piano",
+       "pose": "sit_type",
        "layer": "always"
       }
      ],
@@ -1484,9 +1787,9 @@
       {
        "name": "wide",
        "pos": [
-        0,
-        -5.2,
-        1.7
+        -0.45,
+        -3.39,
+        1.68
        ],
        "look": [
         0,
@@ -1545,7 +1848,71 @@
        "paragraph": 7,
        "sentence": 4
       }
-     ]
+     ],
+     "room": {
+      "x": [
+       -3.65,
+       3.65
+      ],
+      "y": [
+       -4.0,
+       3.16
+      ],
+      "height": 2.93,
+      "replaces": [
+       "wall"
+      ],
+      "materials": {
+       "wall": "plaster_warm",
+       "floor": "wood_floor"
+      },
+      "openings": [
+       {
+        "wall": "west",
+        "type": "window",
+        "center": 0.72,
+        "width": 1.9,
+        "sill": 1.0,
+        "height": 1.3,
+        "mullions": 1
+       }
+      ],
+      "key_light": [
+       -6.5,
+       0.72,
+       3.4
+      ],
+      "fill_light": [
+       1.7,
+       -1.7,
+       2.45
+      ],
+      "exterior_hdri": "suburban_garden",
+      "dressing": [
+       {
+        "id": "ceiling_light_0",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         -1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       },
+       {
+        "id": "ceiling_light_1",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       }
+      ]
+     }
     },
     {
      "id": "u04a_s8",
@@ -1564,7 +1931,13 @@
       "color": "#CFE3FF",
       "intensity": 3.2,
       "sky": "#0B1220",
-      "fill": 0.35
+      "fill": 0.35,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      },
+      "play_exposure_bias": -0.28
      },
      "props": [
       {
@@ -1652,8 +2025,8 @@
        "kit": "notebook",
        "pos": [
         2.2,
-        1.5,
-        2.2
+        1.36,
+        1
        ],
        "yaw": 0,
        "scale": 1.0,
@@ -1704,9 +2077,9 @@
       {
        "name": "wide",
        "pos": [
-        0,
-        -5.5,
-        1.7
+        -0.45,
+        -3.39,
+        1.68
        ],
        "look": [
         0,
@@ -1772,7 +2145,71 @@
        "paragraph": 9,
        "sentence": 2
       }
-     ]
+     ],
+     "room": {
+      "x": [
+       -4.05,
+       4.05
+      ],
+      "y": [
+       -4.0,
+       3.16
+      ],
+      "height": 2.93,
+      "replaces": [
+       "wall"
+      ],
+      "materials": {
+       "wall": "plaster_warm",
+       "floor": "wood_floor"
+      },
+      "openings": [
+       {
+        "wall": "west",
+        "type": "window",
+        "center": 0.72,
+        "width": 1.9,
+        "sill": 1.0,
+        "height": 1.3,
+        "mullions": 1
+       }
+      ],
+      "key_light": [
+       -6.5,
+       0.72,
+       3.4
+      ],
+      "fill_light": [
+       1.7,
+       -1.7,
+       2.45
+      ],
+      "exterior_hdri": "suburban_garden",
+      "dressing": [
+       {
+        "id": "ceiling_light_0",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         -1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       },
+       {
+        "id": "ceiling_light_1",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       }
+      ]
+     }
     }
    ]
   },
@@ -3499,7 +3936,13 @@
       "color": "#FFE2B8",
       "intensity": 4.0,
       "sky": "#0B1220",
-      "fill": 0.45
+      "fill": 0.45,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      },
+      "play_exposure_bias": -0.28
      },
      "props": [
       {
@@ -3576,7 +4019,7 @@
         0
        ],
        "yaw": 0,
-       "pose": "blow_glass",
+       "pose": "stand_look",
        "layer": "always"
       },
       {
@@ -3595,9 +4038,9 @@
       {
        "name": "wide",
        "pos": [
-        0,
-        -5.2,
-        1.7
+        -0.45,
+        -3.39,
+        1.68
        ],
        "look": [
         0.2,
@@ -3628,7 +4071,71 @@
       0.0
      ],
      "transition": "dissolve",
-     "text_words": []
+     "text_words": [],
+     "room": {
+      "x": [
+       -4.05,
+       4.05
+      ],
+      "y": [
+       -4.0,
+       3.16
+      ],
+      "height": 2.93,
+      "replaces": [
+       "wall"
+      ],
+      "materials": {
+       "wall": "plaster",
+       "floor": "concrete"
+      },
+      "openings": [
+       {
+        "wall": "west",
+        "type": "window",
+        "center": 0.72,
+        "width": 1.9,
+        "sill": 1.0,
+        "height": 1.3,
+        "mullions": 1
+       }
+      ],
+      "key_light": [
+       -6.5,
+       0.72,
+       3.4
+      ],
+      "fill_light": [
+       1.7,
+       -1.7,
+       2.45
+      ],
+      "exterior_hdri": "suburban_garden",
+      "dressing": [
+       {
+        "id": "ceiling_light_0",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         -1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       },
+       {
+        "id": "ceiling_light_1",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       }
+      ]
+     }
     },
     {
      "id": "u04c_s2",
@@ -3646,7 +4153,13 @@
       "color": "#FFE2B8",
       "intensity": 4.0,
       "sky": "#0B1220",
-      "fill": 0.45
+      "fill": 0.45,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      },
+      "play_exposure_bias": -0.28
      },
      "props": [
       {
@@ -3755,7 +4268,7 @@
         0
        ],
        "yaw": 0,
-       "pose": "sit_design",
+       "pose": "sit_type",
        "layer": "always"
       },
       {
@@ -3774,9 +4287,9 @@
       {
        "name": "wide",
        "pos": [
-        0,
-        -4.6,
-        1.7
+        -0.45,
+        -3.39,
+        1.68
        ],
        "look": [
         0,
@@ -3807,7 +4320,71 @@
       0.0
      ],
      "transition": "dissolve",
-     "text_words": []
+     "text_words": [],
+     "room": {
+      "x": [
+       -3.65,
+       3.65
+      ],
+      "y": [
+       -4.0,
+       3.16
+      ],
+      "height": 2.93,
+      "replaces": [
+       "wall"
+      ],
+      "materials": {
+       "wall": "plaster_warm",
+       "floor": "wood_floor"
+      },
+      "openings": [
+       {
+        "wall": "west",
+        "type": "window",
+        "center": 0.72,
+        "width": 1.9,
+        "sill": 1.0,
+        "height": 1.3,
+        "mullions": 1
+       }
+      ],
+      "key_light": [
+       -6.5,
+       0.72,
+       3.4
+      ],
+      "fill_light": [
+       1.7,
+       -1.7,
+       2.45
+      ],
+      "exterior_hdri": "suburban_garden",
+      "dressing": [
+       {
+        "id": "ceiling_light_0",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         -1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       },
+       {
+        "id": "ceiling_light_1",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       }
+      ]
+     }
     },
     {
      "id": "u04c_s3",
@@ -3825,7 +4402,13 @@
       "color": "#FFE2B8",
       "intensity": 4.0,
       "sky": "#0B1220",
-      "fill": 0.45
+      "fill": 0.45,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      },
+      "play_exposure_bias": -0.28
      },
      "props": [
       {
@@ -3902,7 +4485,7 @@
         0
        ],
        "yaw": 0,
-       "pose": "blow_glass",
+       "pose": "stand_look",
        "layer": "always"
       },
       {
@@ -3943,9 +4526,9 @@
       {
        "name": "wide",
        "pos": [
-        0,
-        -5.6,
-        1.7
+        -0.45,
+        -3.39,
+        1.68
        ],
        "look": [
         0,
@@ -3976,7 +4559,71 @@
       0.0
      ],
      "transition": "dissolve",
-     "text_words": []
+     "text_words": [],
+     "room": {
+      "x": [
+       -4.05,
+       4.05
+      ],
+      "y": [
+       -4.0,
+       3.16
+      ],
+      "height": 2.93,
+      "replaces": [
+       "wall"
+      ],
+      "materials": {
+       "wall": "plaster",
+       "floor": "concrete"
+      },
+      "openings": [
+       {
+        "wall": "west",
+        "type": "window",
+        "center": 0.72,
+        "width": 1.9,
+        "sill": 1.0,
+        "height": 1.3,
+        "mullions": 1
+       }
+      ],
+      "key_light": [
+       -6.5,
+       0.72,
+       3.4
+      ],
+      "fill_light": [
+       1.7,
+       -1.7,
+       2.45
+      ],
+      "exterior_hdri": "suburban_garden",
+      "dressing": [
+       {
+        "id": "ceiling_light_0",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         -1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       },
+       {
+        "id": "ceiling_light_1",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       }
+      ]
+     }
     },
     {
      "id": "u04c_s4",
@@ -3994,7 +4641,13 @@
       "color": "#FFE2B8",
       "intensity": 4.0,
       "sky": "#0B1220",
-      "fill": 0.45
+      "fill": 0.45,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      },
+      "play_exposure_bias": -0.28
      },
      "props": [
       {
@@ -4050,7 +4703,7 @@
        "pos": [
         -0.6,
         1.2,
-        0.8
+        0.81
        ],
        "yaw": 0,
        "scale": 1.0,
@@ -4066,7 +4719,7 @@
        "pos": [
         0,
         1.2,
-        0.8
+        0.81
        ],
        "yaw": 0,
        "scale": 1.0,
@@ -4082,7 +4735,7 @@
        "pos": [
         0.6,
         1.2,
-        0.8
+        0.81
        ],
        "yaw": 0,
        "scale": 1.0,
@@ -4133,9 +4786,9 @@
       {
        "name": "wide",
        "pos": [
-        0,
-        -5.2,
-        1.7
+        -0.45,
+        -3.39,
+        1.68
        ],
        "look": [
         0,
@@ -4166,7 +4819,71 @@
       0.0
      ],
      "transition": "dissolve",
-     "text_words": []
+     "text_words": [],
+     "room": {
+      "x": [
+       -3.65,
+       3.65
+      ],
+      "y": [
+       -4.0,
+       3.16
+      ],
+      "height": 2.93,
+      "replaces": [
+       "wall"
+      ],
+      "materials": {
+       "wall": "plaster_warm",
+       "floor": "wood_floor"
+      },
+      "openings": [
+       {
+        "wall": "west",
+        "type": "window",
+        "center": 0.72,
+        "width": 1.9,
+        "sill": 1.0,
+        "height": 1.3,
+        "mullions": 1
+       }
+      ],
+      "key_light": [
+       -6.5,
+       0.72,
+       3.4
+      ],
+      "fill_light": [
+       1.7,
+       -1.7,
+       2.45
+      ],
+      "exterior_hdri": "suburban_garden",
+      "dressing": [
+       {
+        "id": "ceiling_light_0",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         -1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       },
+       {
+        "id": "ceiling_light_1",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       }
+      ]
+     }
     },
     {
      "id": "u04c_s5",
@@ -4184,7 +4901,13 @@
       "color": "#FFE2B8",
       "intensity": 4.0,
       "sky": "#0B1220",
-      "fill": 0.45
+      "fill": 0.45,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      },
+      "play_exposure_bias": -0.28
      },
      "props": [
       {
@@ -4323,9 +5046,9 @@
       {
        "name": "wide",
        "pos": [
-        0,
-        -4.8,
-        1.6
+        -0.45,
+        -3.39,
+        1.68
        ],
        "look": [
         0,
@@ -4356,7 +5079,71 @@
       0.0
      ],
      "transition": "dissolve",
-     "text_words": []
+     "text_words": [],
+     "room": {
+      "x": [
+       -3.65,
+       3.65
+      ],
+      "y": [
+       -4.0,
+       3.16
+      ],
+      "height": 2.93,
+      "replaces": [
+       "wall"
+      ],
+      "materials": {
+       "wall": "plaster_warm",
+       "floor": "wood_floor"
+      },
+      "openings": [
+       {
+        "wall": "west",
+        "type": "window",
+        "center": 0.72,
+        "width": 1.9,
+        "sill": 1.0,
+        "height": 1.3,
+        "mullions": 1
+       }
+      ],
+      "key_light": [
+       -6.5,
+       0.72,
+       3.4
+      ],
+      "fill_light": [
+       1.7,
+       -1.7,
+       2.45
+      ],
+      "exterior_hdri": "suburban_garden",
+      "dressing": [
+       {
+        "id": "ceiling_light_0",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         -1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       },
+       {
+        "id": "ceiling_light_1",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       }
+      ]
+     }
     },
     {
      "id": "u04c_s6",
@@ -4374,7 +5161,13 @@
       "color": "#FFE2B8",
       "intensity": 4.0,
       "sky": "#0B1220",
-      "fill": 0.45
+      "fill": 0.45,
+      "grade": {
+       "vignette": 0.03,
+       "grain": 0,
+       "chromatic_aberration": 0
+      },
+      "play_exposure_bias": -0.28
      },
      "props": [
       {
@@ -4502,9 +5295,9 @@
       {
        "name": "wide",
        "pos": [
-        0,
-        -5.2,
-        1.7
+        -0.45,
+        -3.39,
+        1.68
        ],
        "look": [
         0,
@@ -4537,7 +5330,71 @@
       0.0
      ],
      "transition": "dissolve",
-     "text_words": []
+     "text_words": [],
+     "room": {
+      "x": [
+       -3.65,
+       3.65
+      ],
+      "y": [
+       -4.0,
+       3.16
+      ],
+      "height": 2.93,
+      "replaces": [
+       "wall"
+      ],
+      "materials": {
+       "wall": "plaster_warm",
+       "floor": "wood_floor"
+      },
+      "openings": [
+       {
+        "wall": "west",
+        "type": "window",
+        "center": 0.72,
+        "width": 1.9,
+        "sill": 1.0,
+        "height": 1.3,
+        "mullions": 1
+       }
+      ],
+      "key_light": [
+       -6.5,
+       0.72,
+       3.4
+      ],
+      "fill_light": [
+       1.7,
+       -1.7,
+       2.45
+      ],
+      "exterior_hdri": "suburban_garden",
+      "dressing": [
+       {
+        "id": "ceiling_light_0",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         -1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       },
+       {
+        "id": "ceiling_light_1",
+        "model": "modern_ceiling_lamp_01",
+        "pos": [
+         1.45,
+         0.61,
+         0
+        ],
+        "size": 0.49,
+        "mount": "ceiling"
+       }
+      ]
+     }
     }
    ]
   }

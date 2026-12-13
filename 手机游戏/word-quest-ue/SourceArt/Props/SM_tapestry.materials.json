@@ -1,0 +1,37 @@
+{
+ "kit": "tapestry",
+ "dims_m": [
+  2.08,
+  0.056,
+  2.462
+ ],
+ "materials": {
+  "M_woven_indigo": {
+   "color": "#465367",
+   "roughness": 0.93,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_oiled_oak": {
+   "color": "#735541",
+   "roughness": 0.61,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_woven_ochre": {
+   "color": "#AB8C60",
+   "roughness": 0.91,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}
