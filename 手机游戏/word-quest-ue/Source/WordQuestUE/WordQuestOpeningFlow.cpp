@@ -147,11 +147,25 @@ void UWordQuestOpeningFlow::SetText(int32 Index, const FString& Value, const FVe
  if (auto* Render=Text->FindComponentByClass<UWidgetComponent>())
   if (auto* Widget=Cast<UWordQuestOpeningTextWidget>(Render->GetUserWidgetObject())) Widget->SetLine(Value,Index!=0);
 }
+namespace
+{
+ int32 RecallDestination(const UObject* Context)
+ {
+  auto* Instance=UGameplayStatics::GetGameInstance(Context);
+  auto* Session=Instance?Instance->GetSubsystem<UWordQuestTextbookSession>():nullptr;
+  return Session ? FMath::Max(0, Session->NextUnread()) : 0;
+ }
+ FString RecallLabel(const UObject* Context)
+ {
+  const int32 Index=RecallDestination(Context);
+  return FString::Printf(TEXT("第 %d 单元 · %c"),Index/3+1,TCHAR('A'+Index%3));
+ }
+}
 void UWordQuestOpeningFlow::ShowLine()
 {
  Elapsed=0; const auto& Entry=Lines[Line];
  const bool bChoice=Entry->GetStringField(TEXT("kind"))==TEXT("choice");
- const TCHAR* Task=bChoice?TEXT("点击回忆选项，进入第一单元"):TEXT("Enter 继续 · Esc 跳到第一单元");
+ const FString Task=FString(bChoice?TEXT("选择回忆 · "):TEXT("Enter 继续 · Esc 前往 "))+RecallLabel(this);
  SetText(0,Entry->GetStringField(TEXT("text"))+TEXT("\n")+Entry->GetStringField(TEXT("zh"))+TEXT("\n")+Task,Anchor);
  if (bChoice)
  {
@@ -164,14 +178,16 @@ void UWordQuestOpeningFlow::ShowEpilogue()
 {
  Phase=TEXT("unit01_epilogue");
  SetText(0,TEXT("2090 · 第一单元\n一天不用手机。留一次面对面的谈话，记下你有什么发现。"),Anchor);
- SetText(1,TEXT("重温第一单元"),Anchor-Camera->GetActorUpVector()*28);
+ const FVector Base=Anchor-Camera->GetActorUpVector()*34.f;
+ SetText(1,(Choice==0?FString(TEXT("› ")):FString())+RecallLabel(this),Base-Camera->GetActorRightVector()*26.f);
+ SetText(2,Choice==1?TEXT("› 重温第一单元"):TEXT("重温第一单元"),Base+Camera->GetActorRightVector()*26.f);
 }
 FString UWordQuestOpeningFlow::GetOpeningState() const { return FString::Printf(TEXT("phase=%s line=%d error=%s"),*Phase,Line,*Error); }
 void UWordQuestOpeningFlow::AdvanceOpening()
 {
  if (Phase==TEXT("unit01_epilogue"))
  {
-  if (Lines.IsEmpty()&&!LoadScript()) return;
+  if (Choice==1 && Lines.IsEmpty()&&!LoadScript()) return;
   BeginRecall();
  }
  else if (Phase==TEXT("narration")) { if (Line+1<Lines.Num()) { ++Line; ShowLine(); } }
@@ -200,13 +216,13 @@ void UWordQuestOpeningFlow::HandleTravelFailure(UWorld* FailedWorld, ETravelFail
 void UWordQuestOpeningFlow::RestoreRecallChoice(const FString& Reason)
 {
  Error=Reason;
- UE_LOG(LogTemp,Error,TEXT("无法从序幕进入第一单元：%s"),*Error);
+ UE_LOG(LogTemp,Error,TEXT("回忆跳转失败：%s"),*Error);
  Camera->SetActorTransform(CameraStart);
  Line=Lines.Num()-1;
  Choice=0;
  if (bUnit01Epilogue) ShowEpilogue();
  else ShowLine();
- SetText(0,TEXT("第一单元暂时无法进入，请重试。"),Anchor);
+ SetText(0,TEXT("篇章暂时无法进入，请重试。"),Anchor);
 }
 void UWordQuestOpeningFlow::SelectAt(float X,float Y)
 {
@@ -243,10 +259,10 @@ void UWordQuestOpeningFlow::TickComponent(float Dt,ELevelTick Type,FActorCompone
   if (Elapsed>=3.f)
   {
    Phase=TEXT("loading");
-   const FWordQuestArticleRoute FirstArticle(0);
+   const FWordQuestArticleRoute FirstArticle(bUnit01Epilogue && Choice==1 ? 0 : RecallDestination(this));
    if (!FirstArticle.Open(this))
     RestoreRecallChoice(FString::Printf(TEXT("地图不可用 %s"),*FirstArticle.GetPackageName()));
-   else if (bUnit01Epilogue)
+   else if (bUnit01Epilogue && Choice==1)
    {
     if (auto* Session=GetWorld()->GetGameInstance()->GetSubsystem<UWordQuestTextbookSession>())
      Session->ResetUnit(1);
@@ -256,8 +272,10 @@ void UWordQuestOpeningFlow::TickComponent(float Dt,ELevelTick Type,FActorCompone
  }
  if (Phase==TEXT("pause") && Elapsed>=4.f) { Choice=0; ShowLine(); }
  if (Phase==TEXT("narration") && Elapsed>=FMath::Max(6.f,Lines[Line]->GetStringField(TEXT("text")).Len()/12.f)) AdvanceOpening();
+ const int32 OldChoice=Choice;
  if (Controller->WasInputKeyJustPressed(EKeys::Left) || Controller->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Left)) Choice=0;
  if (Controller->WasInputKeyJustPressed(EKeys::Right) || Controller->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Right)) Choice=1;
+ if (Choice!=OldChoice && Phase==TEXT("unit01_epilogue")) ShowEpilogue();
  if (Controller->WasInputKeyJustPressed(EKeys::Enter) || Controller->WasInputKeyJustPressed(EKeys::SpaceBar) || Controller->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom)) AdvanceOpening();
  if (Controller->WasInputKeyJustPressed(EKeys::Escape) || Controller->WasInputKeyJustPressed(EKeys::Gamepad_Special_Right)) SkipOpening();
  if (Controller->WasInputKeyJustPressed(EKeys::LeftMouseButton)) { float X,Y; if (Controller->GetMousePosition(X,Y)) SelectAt(X,Y); }
