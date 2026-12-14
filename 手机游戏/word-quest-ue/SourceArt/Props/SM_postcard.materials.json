@@ -1,0 +1,46 @@
+{
+ "kit": "postcard",
+ "dims_m": [
+  0.15,
+  0.1,
+  0.01
+ ],
+ "materials": {
+  "M_printed_stock_8CA7A8": {
+   "color": "#8CA7A8",
+   "roughness": 0.88,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_warm_paper": {
+   "color": "#ECE3CE",
+   "roughness": 0.93,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_midnight_ink": {
+   "color": "#233644",
+   "roughness": 0.65,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_stained_walnut": {
+   "color": "#614333",
+   "roughness": 0.57,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

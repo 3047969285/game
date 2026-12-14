@@ -1,0 +1,46 @@
+{
+ "kit": "globe",
+ "dims_m": [
+  0.433,
+  0.423,
+  0.9
+ ],
+ "materials": {
+  "M_stained_walnut": {
+   "color": "#614333",
+   "roughness": 0.57,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_brushed_aluminum": {
+   "color": "#ADB5B4",
+   "roughness": 0.36,
+   "metallic": 0.58,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_globe_ocean": {
+   "color": "#39697D",
+   "roughness": 0.42,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_globe_land": {
+   "color": "#ADAB7E",
+   "roughness": 0.68,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

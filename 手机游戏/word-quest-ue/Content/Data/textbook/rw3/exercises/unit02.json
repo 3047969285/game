@@ -792,7 +792,7 @@
   {
    "id": "u02_b_collocation",
    "section": "section_b",
-   "kind": "collocation",
+   "kind": "banked_cloze",
    "instructions": "Collocation. Complete the following paragraphs by choosing appropriate words from the boxes. Change the form where necessary. Each word can be used only once.",
    "bank": [
     "physically",

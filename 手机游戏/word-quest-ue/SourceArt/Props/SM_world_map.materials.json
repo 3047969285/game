@@ -1,0 +1,46 @@
+{
+ "kit": "world_map",
+ "dims_m": [
+  2.0,
+  0.041,
+  1.4
+ ],
+ "materials": {
+  "M_stained_walnut": {
+   "color": "#614333",
+   "roughness": 0.57,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_chart_ocean": {
+   "color": "#769EA5",
+   "roughness": 0.81,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_chart_land": {
+   "color": "#C9C09C",
+   "roughness": 0.86,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_warm_paper": {
+   "color": "#ECE3CE",
+   "roughness": 0.93,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

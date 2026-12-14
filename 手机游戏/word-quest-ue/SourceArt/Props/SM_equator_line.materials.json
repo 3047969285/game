@@ -1,0 +1,19 @@
+{
+ "kit": "equator_line",
+ "dims_m": [
+  12.0,
+  0.05,
+  0.01
+ ],
+ "materials": {
+  "M_trail_marking": {
+   "color": "#C17B36",
+   "roughness": 0.91,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

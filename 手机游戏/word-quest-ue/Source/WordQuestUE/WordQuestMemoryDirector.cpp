@@ -105,7 +105,7 @@ void UWordQuestMemoryDirector::EndPlay(const EEndPlayReason::Type Reason)
 {
  Narration.Stop();
  if(GEngine) GEngine->OnTravelFailure().RemoveAll(this);
- UGameplayStatics::SetGamePaused(this,false);ClearWorldFragments(false);for(auto A:FadingFragments)if(A)A->Destroy();for(auto A:MemoryDust)if(A)A->Destroy();if(WordFragment)WordFragment->Destroy();if(TransitionFragment)TransitionFragment->Destroy();if(Scanline)Scanline->Destroy();if(ViewCamera){ViewCamera->Destroy();ViewCamera=nullptr;}if(UI)UI->RemoveFromParent();Super::EndPlay(Reason);
+ UGameplayStatics::SetGamePaused(this,false);ClearWordFocus();ClearWorldFragments(false);for(auto A:FadingFragments)if(A)A->Destroy();for(auto A:MemoryDust)if(A)A->Destroy();if(TransitionFragment)TransitionFragment->Destroy();if(Scanline)Scanline->Destroy();if(ViewCamera){ViewCamera->Destroy();ViewCamera=nullptr;}if(UI)UI->RemoveFromParent();Super::EndPlay(Reason);
 }
 bool UWordQuestMemoryDirector::LoadArticle()
 {
@@ -476,17 +476,25 @@ void UWordQuestMemoryDirector::DisplaySentence()
   const FString Lower=CurrentSentence.ToLower();
   if(Lower.Contains(TEXT("now"))||Lower.Contains(TEXT("today"))||Lower.Contains(TEXT("these days")))LayerTarget=1;
  }
- UI->ShowMemory(Field(Scene,TEXT("title")),CurrentSentence,bChinese?TEXT("中文译文尚未提供"):TEXT(""),TEXT(""));MatchWords(CurrentSentence);
+ UI->ShowMemory(Field(Scene,TEXT("title")),CurrentSentence,bChinese?TEXT("中文译文尚未提供"):TEXT(""),TEXT(""));ClearWordFocus();
 }
-void UWordQuestMemoryDirector::MatchWords(const FString& Sentence)
+void UWordQuestMemoryDirector::ClearWordFocus()
 {
- for(auto Light:WordLights)if(Light)Light->Destroy();WordLights.Reset();
- if(WordFragment){WordFragment->Destroy();WordFragment=nullptr;}GazeActor.Reset();GazeWord.Reset();GazeClock=HoldClock=0;
- for(TActorIterator<AActor> It(GetWorld());It;++It)
+ if(WordFragment)
  {
-  TArray<UPrimitiveComponent*> Primitives;It->GetComponents(Primitives);
-  for(auto* C:Primitives)C->SetRenderCustomDepth(false);
+  if(auto* Actor=GazeActor.Get())
+  {
+   TInlineComponentArray<UPrimitiveComponent*> Components(Actor);
+   for(auto* Component:Components)
+    Component->SetRenderCustomDepth(false);
+  }
+  WordFragment->Destroy();
+  WordFragment=nullptr;
  }
+ GazeActor.Reset();
+ GazeWord.Reset();
+ GazeClock=HoldClock=0;
+ bProbeGazeOverride=false;
 }
 void UWordQuestMemoryDirector::UpdateLayers(float Reveal)
 {
@@ -667,7 +675,7 @@ void UWordQuestMemoryDirector::FinishScene()
  {
   bSceneInteractionPending=true;
   CurrentSentence.Reset();
-  MatchWords(CurrentSentence);
+  ClearWordFocus();
   SetMessage(SceneInteractionPrompt);
   return;
  }
@@ -679,7 +687,7 @@ void UWordQuestMemoryDirector::CompleteArticle()
 {
  bCompleted=true;
  CurrentSentence.Reset();
- MatchWords(CurrentSentence);
+ ClearWordFocus();
  if(auto* Instance=GetWorld()->GetGameInstance())
   if(auto* Session=Instance->GetSubsystem<UWordQuestTextbookSession>())
    Session->CompleteArticle(Unit,ArticleRoute.GetSectionIndex());
@@ -733,7 +741,7 @@ bool UWordQuestMemoryDirector::OpenExercise(const FString& Reference)
   Narration.Stop();
   NarrationDuration=0;
   if(!UI||!UI->ShowExercise(Exercise,First,Last))return false;
-  MatchWords(FString());
+  ClearWordFocus();
   SetExerciseOpen(true);
   return true;
  }
@@ -797,8 +805,10 @@ FString UWordQuestMemoryDirector::GetViewHit()const
  FHitResult Hit;FCollisionQueryParams Query(SCENE_QUERY_STAT(MemoryGazeDebug),true);if(PC->GetPawn())Query.AddIgnoredActor(PC->GetPawn());
  const FString Where=FString::Printf(TEXT("cam=%.0f,%.0f,%.0f dir=%.2f,%.2f,%.2f "),Start.X,Start.Y,Start.Z,Dir.X,Dir.Y,Dir.Z);
  if(!GetWorld()||!GetWorld()->LineTraceSingleByChannel(Hit,Start,Start+Dir*1500,ECC_Visibility,Query))return Where+TEXT("none");
- FString Tags;for(FName Tag:Hit.GetActor()->Tags)Tags+=Tag.ToString()+TEXT(";");
- return Where+Hit.GetActor()->GetActorLabel()+TEXT("|")+Tags;
+ const auto* HitActor=Hit.GetActor();
+ if(!HitActor)return Where+TEXT("none");
+ FString Tags;for(FName Tag:HitActor->Tags)Tags+=Tag.ToString()+TEXT(";");
+ return Where+HitActor->GetActorNameOrLabel()+TEXT("|")+Tags;
 }
 bool UWordQuestMemoryDirector::AimAtWordTag(const FString& Word)
 {
@@ -1025,7 +1035,14 @@ bool UWordQuestMemoryDirector::ProbeGazeSentenceFragment()
   if(A&&A->ActorHasTag(TEXT("memory_sentence")))
   {
    const TArray<FString>& Words=A->GetHighlightWords();
-   if(Words.Num()>0){GazeActor=A;GazeWord=Words[0];GazeClock=0;HoldClock=0;bProbeGazeOverride=true;return true;}
+   if(!Words.IsEmpty())
+   {
+    ClearWordFocus();
+    GazeActor=A;
+    GazeWord=Words[0];
+    bProbeGazeOverride=true;
+    return true;
+   }
   }
  return false;
 }
@@ -1078,11 +1095,13 @@ void UWordQuestMemoryDirector::NotifyExerciseAttempt(bool Accepted)
 }
 void UWordQuestMemoryDirector::ShowWord(AActor* Actor,const FString& Word)
 {
- if(!Actor)return;if(WordFragment){WordFragment->Destroy();WordFragment=nullptr;}
+ if(!Actor||WordFragment)return;
  auto* PC=UGameplayStatics::GetPlayerController(this,0);if(!PC||!PC->PlayerCameraManager)return;
  FVector Origin,Extent;Actor->GetActorBounds(false,Origin,Extent);const FVector Eye=PC->PlayerCameraManager->GetCameraLocation();const FVector Location=Origin+(Eye-Origin).GetSafeNormal()*FMath::Min(Extent.Size(),65.)+FVector(0,0,18);
  FString Text=Word+TEXT("\n")+Phonetics.FindRef(Word.ToLower())+TEXT("\n")+Meanings.FindRef(Word.ToLower());
- WordFragment=GetWorld()->SpawnActor<AWordQuestMemoryFragment>(Location,(Eye-Location).Rotation());WordFragment->Setup(UI,{Text,MIN_int32,30,false},false,FVector2D(1200,390));WordFragment->Tags.Add(TEXT("memory_word"));WordFragment->Surface->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+ WordFragment=GetWorld()->SpawnActor<AWordQuestMemoryFragment>(Location,(Eye-Location).Rotation());
+ if(!WordFragment)return;
+ WordFragment->Setup(UI,{Text,MIN_int32,30,false},false,FVector2D(1200,390));WordFragment->Tags.Add(TEXT("memory_word"));WordFragment->Surface->SetCollisionEnabled(ECollisionEnabled::NoCollision);
  TArray<UPrimitiveComponent*> Components;Actor->GetComponents(Components);for(auto* C:Components){C->SetRenderCustomDepth(true);C->SetCustomDepthStencilValue(1);}
 }
 void UWordQuestMemoryDirector::TickWorldInteraction(float Real)
@@ -1177,9 +1196,9 @@ void UWordQuestMemoryDirector::TickWorldInteraction(float Real)
  }
  else
  {
-  if(auto* Previous=GazeActor.Get()){TArray<UPrimitiveComponent*> C;Previous->GetComponents(C);for(auto* Part:C)Part->SetRenderCustomDepth(false);}
-  GazeActor=Target;GazeWord=Word;GazeClock=HoldClock=0;
-  if(WordFragment){WordFragment->Destroy();WordFragment=nullptr;}
+  ClearWordFocus();
+  GazeActor=Target;
+  GazeWord=Word;
  }
  if(WordPulse>0){WordPulse=FMath::Max(0.f,WordPulse-Real);if(WordFragment)WordFragment->SetActorScale3D(FVector(1+.05f*FMath::Sin(WordPulse/.55f*PI)));}
  bTouchWasDown=TouchDown;

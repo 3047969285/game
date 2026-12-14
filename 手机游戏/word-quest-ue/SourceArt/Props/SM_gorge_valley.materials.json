@@ -1,0 +1,46 @@
+{
+ "kit": "gorge_valley",
+ "dims_m": [
+  24.0,
+  2.4,
+  10.0
+ ],
+ "materials": {
+  "M_ridge_0": {
+   "color": "#575B51",
+   "roughness": 0.91,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_ridge_face_0": {
+   "color": "#686A5F",
+   "roughness": 0.89,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_ridge_1": {
+   "color": "#686A5F",
+   "roughness": 0.91,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_ridge_face_1": {
+   "color": "#81887C",
+   "roughness": 0.89,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

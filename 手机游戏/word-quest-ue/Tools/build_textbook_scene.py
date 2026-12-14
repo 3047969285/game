@@ -101,9 +101,11 @@ def require_article_inputs(article, mapping, asset_exists):
         raise ValueError('篇章缺少构建资源\n' + '\n'.join(dict.fromkeys(issues)))
 
 
-def editor_main(u, sections=None, exit_on_success=True):
+def editor_main(u, sections=None, exit_on_success=True, learning_levels=False):
     data=read_unit(int(os.environ.get('WQ_TEXTBOOK_UNIT','1')),os.environ.get('WQ_TEXTBOOK_SOURCE'))
     from textbook_reference_audit import require_references
+    if learning_levels and data['unit'] not in (2, 5):
+        raise ValueError('学习关卡构建仅用于第 2、5 单元')
     selected = os.environ.get('WQ_TEXTBOOK_SECTION')
     sections = sections if sections is not None else (selected,) if selected else None
     for section in sections or (None,):
@@ -207,13 +209,23 @@ def editor_main(u, sections=None, exit_on_success=True):
         return material_asset
     for article in data['articles']:
         if sections is not None and article['section'] not in sections: continue
-        require_article_inputs(article, mapping, u.EditorAssetLibrary.does_asset_exist)
+        if learning_levels:
+            if any(scene.get('interaction') or scene.get('room') for scene in article['scenes']):
+                raise ValueError('交互任务或封闭房间需要完整布景：'+article['section'])
+        else:
+            require_article_inputs(article, mapping, u.EditorAssetLibrary.does_asset_exist)
         path=level_path(data,article)
-        if u.EditorAssetLibrary.does_asset_exist(path):
+        exists = u.EditorAssetLibrary.does_asset_exist(path)
+        if exists:
             if not les.load_level(path): raise RuntimeError('Load failed: '+path)
         elif not les.new_level(path): raise RuntimeError('Create failed: '+path)
+        actors = list(eas.get_all_level_actors())
+        if learning_levels and exists and not any(
+            actor.actor_has_tag('textbook_learning_level') for actor in actors
+        ):
+            raise ValueError('学习关卡构建不能替换已制作的地图：'+path)
         retained_people = []
-        for a in list(eas.get_all_level_actors()):
+        for a in actors:
             if not a.actor_has_tag('textbook_generated'):
                 continue
             is_cast = any(str(tag).startswith(('actor:', 'character_part:')) for tag in a.tags)
@@ -221,14 +233,21 @@ def editor_main(u, sections=None, exit_on_success=True):
                 retained_people.append(a)
             else:
                 eas.destroy_actor(a)
-        spawn(u.TargetPoint,'TEXTBOOK_SOURCE_METADATA',[0,0,0],[article_source_tag(data, article)])
+        metadata = [article_source_tag(data, article)]
+        if learning_levels:
+            metadata.append('textbook_learning_level')
+        spawn(u.TargetPoint,'TEXTBOOK_SOURCE_METADATA',[0,0,0],metadata)
         for scene in article['scenes']:
             sid=scene['id']; base=['set:'+sid]
             room=scene.get('room')
+            missing_kits = set()
             for i,p in enumerate(props_for(scene)):
                 if room and p['kit'] in room.get('replaces',[]): continue   # the enclosed room shell supersedes stage-set walls
                 spec=asset_spec(mapping,p['kit']); asset=spec.get('asset',spec.get('path',''))
                 if not asset or not u.EditorAssetLibrary.does_asset_exist(asset):
+                    if learning_levels:
+                        missing_kits.add(p['kit'])
+                        continue
                     raise FileNotFoundError(f"Required final mesh missing for kit {p['kit']}: {asset or '<unmapped>'}")
                 mesh=u.load_asset(asset)
                 if not mesh: raise RuntimeError(f"Could not load final mesh for kit {p['kit']}: {asset}")
@@ -238,11 +257,14 @@ def editor_main(u, sections=None, exit_on_success=True):
                 correction=spec.get('rotation',[0,spec.get('yaw_offset',0),0]); a.set_actor_rotation(u.Rotator(pitch=correction[0],yaw=p.get('yaw',0)+correction[1],roll=correction[2]),False)
                 correction_scale=spec.get('scale',1.); correction_scale=[correction_scale]*3 if isinstance(correction_scale,(int,float)) else correction_scale
                 a.set_actor_scale3d(u.Vector(*[scale*x for x in correction_scale]))
-                if spec.get('fit')=='size':
+                if p.get('fit_to_size') or spec.get('fit')=='size':
                     # architecture kits (walls, ground, streets): stretch the unit mesh to this placement's size;
                     # their world-aligned materials keep texel density constant, so nothing smears
                     bb=mesh.get_bounding_box(); ext=[bb.max.x-bb.min.x,bb.max.y-bb.min.y,bb.max.z-bb.min.z]
-                    a.set_actor_scale3d(u.Vector(*[scale*size[k]*100./max(ext[k],1e-3) for k in range(3)]))
+                    fitted_scale = [scale*size[k]*100./max(ext[k],1e-3) for k in range(3)]
+                    a.set_actor_scale3d(u.Vector(*fitted_scale))
+                    if p.get('fit_to_size'):
+                        a.set_actor_location(u.Vector(loc[0], loc[1], loc[2] - bb.min.z*fitted_scale[2]), False, True)
                 overrides=spec.get('materials',{})
                 overrides=overrides.items() if isinstance(overrides,dict) else enumerate(overrides)
                 for slot,override in overrides:
@@ -306,7 +328,11 @@ def editor_main(u, sections=None, exit_on_success=True):
                 floor.static_mesh_component.set_material(0,ground_surface)
             # C14: every person must stage from an authored MetaHuman snapshot or assembled Blueprint.
             from textbook_character_staging import stage_people
-            if retain_cast:
+            if learning_levels:
+                staged = {'scene': sid, 'people': [], 'missing_story_kits': sorted(missing_kits),
+                          'unstaged_roles': [person['role'] for person in scene.get('people', ())],
+                          'learning_level': True}
+            elif retain_cast:
                 staged = reuse_staged_people(u, scene, retained_people)
             else:
                 staged = stage_people(u,eas,scene,world_cm,tags=tags)
@@ -357,7 +383,7 @@ def editor_main(u, sections=None, exit_on_success=True):
                 elif lc.r>lc.b*1.18: hdri_role='warm_afternoon'
                 else: hdri_role='day'
             hdri_id=hdri_roles.get(hdri_role,hdri_role); hdri_path=hdri_assets.get(hdri_id)
-            if hdri_path and u.EditorAssetLibrary.does_asset_exist(hdri_path):
+            if not learning_levels and hdri_path and u.EditorAssetLibrary.does_asset_exist(hdri_path):
                 if should_spawn_hdri_dome(room):
                     spawn_hdri_sky(u,spawn,scene,u.load_asset(hdri_path))
                 hdr=spawn(u.SkyLight,'HDRI_'+sid,world_cm(scene,[0,0,0]),base+['environment:hdri'])

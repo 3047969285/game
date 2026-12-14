@@ -153,7 +153,8 @@
         0.6,
         0.42
        ],
-       "layer": "always"
+       "layer": "always",
+       "fit_to_size": true
       },
       {
        "kit": "flyer",
@@ -178,14 +179,15 @@
         -0.4,
         0.0
        ],
-       "yaw": 35,
+       "yaw": 165,
        "scale": 1.0,
        "size": [
         0.9,
         0.9,
         1.0
        ],
-       "layer": "always"
+       "layer": "always",
+       "fit_to_size": true
       },
       {
        "kit": "armchair",
@@ -194,14 +196,15 @@
         -0.4,
         0.0
        ],
-       "yaw": -35,
+       "yaw": 165,
        "scale": 1.0,
        "size": [
         0.9,
         0.9,
         1.0
        ],
-       "layer": "always"
+       "layer": "always",
+       "fit_to_size": true
       },
       {
        "kit": "suitcase",
@@ -244,7 +247,7 @@
         -0.4,
         0.0
        ],
-       "yaw": 35,
+       "yaw": -57,
        "pose": "sit_stressed",
        "layer": "always"
       },
@@ -264,16 +267,16 @@
       {
        "name": "wide",
        "pos": [
-        0.0,
-        -5.5,
-        1.7
+        -0.15,
+        -4.9,
+        1.58
        ],
        "look": [
-        0.0,
-        0.4,
-        0.8
+        0.35,
+        0.15,
+        1.04
        ],
-       "fov": 40
+       "fov": 51
       },
       {
        "name": "flyer",
@@ -403,7 +406,8 @@
         0.5,
         0.45
        ],
-       "layer": "always"
+       "layer": "always",
+       "fit_to_size": true
       },
       {
        "kit": "travel_counter",
@@ -494,16 +498,16 @@
       {
        "name": "concourse",
        "pos": [
-        0.0,
-        -6.0,
-        1.7
+        0.2,
+        -5.3,
+        1.65
        ],
        "look": [
-        0.0,
-        5.0,
-        1.0
+        0.2,
+        4.0,
+        1.95
        ],
-       "fov": 45
+       "fov": 57
       },
       {
        "name": "globe",
@@ -607,7 +611,8 @@
         0.7,
         0.74
        ],
-       "layer": "always"
+       "layer": "always",
+       "fit_to_size": true
       },
       {
        "kit": "chair",
@@ -623,7 +628,8 @@
         0.5,
         0.9
        ],
-       "layer": "always"
+       "layer": "always",
+       "fit_to_size": true
       },
       {
        "kit": "chair",
@@ -639,7 +645,8 @@
         0.5,
         0.9
        ],
-       "layer": "always"
+       "layer": "always",
+       "fit_to_size": true
       },
       {
        "kit": "dessert_plate",
@@ -720,16 +727,16 @@
       {
        "name": "table",
        "pos": [
-        0.0,
-        -2.6,
-        1.4
+        -0.32,
+        -3.05,
+        1.58
        ],
        "look": [
-        0.0,
-        0.5,
-        0.9
+        0.3,
+        0.54,
+        1.14
        ],
-       "fov": 38
+       "fov": 49
       },
       {
        "name": "notebook",
@@ -856,7 +863,8 @@
         0.7,
         0.74
        ],
-       "layer": "always"
+       "layer": "always",
+       "fit_to_size": true
       },
       {
        "kit": "chair",
@@ -872,7 +880,8 @@
         0.5,
         0.9
        ],
-       "layer": "always"
+       "layer": "always",
+       "fit_to_size": true
       },
       {
        "kit": "chair",
@@ -888,7 +897,8 @@
         0.5,
         0.9
        ],
-       "layer": "always"
+       "layer": "always",
+       "fit_to_size": true
       },
       {
        "kit": "coffee_cup",
@@ -915,7 +925,7 @@
         0.5,
         0.0
        ],
-       "yaw": 90,
+       "yaw": -35,
        "pose": "nod",
        "layer": "always"
       },
@@ -926,7 +936,7 @@
         0.5,
         0.0
        ],
-       "yaw": -90,
+       "yaw": -145,
        "pose": "shake_head",
        "layer": "always"
       }
@@ -936,15 +946,15 @@
        "name": "nod_shake",
        "pos": [
         0.0,
-        -2.4,
-        1.25
+        -3.45,
+        1.56
        ],
        "look": [
         0.0,
-        0.5,
-        1.0
+        0.6,
+        1.35
        ],
-       "fov": 35
+       "fov": 43
       },
       {
        "name": "chart",
@@ -1116,7 +1126,8 @@
         0.5,
         0.45
        ],
-       "layer": "always"
+       "layer": "always",
+       "fit_to_size": true
       },
       {
        "kit": "suitcase",
@@ -1639,14 +1650,15 @@
         -0.6,
         0.0
        ],
-       "yaw": 0,
+       "yaw": 180,
        "scale": 1.0,
        "size": [
         2.0,
         0.9,
         0.85
        ],
-       "layer": "always"
+       "layer": "always",
+       "fit_to_size": true
       },
       {
        "kit": "coffee_table",
@@ -1662,7 +1674,8 @@
         0.6,
         0.42
        ],
-       "layer": "always"
+       "layer": "always",
+       "fit_to_size": true
       },
       {
        "kit": "suitcase",
@@ -1705,7 +1718,7 @@
         -0.6,
         0.0
        ],
-       "yaw": 0,
+       "yaw": -70,
        "pose": "sit_read",
        "layer": "always"
       },
@@ -1716,7 +1729,7 @@
         -0.6,
         0.0
        ],
-       "yaw": 0,
+       "yaw": -112,
        "pose": "sit_talk",
        "layer": "always"
       }
@@ -1725,16 +1738,16 @@
       {
        "name": "room",
        "pos": [
-        0.0,
-        -5.0,
-        1.6
+        -0.3,
+        -4.65,
+        1.55
        ],
        "look": [
-        0.0,
-        -0.3,
-        0.9
+        0.15,
+        0.15,
+        1.0
        ],
-       "fov": 40
+       "fov": 48
       },
       {
        "name": "keepsake",
@@ -2954,11 +2967,11 @@
       {
        "role": "girl_3",
        "pos": [
-        -1.2,
-        -1.0,
-        0.12
+        -2.44,
+        -1.36,
+        0
        ],
-       "yaw": 0,
+       "yaw": 52,
        "pose": "sit_talk",
        "layer": "always"
       },
@@ -3014,16 +3027,16 @@
       {
        "name": "snore",
        "pos": [
-        -0.8,
-        -2.4,
-        1.2
+        -1.78,
+        -0.65,
+        1.14
        ],
        "look": [
-        -1.2,
+        -1.79,
         0.4,
-        0.3
+        0.27
        ],
-       "fov": 30
+       "fov": 36
       }
      ],
      "exercises": [

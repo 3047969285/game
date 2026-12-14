@@ -1365,6 +1365,302 @@
    "materials": {},
    "quality_verified": false,
    "fit": "size"
+  },
+  "flyer": {
+   "asset": "/Game/Memory/Props/Unit03/SM_flyer",
+   "source": "code",
+   "scale": 0.9999999364217163,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "suitcase": {
+   "asset": "/Game/Memory/Props/Unit03/SM_suitcase",
+   "source": "code",
+   "scale": 0.9999999999999999,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "departure_board": {
+   "asset": "/Game/Memory/Props/Unit03/SM_departure_board",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "globe": {
+   "asset": "/Game/Memory/Props/Unit03/SM_globe",
+   "source": "code",
+   "scale": 0.9999999681434585,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "terminal_hall": {
+   "asset": "/Game/Memory/Props/Unit03/SM_terminal_hall",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "bistro_facade": {
+   "asset": "/Game/Memory/Props/Unit03/SM_bistro_facade",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "dessert_plate": {
+   "asset": "/Game/Memory/Props/Unit03/SM_dessert_plate",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "yes_no_chart": {
+   "asset": "/Game/Memory/Props/Unit03/SM_yes_no_chart",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "multilingual_sign": {
+   "asset": "/Game/Memory/Props/Unit03/SM_multilingual_sign",
+   "source": "code",
+   "scale": 0.9999999364217163,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "world_map": {
+   "asset": "/Game/Memory/Props/Unit03/SM_world_map",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "luggage_carousel": {
+   "asset": "/Game/Memory/Props/Unit03/SM_luggage_carousel",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "mountain_mural": {
+   "asset": "/Game/Memory/Props/Unit03/SM_mountain_mural",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "museum_plaque": {
+   "asset": "/Game/Memory/Props/Unit03/SM_museum_plaque",
+   "source": "code",
+   "scale": 0.9999999961306337,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "keepsake_box": {
+   "asset": "/Game/Memory/Props/Unit03/SM_keepsake_box",
+   "source": "code",
+   "scale": 1.0000000125483464,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "statue_figure": {
+   "asset": "/Game/Memory/Props/Unit03/SM_statue_figure",
+   "source": "code",
+   "scale": 1.0010213895528584,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "wall_poster": {
+   "asset": "/Game/Memory/Props/Unit03/SM_wall_poster",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "speech_bubble": {
+   "asset": "/Game/Memory/Props/Unit03/SM_speech_bubble",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "reception_desk": {
+   "asset": "/Game/Memory/Props/Unit03/SM_reception_desk",
+   "source": "code",
+   "scale": 1.0000000000000002,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "futon": {
+   "asset": "/Game/Memory/Props/Unit03/SM_futon",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "bill_slip": {
+   "asset": "/Game/Memory/Props/Unit03/SM_bill_slip",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "wall_clock": {
+   "asset": "/Game/Memory/Props/Unit03/SM_wall_clock",
+   "source": "code",
+   "scale": 0.9999999924649147,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "hay_bale": {
+   "asset": "/Game/Memory/Props/Unit03/SM_hay_bale",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "hay_wagon": {
+   "asset": "/Game/Memory/Props/Unit03/SM_hay_wagon",
+   "source": "code",
+   "scale": 1.0000000435343501,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "truck_bed": {
+   "asset": "/Game/Memory/Props/Unit03/SM_truck_bed",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "backpack": {
+   "asset": "/Game/Memory/Props/Unit03/SM_backpack",
+   "source": "code",
+   "scale": 0.9999999847054049,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "road_sign": {
+   "asset": "/Game/Memory/Props/Unit03/SM_road_sign",
+   "source": "code",
+   "scale": 0.9999999312625618,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "passport_stack": {
+   "asset": "/Game/Memory/Props/Unit03/SM_passport_stack",
+   "source": "code",
+   "scale": 1.000000014449611,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "passbook": {
+   "asset": "/Game/Memory/Props/Unit03/SM_passbook",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "gorge_valley": {
+   "asset": "/Game/Memory/Props/Unit03/SM_gorge_valley",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "trail_path": {
+   "asset": "/Game/Memory/Props/Unit03/SM_trail_path",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "trail_sign": {
+   "asset": "/Game/Memory/Props/Unit03/SM_trail_sign",
+   "source": "code",
+   "scale": 0.9999999364217163,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "village_house": {
+   "asset": "/Game/Memory/Props/Unit03/SM_village_house",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "luggage_trolley": {
+   "asset": "/Game/Memory/Props/Unit03/SM_luggage_trolley",
+   "source": "code",
+   "scale": 1.0004904360592781,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "base_camp_tent": {
+   "asset": "/Game/Memory/Props/Unit03/SM_base_camp_tent",
+   "source": "code",
+   "scale": 0.9999999364217163,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "equator_line": {
+   "asset": "/Game/Memory/Props/Unit03/SM_equator_line",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
+  },
+  "snow_peak": {
+   "asset": "/Game/Memory/Props/Unit03/SM_snow_peak",
+   "source": "code",
+   "scale": 1.0,
+   "yaw_offset": 180,
+   "materials": {},
+   "quality_verified": false
+  },
+  "postcard": {
+   "asset": "/Game/Memory/Props/Unit03/SM_postcard",
+   "source": "code",
+   "scale": 0.9999999364217163,
+   "yaw_offset": 0,
+   "materials": {},
+   "quality_verified": false
   }
  },
  "clutter_polyhaven": [

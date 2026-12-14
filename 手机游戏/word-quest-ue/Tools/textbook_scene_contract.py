@@ -45,6 +45,8 @@ def validate(data):
                 if not re.fullmatch(r'[A-Za-z0-9_]+',prop['kit']): raise ValueError('Unsafe kit name')
                 triple(prop['pos'],'prop.pos'); triple(prop.get('size',[1,1,1]),'prop.size')
                 if any(v<=0 for v in prop.get('size',[1,1,1])): raise ValueError('Nonpositive prop size')
+                if 'fit_to_size' in prop and (type(prop['fit_to_size']) is not bool or 'size' not in prop):
+                    raise ValueError('fit_to_size requires a Boolean and explicit dimensions: '+sid)
                 if prop.get('layer','always') not in ('then','now','always'): raise ValueError('Invalid layer')
             names=set()
             if not scene.get('shots'): raise ValueError('Scene needs a camera')

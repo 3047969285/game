@@ -1,0 +1,46 @@
+{
+ "kit": "mountain_mural",
+ "dims_m": [
+  14.0,
+  0.227,
+  6.0
+ ],
+ "materials": {
+  "M_mural_sky": {
+   "color": "#88A5AC",
+   "roughness": 0.92,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_ridge_6F858F": {
+   "color": "#6F858F",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_ridge_4C6067": {
+   "color": "#4C6067",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_ridge_34494B": {
+   "color": "#34494B",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

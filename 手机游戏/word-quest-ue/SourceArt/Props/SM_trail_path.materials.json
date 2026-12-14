@@ -1,0 +1,28 @@
+{
+ "kit": "trail_path",
+ "dims_m": [
+  12.0,
+  3.0,
+  0.04
+ ],
+ "materials": {
+  "M_packed_gravel": {
+   "color": "#897762",
+   "roughness": 0.96,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_embedded_stone": {
+   "color": "#A49984",
+   "roughness": 0.94,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

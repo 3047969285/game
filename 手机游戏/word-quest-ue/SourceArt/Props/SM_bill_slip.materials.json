@@ -1,0 +1,37 @@
+{
+ "kit": "bill_slip",
+ "dims_m": [
+  0.2,
+  0.14,
+  0.007
+ ],
+ "materials": {
+  "M_printed_stock_ECE1CC": {
+   "color": "#ECE1CC",
+   "roughness": 0.88,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_warm_paper": {
+   "color": "#ECE3CE",
+   "roughness": 0.93,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_midnight_ink": {
+   "color": "#233644",
+   "roughness": 0.65,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

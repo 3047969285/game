@@ -1,0 +1,55 @@
+{
+ "kit": "passport_stack",
+ "dims_m": [
+  0.132,
+  0.09,
+  0.039
+ ],
+ "materials": {
+  "M_printed_stock_462E37": {
+   "color": "#462E37",
+   "roughness": 0.88,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_warm_paper": {
+   "color": "#ECE3CE",
+   "roughness": 0.93,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_midnight_ink": {
+   "color": "#233644",
+   "roughness": 0.65,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_printed_stock_384756": {
+   "color": "#384756",
+   "roughness": 0.88,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_printed_stock_4B3930": {
+   "color": "#4B3930",
+   "roughness": 0.88,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

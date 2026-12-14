@@ -1,0 +1,28 @@
+{
+ "kit": "keepsake_box",
+ "dims_m": [
+  0.304,
+  0.213,
+  0.175
+ ],
+ "materials": {
+  "M_stained_walnut": {
+   "color": "#614333",
+   "roughness": 0.57,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_antique_brass": {
+   "color": "#9A805B",
+   "roughness": 0.36,
+   "metallic": 0.67,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

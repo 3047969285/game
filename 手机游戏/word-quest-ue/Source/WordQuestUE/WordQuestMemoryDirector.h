@@ -55,7 +55,7 @@ private:
  void ActivateSceneSet(FName Set);
  void ReportSceneEntryFailure();
  void DisplaySentence();
- void MatchWords(const FString& Sentence);
+ void ClearWordFocus();
  void UpdateLayers(float Reveal);
  void BeginTransition();
  void FinishTransition();
@@ -104,7 +104,6 @@ private:
  UPROPERTY() TObjectPtr<UWordQuestExerciseWidget> UI;
  UPROPERTY() TObjectPtr<APostProcessVolume> Grade;
  UPROPERTY() TObjectPtr<ACameraActor> ViewCamera;
- UPROPERTY() TArray<TObjectPtr<AActor>> WordLights;
  TArray<FString> ExerciseReferences;
  TMap<FString,FString> Meanings;
  TMap<FString,FString> Phonetics;

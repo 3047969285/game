@@ -1,0 +1,28 @@
+{
+ "kit": "backpack",
+ "dims_m": [
+  0.35,
+  0.309,
+  0.49
+ ],
+ "materials": {
+  "M_ripstop_nylon": {
+   "color": "#3D5951",
+   "roughness": 0.88,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_midnight_ink": {
+   "color": "#233644",
+   "roughness": 0.65,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

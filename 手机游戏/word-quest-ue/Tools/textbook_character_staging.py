@@ -45,6 +45,9 @@ def resolve_cast(person, scene_id=''):
         return explicit
     if scene_id.startswith(('u01b_', 'u01c_')) and role in UNIT01_SUPPORTING_CAST:
         return UNIT01_SUPPORTING_CAST[role]
+    travel_cast = UNIT03_TRAVEL_CAST.get(scene_id[:4], {})
+    if role in travel_cast:
+        return travel_cast[role]
     if scene_id.startswith('u04'):
         cast = UNIT04_CAST.get(scene_id[:4], {})
         if role in cast:
@@ -399,7 +402,27 @@ UNIT01_GAZE = {
 }
 
 
+UNIT03_TRAVEL_DIRECTION = {
+    'u03a_s1': {'traveler_a': 'sit_phone_glance', 'traveler_b': 'stand'},
+    'u03a_s2': {'passenger_a': 'sit_upward'},
+    'u03a_s3': {'traveler': 'sit_attentive_left'},
+    'u03a_s4': {'local_a': 'stand_upward', 'local_b': 'stand_look'},
+    'u03a_s5': {'passenger': 'sit_attentive_right'},
+    'u03b_s2': {'sister': 'sit_attentive_right'},
+    'u03b_s4': {'young_woman': 'stand_look'},
+    'u03b_s5': {'flashback_boy': 'stand_look', 'girl_2': 'stand', 'girl_4': 'stand',
+                'girl_snorer': 'stand', 'girl_3': 'stand_look', 'me': 'stand_look'},
+    'u03b_s6': {'me': 'stand_look'},
+    'u03b_s7': {role: 'sit_converse' for role in
+                ('me', 'brit', 'aussie_1', 'aussie_2', 'norwegian_1', 'norwegian_2')},
+    'u03b_s8': {'me': 'stand_upward'},
+    'u03c_s1': {'wang': 'sit_read'},
+}
+
+
 def select_scene_pose(scene_id, role, authored_pose):
+    if scene_id in UNIT03_TRAVEL_DIRECTION:
+        return UNIT03_TRAVEL_DIRECTION[scene_id].get(role, authored_pose)
     return UNIT01_GAZE.get(scene_id, {}).get(role, authored_pose)
 
 
@@ -591,6 +614,20 @@ UNIT01_SUPPORTING_CAST = {
 }
 
 
+UNIT03_TRAVEL_CAST = {
+    'u03a': {'traveler': 'me2026', 'traveler_a': 'me2026', 'traveler_b': 'lin',
+             'agent': 'maria', 'passenger_a': 'jason', 'passenger_b': 'lin',
+             'waiter': 'jason', 'local_a': 'paul', 'local_b': 'maria',
+             'clerk': 'maria', 'passenger': 'lin', 'parent': 'paul'},
+    'u03b': {'sister': 'maria', 'friend_a': 'lin', 'friend_b': 'jason',
+             'desk_clerk': 'paul', 'young_woman': 'lin', 'friend_c': 'maria', 'friend_d': 'jason',
+             'girl_snorer': 'maria', 'girl_2': 'lin', 'girl_3': 'lin', 'girl_4': 'maria',
+             'flashback_boy': 'jack', 'clerk': 'paul', 'brit': 'paul',
+             'aussie_1': 'maria', 'aussie_2': 'lin', 'norwegian_1': 'jason', 'norwegian_2': 'jack'},
+    'u03c': {'wang': 'jason', 'zhang': 'paul', 'foreign_tourist': 'lin', 'staff': 'maria'},
+}
+
+
 UNIT04_CAST = {
     'u04a': {'worker_a': 'paul', 'worker_b': 'maria', 'friend_a': 'me2026',
              'friend_b': 'lin', 'passerby': 'jason', 'gardener': 'paul', 'mayor': 'maria',
@@ -631,7 +668,7 @@ def stage_people(u, eas, scene, world_cm, tags=None):
     report = {'scene': scene['id'], 'people': [], 'errors': []}
     mh = None
     for index, person in enumerate(scene.get('people', [])):
-        supporting = scene['id'].startswith(('u01b_', 'u01c_', 'u04a_', 'u04b_', 'u04c_', 'u06a_', 'u06b_', 'u06c_'))
+        supporting = scene['id'].startswith(('u01b_', 'u01c_', 'u03a_', 'u03b_', 'u03c_', 'u04a_', 'u04b_', 'u04c_', 'u06a_', 'u06b_', 'u06c_'))
         cid = resolve_cast(person, scene['id'])
         hero_bp = cid in ASSEMBLED_HERO_BLUEPRINTS
         bp = ASSEMBLED_HERO_BLUEPRINTS.get(cid, '')
@@ -689,7 +726,19 @@ def stage_people(u, eas, scene, world_cm, tags=None):
                     pose = select_scene_pose(scene['id'], person['role'], pose)
                 record['pose_asset'] = _apply_pose(u, root, pose)
             root.set_actor_location(u.Vector(*world_cm(scene, person['pos'])), False, False)
-            root.set_actor_rotation(u.Rotator(yaw=float(person.get('yaw', 0))), False)
+            yaw = float(person.get('yaw', 0))
+            if scene['id'] == 'u03b_s5' and person.get('pose') in ('lie_sleep', 'lie_read'):
+                feet = list(person['pos'])
+                feet[0] += .78
+                feet[2] += .15
+                root.set_actor_location(u.Vector(*world_cm(scene, feet)), False, False)
+                root.set_actor_rotation(u.Rotator(pitch=90., yaw=yaw), False)
+                for part in parts:
+                    if part is not root and part.actor_has_tag('memory_face'):
+                        part.set_actor_location(root.get_actor_location(), False, False)
+                        part.set_actor_rotation(root.get_actor_rotation(), False)
+            else:
+                root.set_actor_rotation(u.Rotator(yaw=yaw), False)
             record['actor'] = root.get_actor_label()
             record['status'] = 'staged_needs_rig' if source == 'MHC_snapshot' else 'staged'
         except Exception as exc:

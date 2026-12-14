@@ -1,0 +1,28 @@
+{
+ "kit": "suitcase",
+ "dims_m": [
+  0.58,
+  0.43,
+  0.262
+ ],
+ "materials": {
+  "M_molded_shell": {
+   "color": "#39515C",
+   "roughness": 0.53,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_wheel_and_zipper": {
+   "color": "#262C31",
+   "roughness": 0.81,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

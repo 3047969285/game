@@ -1,0 +1,28 @@
+{
+ "kit": "luggage_trolley",
+ "dims_m": [
+  0.58,
+  0.528,
+  1.02
+ ],
+ "materials": {
+  "M_brushed_aluminum": {
+   "color": "#ADB5B4",
+   "roughness": 0.36,
+   "metallic": 0.58,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_midnight_ink": {
+   "color": "#233644",
+   "roughness": 0.65,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

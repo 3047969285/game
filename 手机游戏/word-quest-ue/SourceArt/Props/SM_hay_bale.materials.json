@@ -1,0 +1,46 @@
+{
+ "kit": "hay_bale",
+ "dims_m": [
+  0.9,
+  0.505,
+  0.41
+ ],
+ "materials": {
+  "M_straw_0": {
+   "color": "#AB883F",
+   "roughness": 0.96,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_straw_1": {
+   "color": "#C2A057",
+   "roughness": 0.96,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_straw_2": {
+   "color": "#8C723D",
+   "roughness": 0.96,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_midnight_ink": {
+   "color": "#233644",
+   "roughness": 0.65,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

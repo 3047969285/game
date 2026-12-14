@@ -1,0 +1,46 @@
+{
+ "kit": "snow_peak",
+ "dims_m": [
+  24.0,
+  2.4,
+  8.0
+ ],
+ "materials": {
+  "M_ridge_0": {
+   "color": "#7C8D97",
+   "roughness": 0.91,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_ridge_face_0": {
+   "color": "#A3B2B9",
+   "roughness": 0.89,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_ridge_1": {
+   "color": "#A3B2B9",
+   "roughness": 0.91,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_ridge_face_1": {
+   "color": "#DDE2DC",
+   "roughness": 0.89,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}

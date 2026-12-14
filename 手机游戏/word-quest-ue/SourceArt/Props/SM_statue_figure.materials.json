@@ -1,0 +1,28 @@
+{
+ "kit": "statue_figure",
+ "dims_m": [
+  0.28,
+  0.28,
+  0.49
+ ],
+ "materials": {
+  "M_stained_walnut": {
+   "color": "#614333",
+   "roughness": 0.57,
+   "metallic": 0.0,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  },
+  "M_aged_bronze": {
+   "color": "#6E6753",
+   "roughness": 0.61,
+   "metallic": 0.62,
+   "emission": "",
+   "emission_strength": 0.0,
+   "alpha": 1.0,
+   "noise": 0.0
+  }
+ }
+}
