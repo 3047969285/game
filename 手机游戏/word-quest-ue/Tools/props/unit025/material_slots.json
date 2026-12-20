@@ -1,0 +1,611 @@
+{
+  "animal_cage": [
+    "iron",
+    "wood"
+  ],
+  "apollo_capsule": [
+    "chrome",
+    "iron",
+    "steel",
+    "ebony"
+  ],
+  "armillary_sphere": [
+    "wood",
+    "brass",
+    "teal"
+  ],
+  "award_statue": [
+    "ebony",
+    "brass"
+  ],
+  "ballast_stones": [
+    "stone"
+  ],
+  "ballet_barre": [
+    "oak",
+    "iron",
+    "steel",
+    "chrome"
+  ],
+  "ballot_box": [
+    "wood",
+    "oak",
+    "brass",
+    "ebony"
+  ],
+  "biosphere_canister": [
+    "glass",
+    "steel",
+    "iron",
+    "brass",
+    "ebony",
+    "screen"
+  ],
+  "caravel_ship": [
+    "wood",
+    "oak",
+    "brass",
+    "ebony",
+    "rope",
+    "linen",
+    "red",
+    "iron"
+  ],
+  "cargo_crate": [
+    "oak",
+    "wood",
+    "iron"
+  ],
+  "centrifuge": [
+    "iron",
+    "steel",
+    "white",
+    "chrome"
+  ],
+  "chang_e1_orbiter": [
+    "brass",
+    "white",
+    "steel",
+    "chrome",
+    "ink",
+    "iron"
+  ],
+  "christmas_tree": [
+    "wood",
+    "green",
+    "brass",
+    "red"
+  ],
+  "compass_instrument": [
+    "brass",
+    "linen",
+    "ebony",
+    "red",
+    "iron"
+  ],
+  "costume_rack": [
+    "brass",
+    "oak",
+    "teal",
+    "wine",
+    "linen",
+    "blue"
+  ],
+  "crater_rim": [
+    "lunar"
+  ],
+  "drum_set": [
+    "wood",
+    "red",
+    "brass",
+    "linen",
+    "oak"
+  ],
+  "dry_dock": [
+    "stone",
+    "wood",
+    "oak"
+  ],
+  "dry_well": [
+    "stone",
+    "wood",
+    "rope"
+  ],
+  "earth_globe": [
+    "sea",
+    "white"
+  ],
+  "emergency_stop": [
+    "amber",
+    "iron",
+    "red"
+  ],
+  "film_camera": [
+    "iron",
+    "chrome",
+    "steel",
+    "ebony",
+    "blue"
+  ],
+  "film_poster": [
+    "ink",
+    "linen"
+  ],
+  "flag_cn": [
+    "red",
+    "brass"
+  ],
+  "flag_de": [
+    "brass",
+    "red",
+    "ebony"
+  ],
+  "flag_in": [
+    "green",
+    "white",
+    "amber",
+    "ink"
+  ],
+  "flag_jp": [
+    "white",
+    "red"
+  ],
+  "flag_nl": [
+    "blue",
+    "white",
+    "red"
+  ],
+  "flag_pole": [
+    "steel",
+    "brass"
+  ],
+  "flag_ru": [
+    "red",
+    "blue",
+    "white"
+  ],
+  "flag_se": [
+    "blue",
+    "brass"
+  ],
+  "flag_su": [
+    "red",
+    "brass"
+  ],
+  "flag_us": [
+    "red",
+    "white",
+    "ink"
+  ],
+  "giraffe": [
+    "rope",
+    "wood",
+    "ebony"
+  ],
+  "gnomon_pillar": [
+    "stone",
+    "brass"
+  ],
+  "great_wall_segment": [
+    "brick",
+    "stone"
+  ],
+  "gunpowder_barrel": [
+    "wood",
+    "iron",
+    "brass"
+  ],
+  "hatch_tool": [
+    "steel",
+    "rubber"
+  ],
+  "heavy_rocket": [
+    "white",
+    "steel",
+    "ink",
+    "red",
+    "blue",
+    "iron",
+    "ebony"
+  ],
+  "hull_section": [
+    "wood",
+    "oak"
+  ],
+  "imperial_pavilion": [
+    "red",
+    "stone",
+    "brass",
+    "teal",
+    "wood",
+    "rust"
+  ],
+  "instrument_box": [
+    "steel",
+    "iron",
+    "chrome",
+    "ink",
+    "screen",
+    "red",
+    "brass"
+  ],
+  "instrument_sa": [
+    "green",
+    "white"
+  ],
+  "jade_rabbit": [
+    "teal",
+    "ebony"
+  ],
+  "launch_tower": [
+    "steel",
+    "red",
+    "white",
+    "chrome"
+  ],
+  "luna_3_probe": [
+    "steel",
+    "ink",
+    "chrome"
+  ],
+  "lunar_base": [
+    "white",
+    "steel",
+    "chrome",
+    "iron",
+    "ink",
+    "brass"
+  ],
+  "lunar_lander": [
+    "brass",
+    "iron",
+    "white",
+    "steel",
+    "chrome",
+    "ink",
+    "ebony"
+  ],
+  "lunar_rock_sample": [
+    "stone"
+  ],
+  "lunar_rover": [
+    "brass",
+    "chrome",
+    "ink",
+    "steel",
+    "rubber",
+    "white",
+    "ebony",
+    "blue",
+    "iron"
+  ],
+  "makeup_mirror": [
+    "wood",
+    "chrome",
+    "brass",
+    "glow"
+  ],
+  "mars_orbiter": [
+    "brass",
+    "white",
+    "steel",
+    "chrome",
+    "ink",
+    "iron"
+  ],
+  "mars_rock": [
+    "rust"
+  ],
+  "mars_rover": [
+    "brass",
+    "chrome",
+    "ink",
+    "steel",
+    "rubber",
+    "white",
+    "ebony",
+    "blue",
+    "iron"
+  ],
+  "mars_surface": [
+    "rust"
+  ],
+  "meteorite": [
+    "stone"
+  ],
+  "mission_board": [
+    "ink",
+    "white",
+    "steel",
+    "glow",
+    "brass"
+  ],
+  "moon_disc": [
+    "lunar",
+    "stone"
+  ],
+  "moon_outpost": [
+    "white",
+    "steel",
+    "chrome",
+    "iron",
+    "ink",
+    "brass"
+  ],
+  "moon_surface": [
+    "lunar"
+  ],
+  "museum_hall": [
+    "plaster",
+    "stone",
+    "brass",
+    "wood",
+    "glow"
+  ],
+  "name_placard": [
+    "ebony",
+    "brass"
+  ],
+  "occupation_banner": [
+    "wine",
+    "linen"
+  ],
+  "opera_poster": [
+    "wine",
+    "linen",
+    "wood"
+  ],
+  "patrol_boat": [
+    "wood",
+    "oak",
+    "brass",
+    "ebony",
+    "rope",
+    "wine"
+  ],
+  "plant_sprout": [
+    "green",
+    "leaf"
+  ],
+  "podium": [
+    "wood",
+    "oak",
+    "brass"
+  ],
+  "poem_scroll": [
+    "linen",
+    "ink",
+    "wood",
+    "brass"
+  ],
+  "porthole": [
+    "steel",
+    "ink",
+    "chrome",
+    "iron"
+  ],
+  "quote_wall": [
+    "wood",
+    "brass"
+  ],
+  "radio_telescope": [
+    "stone",
+    "iron",
+    "steel",
+    "white",
+    "brass"
+  ],
+  "reef_rocks": [
+    "stone"
+  ],
+  "refugee_bundle": [
+    "linen",
+    "rope",
+    "leather"
+  ],
+  "relay_satellite": [
+    "brass",
+    "white",
+    "steel",
+    "chrome",
+    "ink",
+    "iron"
+  ],
+  "relief_truck": [
+    "iron",
+    "white",
+    "linen",
+    "ink",
+    "steel",
+    "blue",
+    "rubber",
+    "chrome"
+  ],
+  "rocket": [
+    "white",
+    "steel",
+    "ink",
+    "red",
+    "blue",
+    "iron",
+    "ebony"
+  ],
+  "sample_canister": [
+    "chrome",
+    "steel",
+    "iron",
+    "brass",
+    "ebony",
+    "screen"
+  ],
+  "sand_beach": [
+    "sand"
+  ],
+  "satellite_dish": [
+    "steel",
+    "white",
+    "iron",
+    "brass"
+  ],
+  "sea_water": [
+    "sea"
+  ],
+  "set_backdrop": [
+    "teal",
+    "brass"
+  ],
+  "shard_pile": [
+    "blue",
+    "white"
+  ],
+  "shipyard_scaffold": [
+    "wood",
+    "oak"
+  ],
+  "silk_bolt": [
+    "wine",
+    "brass",
+    "teal",
+    "linen"
+  ],
+  "smokestack": [
+    "brick",
+    "iron"
+  ],
+  "solar_array": [
+    "chrome",
+    "ink",
+    "steel"
+  ],
+  "spacecraft_cabin": [
+    "steel",
+    "iron",
+    "white",
+    "amber",
+    "screen"
+  ],
+  "spacecraft_hatch": [
+    "steel",
+    "ink",
+    "chrome",
+    "iron",
+    "red"
+  ],
+  "spacesuit": [
+    "white",
+    "brass",
+    "ink",
+    "iron",
+    "steel",
+    "red",
+    "ebony"
+  ],
+  "spice_sack": [
+    "linen",
+    "rope",
+    "rust"
+  ],
+  "spotlight_rig": [
+    "steel",
+    "iron",
+    "brass",
+    "glow",
+    "ebony"
+  ],
+  "stage_curtain": [
+    "wine",
+    "brass"
+  ],
+  "stage_podium": [
+    "wood",
+    "oak",
+    "brass"
+  ],
+  "stone_hut": [
+    "stone",
+    "wood",
+    "oak",
+    "plaster"
+  ],
+  "studio_light": [
+    "iron",
+    "chrome",
+    "steel",
+    "brass",
+    "glow",
+    "ebony"
+  ],
+  "supply_ship": [
+    "wood",
+    "oak",
+    "brass",
+    "ebony",
+    "rope",
+    "wine",
+    "red",
+    "iron"
+  ],
+  "telescope": [
+    "iron",
+    "chrome",
+    "steel",
+    "ink",
+    "ebony",
+    "blue"
+  ],
+  "tiangong_core": [
+    "white",
+    "iron",
+    "chrome",
+    "steel",
+    "ink",
+    "brass"
+  ],
+  "training_tank": [
+    "stone",
+    "sea",
+    "glass",
+    "steel",
+    "chrome"
+  ],
+  "treasure_ship": [
+    "wood",
+    "oak",
+    "brass",
+    "ebony",
+    "rope",
+    "wine",
+    "red",
+    "iron"
+  ],
+  "troupe_banner": [
+    "wine",
+    "brass",
+    "wood"
+  ],
+  "unicef_banner": [
+    "blue",
+    "white"
+  ],
+  "vanity_bulbs": [
+    "wood",
+    "brass",
+    "glow"
+  ],
+  "weaving_loom": [
+    "wood",
+    "oak",
+    "red",
+    "linen"
+  ],
+  "wrecked_junk": [
+    "wood",
+    "oak",
+    "brass",
+    "ebony",
+    "rope",
+    "wine",
+    "red",
+    "iron"
+  ]
+}

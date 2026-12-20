@@ -1,4 +1,5 @@
 #include "WordQuestMemoryDirector.h"
+#include "Misc/ConfigCacheIni.h"
 #include "WordQuestTextbookSession.h"
 #include "UObject/UObjectIterator.h"
 #include "WordQuestFirstPersonCharacter.h"
@@ -98,6 +99,18 @@ void UWordQuestMemoryDirector::BeginPlay()
  if(UnfinishedAssets>0)
   UE_LOG(LogTemp,Warning,TEXT("WQ_VISUAL_QUALITY_FAIL 画面质量检查未通过：仍缺少 %d 项最终资源"),UnfinishedAssets);
  IndexSceneActors();
+ // Preview the authored scene in a separate session without changing the book or its bookmarks.
+ if(FPlatformMisc::GetEnvironmentVariable(TEXT("WQ_TEXTBOOK_ENGINE_QA"))==TEXT("1"))
+ {
+  const FString Preview=FPlatformMisc::GetEnvironmentVariable(TEXT("RW3_PREVIEW_SCENE"));
+  if(!Preview.IsEmpty())
+   for(int32 Index=0;Index<Scenes.Num();++Index)
+    if(Field(Scenes[Index]->AsObject(),TEXT("id"))==Preview)
+    {
+     SceneIndex=Index;
+     break;
+    }
+ }
  EnterScene();
  if(!Error.IsEmpty()) ReportSceneEntryFailure();
 }
@@ -282,6 +295,9 @@ void UWordQuestMemoryDirector::EnterScene()
  if(!Scene->TryGetArrayField(TEXT("shots"),Shots)||!Shots||Shots->IsEmpty())
  {Error=FString::Printf(TEXT("Scene %s has no player camera."),*Id);return;}
  int32 PlayerShotIndex=0;
+ const bool bPortraitView=FPlatformMisc::GetEnvironmentVariable(TEXT("WQ_TEXTBOOK_ENGINE_QA"))==TEXT("1")
+  && FPlatformMisc::GetEnvironmentVariable(TEXT("RW3_PREVIEW_SCENE"))==Id;
+ if(bPortraitView && Id==TEXT("u01a_s6") && Shots->Num()>1) PlayerShotIndex=1;
  const bool bHasRoomBounds=Scene->HasField(TEXT("room"));
  FVector2D RoomMin(0,0),RoomMax(0,0);
  const TSharedPtr<FJsonObject>* RoomPtr=nullptr;
@@ -419,7 +435,7 @@ void UWordQuestMemoryDirector::EnterScene()
  }
  if(ViewCamera){ViewCamera->Destroy();ViewCamera=nullptr;}
  Human->PlaceView(FVector(Pos.X,Pos.Y,Origin.Z+Human->StandingEyeHeight),Rot);
- Human->SetHorizontalFov(80.f);
+ Human->SetHorizontalFov(bPortraitView ? 65.f : 80.f);
  Human->SetSceneExposureBias(static_cast<float>(ExposureBias));
  if(PC->PlayerCameraManager)PC->PlayerCameraManager->UnlockFOV();
  PC->SetViewTargetWithBlend(Human,0.f);LastPlayerPosition=Human->GetActorLocation();
@@ -436,6 +452,15 @@ void UWordQuestMemoryDirector::EnterScene()
  ChineseSentences.Reset();
  SentenceIndex=0;
  ExerciseIndex=0;
+ // Only complete missing layer cues. A cue of one must select the right set before the first frame.
+ int32 Cue=0;
+ if(!Scene->HasField(TEXT("initial_layer")) && !Scene->HasField(TEXT("then_sentence")) &&
+    !Scene->HasField(TEXT("now_sentence")) && GConfig->GetInt(TEXT("RW3.Reveal"),*Id,Cue,GGameIni) &&
+    Cue!=0 && Cue>=-Sentences.Num() && Cue<=Sentences.Num())
+ {
+  if(Cue<0 || Cue==1) Scene->SetStringField(TEXT("initial_layer"),TEXT("now"));
+  Scene->SetNumberField(Cue<0?TEXT("then_sentence"):TEXT("now_sentence"),FMath::Abs(Cue));
+ }
  LayerReveal=LayerTarget=Field(Scene,TEXT("initial_layer"))==TEXT("now")?1.f:0.f;
  UpdateLayers(LayerReveal);
  UE_LOG(LogTemp,Display,TEXT("已进入教材场景 %s，句子数=%d"),*Id,Sentences.Num());
@@ -1097,11 +1122,30 @@ void UWordQuestMemoryDirector::ShowWord(AActor* Actor,const FString& Word)
 {
  if(!Actor||WordFragment)return;
  auto* PC=UGameplayStatics::GetPlayerController(this,0);if(!PC||!PC->PlayerCameraManager)return;
- FVector Origin,Extent;Actor->GetActorBounds(false,Origin,Extent);const FVector Eye=PC->PlayerCameraManager->GetCameraLocation();const FVector Location=Origin+(Eye-Origin).GetSafeNormal()*FMath::Min(Extent.Size(),65.)+FVector(0,0,18);
- FString Text=Word+TEXT("\n")+Phonetics.FindRef(Word.ToLower())+TEXT("\n")+Meanings.FindRef(Word.ToLower());
- WordFragment=GetWorld()->SpawnActor<AWordQuestMemoryFragment>(Location,(Eye-Location).Rotation());
+ // Project the gaze hint above the subject at a consistent angular size, even for close-ups.
+ APlayerCameraManager* Camera=PC->PlayerCameraManager;
+ const FRotator View=Camera->GetCameraRotation();
+ const FRotationMatrix Basis(View);
+ const FString Key=Word.ToLower();
+ const FString Pronunciation=Phonetics.FindRef(Key);
+ const FString Meaning=Meanings.FindRef(Key);
+ const FString Text=Word+TEXT("\n")+Pronunciation+TEXT("\n")+Meaning;
+ const int32 Width=FMath::Clamp(52+FMath::Max3(Word.Len()*25,Pronunciation.Len()*24,Meaning.Len()*40),368,650);
+ const int32 Lines=FMath::DivideAndRoundUp(Meaning.Len()*40,Width-36)+FMath::DivideAndRoundUp(Pronunciation.Len()*24,Width-36);
+ const FVector2D Size(Width,215+FMath::Max(0,Lines-2)*60);
+ int32 ScreenWidth=0,ScreenHeight=0;
+ PC->GetViewportSize(ScreenWidth,ScreenHeight);
+ const double Aspect=ScreenWidth>0?double(ScreenHeight)/ScreenWidth:9./16.;
+ const double HalfWidth=83.;
+ const double Distance=HalfWidth/FMath::Tan(FMath::DegreesToRadians(Camera->GetFOVAngle()*.5));
+ const FVector Location=Camera->GetCameraLocation()+View.Vector()*Distance
+  -Basis.GetUnitAxis(EAxis::Y)*(HalfWidth-Size.X*.0375-6.)
+  +Basis.GetUnitAxis(EAxis::Z)*FMath::Max(0.,HalfWidth*Aspect-Size.Y*.0375-5.);
+ WordFragment=GetWorld()->SpawnActor<AWordQuestMemoryFragment>(Location,(-View.Vector()).Rotation());
  if(!WordFragment)return;
- WordFragment->Setup(UI,{Text,MIN_int32,30,false},false,FVector2D(1200,390));WordFragment->Tags.Add(TEXT("memory_word"));WordFragment->Surface->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+ WordFragment->Setup(UI,{Text,MIN_int32,30,false},false,Size);
+ WordFragment->Tags.Add(TEXT("memory_word"));
+ WordFragment->Surface->SetCollisionEnabled(ECollisionEnabled::NoCollision);
  TArray<UPrimitiveComponent*> Components;Actor->GetComponents(Components);for(auto* C:Components){C->SetRenderCustomDepth(true);C->SetCustomDepthStencilValue(1);}
 }
 void UWordQuestMemoryDirector::TickWorldInteraction(float Real)

@@ -5,6 +5,9 @@
 #include "Components/PrimitiveComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/SkeletalMeshActor.h"
+#include "Misc/ConfigCacheIni.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -44,6 +47,46 @@ AWordQuestFirstPersonCharacter::AWordQuestFirstPersonCharacter()
 void AWordQuestFirstPersonCharacter::BeginPlay()
 {
  Super::BeginPlay();
+ FString MeshPath;
+ if(GConfig->GetString(TEXT("RW3.Portraits"),TEXT("PlayerMesh"),MeshPath,GGameIni))
+ {
+  FString MotionPath;
+  float Yaw=0.f;
+  GConfig->GetString(TEXT("RW3.Portraits"),TEXT("IdleMotion"),MotionPath,GGameIni);
+  GConfig->GetFloat(TEXT("RW3.Portraits"),TEXT("PlayerYaw"),Yaw,GGameIni);
+  auto* PlayerMesh=LoadObject<USkeletalMesh>(nullptr,*MeshPath);
+  auto* Idle=LoadObject<UAnimSequence>(nullptr,*MotionPath);
+  if(PlayerMesh && Idle && PlayerMesh->GetSkeleton()==Idle->GetSkeleton() && FMath::IsFinite(Yaw))
+  {
+   FActorSpawnParameters Params;
+   Params.Owner=this;
+   Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+   auto* Actor=GetWorld()->SpawnActor<ASkeletalMeshActor>(GetActorLocation(),GetActorRotation(),Params);
+   if(Actor)
+   {
+    auto* Body=Actor->GetSkeletalMeshComponent();
+    Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Body->SetSkeletalMeshAsset(PlayerMesh);
+    if(Body->GetBoneIndex(FirstPersonHeadBone)!=INDEX_NONE)
+    {
+     Body->PlayAnimation(Idle,true);
+     Body->HideBoneByName(FirstPersonHeadBone,EPhysBodyOp::PBO_None);
+     Actor->Tags.AddUnique(TEXT("first_person_body"));
+     Actor->AttachToComponent(GetCapsuleComponent(),FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+     FirstPersonBodyActor=Actor;
+     BodyFeetTransform=FTransform(FRotator(0,Yaw,0));
+     FTransform Placement=BodyFeetTransform;
+     Placement.AddToTranslation(FVector(0,0,-GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+     Actor->SetActorRelativeTransform(Placement);
+     BodyState=TEXT("rw3_portrait_head_hidden");
+     Tags.Remove(TEXT("needs_first_person_body"));
+     return;
+    }
+    Actor->Destroy();
+   }
+  }
+  UE_LOG(LogTemp,Warning,TEXT("RW3 player mesh or motion unavailable. Loading the assembled body."));
+ }
  UClass* Class=ProtagonistBodyClass.LoadSynchronous();
  if(!Class){BodyState=TEXT("hero_blueprint_unavailable");UE_LOG(LogTemp,Error,TEXT("WQ 主角身体蓝图未找到：%s"),*ProtagonistBodyClass.ToString());return;}
  const TArray<FName> HeadComponents={TEXT("Face"),TEXT("Hair"),TEXT("Eyebrows"),TEXT("Fuzz"),TEXT("Eyelashes"),TEXT("Mustache"),TEXT("Beard")};

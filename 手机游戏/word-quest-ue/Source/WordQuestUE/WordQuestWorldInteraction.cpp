@@ -56,6 +56,12 @@ void UWordQuestWorldInteraction::BeginPlay()
  Handle=NewObject<UPhysicsHandleComponent>(GetOwner(),TEXT("MemoryPhysicsHandle"));Handle->RegisterComponent();
  Handle->SetLinearStiffness(900.f);Handle->SetLinearDamping(100.f);Handle->SetAngularStiffness(900.f);Handle->SetAngularDamping(100.f);Handle->SetInterpolationSpeed(12.f);
  HintMaterial=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Memory/Physics/M_InteractionHint.M_InteractionHint"));
+ // Wooden furniture can collide on stone or carpet, independent of footstep surfaces.
+ if(!ContactSounds.Contains(TEXT("wood")))
+ {
+  auto* ContactWave=LoadObject<USoundWave>(nullptr,TEXT("/Game/Memory/Audio/OfflineDay/S_WoodContact.S_WoodContact"));
+  if(ContactWave) ContactSounds.Add(TEXT("wood"),ContactWave);
+ }
  // Room shell actors carry interaction semantics independently of the legacy physics setup.
  // The delivered window is fixed until an authored movable sash is available.
  for(TActorIterator<AActor> It(GetWorld());It;++It)
@@ -96,7 +102,6 @@ void UWordQuestWorldInteraction::BeginPlay()
     WoodSteps={Sound(TEXT("S_FloorWood_01")),Sound(TEXT("S_FloorWood_02")),Sound(TEXT("S_FloorWood_03"))};
     CarpetSteps={Sound(TEXT("S_Rug_01")),Sound(TEXT("S_Rug_02")),Sound(TEXT("S_Rug_03"))};
     LampSwitchSound=Sound(TEXT("S_LampSwitch"));
-    if(!ContactSounds.Contains(TEXT("wood"))) ContactSounds.Add(TEXT("wood"),Sound(TEXT("S_WoodContact")));
    }
   }
   if(Actor->ActorHasTag(TEXT("arch:floor")))
