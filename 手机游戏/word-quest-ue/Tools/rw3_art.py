@@ -5,6 +5,7 @@ import math
 HERO_ROOT = "/Game/Memory/Portraits"
 PROP_ROOT = "/Game/Memory/Props/Unit025"
 HEROES = {"male": "Me2026", "female": "Lin"}
+HAIR_SUFFIXES = ("_Hair", "_Burgundy", "_Garnet", "_Merlot")
 PORTRAIT_MAPS = ("_Skin.png", "_Face.png", "_Eye_L.png", "_Eye_R.png", "_Iris.png", "_Hair.png", "_Silk.png")
 
 
@@ -116,20 +117,20 @@ def portrait_response(name, spec):
     part = "Iris" if "Iris" in name else name.rsplit("_", 1)[-1]
     # Lin's face and neck meet across two UV charts. Different tone curves expose that seam.
     if name in ("Lin_Skin", "Lin_Face", "Lin_Lips"):
-        return .074, 1.075, .046, .736
+        return .069, 1.16, .045, .721
     if part == "Skin":
-        return .064, 1.15, .033, .674
+        return .065, 1.28, .036, .652
     if part == "Hair":
-        return .084, 1.29, .131, .564
+        return .084, 1.21, .132, .569
     if part in ("Burgundy", "Garnet", "Merlot"):
-        return .083, 1.30, .133, .727
+        return .070, .92, .115, .647
     if part in ("Lips", "Lid", "LipShadow"):
         return .065, .92, .048, .85
     # Eye parts that share an atlas must retain the same shading across the limbus.
     if name.startswith("Lin_Iris_"):
-        return .054, .46, .035, .54
+        return .054, .55, .035, .54
     if part in ("Iris", "Sclera", "Pupil"):
-        return .082, .66, .043, .55
+        return .082, .79, .051, .54
     if part in ("Mist", "Cotton", "Wool"):
         return .157, .84, .085, .82 if part == "Wool" else 1.
     if name == "Lin_Brows":
@@ -168,7 +169,20 @@ def portrait_color(u, material, name, spec, textures):
         raise RuntimeError("人物漫反射未接入 " + name)
     # Compensate only the broad fill. Direct light and cast shadows still track each room.
     strength = mel.create_material_expression(material, u.MaterialExpressionMultiply, -550, 160)
-    strength.set_editor_property("const_b", fill)
+    if name.endswith(HAIR_SUFFIXES):
+        # Modulate the textured strands, so reflections follow the head as it turns.
+        edge = mel.create_material_expression(material, u.MaterialExpressionFresnel, -1070, 410)
+        edge.set_editor_property("exponent", 2.65)
+        edge.set_editor_property("base_reflect_fraction", 0.0)
+        glint = mel.create_material_expression(material, u.MaterialExpressionMultiply, -800, 410)
+        glint.set_editor_property("const_b", 1.97 if name.endswith("_Hair") else 1.26)
+        gain = mel.create_material_expression(material, u.MaterialExpressionAdd, -655, 335)
+        gain.set_editor_property("const_b", fill)
+        for start, end, pin in [(edge, glint, "A"), (glint, gain, "A"), (gain, strength, "B")]:
+            if not mel.connect_material_expressions(start, "", end, pin):
+                raise RuntimeError("发丝反光未接入 " + name)
+    else:
+        strength.set_editor_property("const_b", fill)
     bounce = mel.create_material_expression(material, u.MaterialExpressionEyeAdaptationInverse, -300, 160)
     inputs = mel.get_material_expression_input_names(bounce)
     if not mel.connect_material_expressions(node, output, strength, "A"):
@@ -214,7 +228,7 @@ def surface(u, folder, name, spec, textures):
             node.set_editor_property("r", specular if key == "specular" else float(spec[key]))
             if not mel.connect_material_property(node, "", getattr(prop, "MP_" + key.upper())):
                 raise RuntimeError(path + " " + key)
-        if name.endswith(("_Hair", "_Burgundy", "_Garnet", "_Merlot", "_Lashes", "_Brow", "_Brows")):
+        if name.endswith(HAIR_SUFFIXES + ("_Lashes", "_Brow", "_Brows")):
             material.set_editor_property("two_sided", True)
         mel.set_material_usage(material, u.MaterialUsage.MATUSAGE_SKELETAL_MESH)
         if "-nullrhi" not in u.SystemLibrary.get_command_line().lower():

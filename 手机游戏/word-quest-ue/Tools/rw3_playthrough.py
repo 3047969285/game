@@ -20,6 +20,8 @@ WARDROBE = {
     "Me2026": {"M_Me2026_Cotton_Painted", "M_Me2026_Wool_Painted", "M_Me2026_Hair", "M_Me2026_Iris"},
 }
 CUTS = {
+    "campus_north": ("u01a_s4", (6.5, 7.5, 1.68), (0., 115., 17.), 56.),
+    "campus_library": ("u01a_s4", (8., 8., 1.7), (61., 167., 7.), 32.),
     "living": ("u01a_s1", (2.5, -2.2, 1.65), (-.4, .8, .7), 69.),
     "window": ("u01a_s1", (2.15, 1.15, 1.65), (-3., .4, 1.25), 69.),
     "cafe": ("u01a_s6", (0., -2.1, 1.4), (0., .03, 1.05), 59.),
@@ -88,7 +90,19 @@ class BookCheck:
         self.ues = u.get_editor_subsystem(u.UnrealEditorSubsystem)
         self.les = u.get_editor_subsystem(u.LevelEditorSubsystem)
         self.started = self.at = time.monotonic()
-        self.routes, self.shots = run_plan(os.getenv("RW3_LEVELS", "").split(), os.getenv("RW3_VIEWS", "").split())
+        views = os.getenv("RW3_VIEWS", "").split()
+        self.routes, self.shots = run_plan(os.getenv("RW3_LEVELS", "").split(), views)
+        self.review_only = os.getenv("RW3_REVIEW_ONLY") == "1" and bool(views)
+        self.reference_pose = self.review_only and all(view.startswith(("lin_", "me_")) for view in views)
+        self.preview = os.getenv("RW3_PREVIEW_SCENE") if self.review_only else None
+        if self.preview:
+            ids = [scene["id"] for _, scenes in self.routes for scene in scenes]
+            if self.preview not in ids:
+                raise ValueError("预览起点不在取帧篇章中")
+            for _, scenes in self.routes:
+                names = [s["id"] for s in scenes]
+                if self.preview in names and any(self.shots.get(s) for s in names[:names.index(self.preview)]):
+                    raise ValueError("所选机位早于预览起点")
         self.out = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir())) / "Realism" / "Reviews"
         self.out /= os.environ.get("RW3_REVIEW", time.strftime("%Y%m%d-%H%M%S"))
         self.out.mkdir(parents=True, exist_ok=False)
@@ -137,6 +151,13 @@ class BookCheck:
                 raise RuntimeError("角色丢失骨骼或动画 " + actor.get_name())
             if not motion.get_editor_property("force_root_lock") or comp.get_bone_index("head") < 0:
                 raise RuntimeError("角色骨架与原地动作不兼容 " + actor.get_name())
+            # A blink partway through temporal sampling makes eyelids impossible to compare.
+            if self.reference_pose and self.shots.get(sid):
+                comp.set_play_rate(0.)
+                comp.set_position(0., False)
+                if abs(comp.get_position()) > .001 or comp.get_play_rate() != 0.:
+                    raise RuntimeError("人物参考姿态未锁定 " + actor.get_name())
+                u.log("RW3_REFERENCE_POSE " + motion.get_name())
             centre, extent = actor.get_actor_bounds(False)
             height = float(2 * extent.z)
             if not 90. < height < 245.:
@@ -181,7 +202,7 @@ class BookCheck:
             self.captured.append(name)
             u.log("RW3_FRAME " + name)
             self.shots[scene["id"]].pop(0)
-            if os.getenv("RW3_REVIEW_ONLY") == "1" and not any(self.shots.values()):
+            if self.review_only and not any(self.shots.values()):
                 u.log(f"RW3_REVIEW_DONE captures={len(self.captured)}")
                 sys.stdout.flush()
                 os._exit(0)
@@ -203,13 +224,17 @@ class BookCheck:
         raise RuntimeError("场景任务没有可点击的三维标签")
 
     def complete(self, world, scenes):
+        ids = [scene["id"] for scene in scenes]
+        if self.preview in ids:
+            scenes = scenes[ids.index(self.preview):]
         for scene in scenes:
             row = self.results[scene["id"]]
             if scene.get("interaction") and not row["interaction"]:
                 raise RuntimeError("遗漏场景交互 " + scene["id"])
-        if not any(self.results[s["id"]]["exercises"] for s in scenes):
+        if self.preview not in ids and not any(self.results[s["id"]]["exercises"] for s in scenes):
             raise RuntimeError("未执行练习")
-        self.u.log("RW3_FINISHED " + self.routes[self.route][0])
+        event = "RW3_REVIEW_NEXT " if self.review_only else "RW3_FINISHED "
+        self.u.log(event + self.routes[self.route][0])
         self.route += 1
         (self.out / "play.json").write_text(json.dumps(self.results, indent=2))
         if self.route == len(self.routes):

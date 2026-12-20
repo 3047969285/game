@@ -8,6 +8,8 @@ import traceback
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rw3_art import HEROES, fix_scanned_furniture, import_hero, import_props
 from rw3_cast import stage_leads
+from rw3_campus import import_campus
+from rw3_physical_sets import LAYOUTS, furnish
 from rw3_environments import MARKER, SetBuilder, actor_groups, envelope, finish_lens, spawn_dressing
 from textbook_reference_audit import require_references
 from textbook_scene_contract import ROOT, level_path, read_unit, world_cm
@@ -74,7 +76,12 @@ def dress_book_map(u, eas, data, article, catalog, mapping):
         pieces = stage.architecture(scene, actors, room) if room else 0
         props = stage.decorate(scene, room)
         stage.daylight(scene, actors, room, mapping)
-        report["scenes"].append({"scene": sid, "leads": cast, "architecture": pieces, "props": props})
+        physical = 0
+        if sid in LAYOUTS:
+            actors = actor_groups(eas.get_all_level_actors())[sid]
+            physical = furnish(stage, scene, actors)
+        report["scenes"].append({"scene": sid, "leads": cast, "architecture": pieces,
+                                 "props": props, "physical": physical})
     return report
 
 
@@ -94,7 +101,7 @@ def load_and_save(u, levels, eas, package, build):
 
 
 def build_edition(u, project, delivery):
-    valid = {"heroes", "props", "surfaces", "opening"} | {f"L_U0{i}_{s}" for i in range(1, 7) for s in "ABC"}
+    valid = {"heroes", "props", "surfaces", "opening", "campus"} | {f"L_U0{i}_{s}" for i in range(1, 7) for s in "ABC"}
     if not delivery or set(delivery) - valid or len(delivery) != len(set(delivery)):
         raise ValueError("构建目标无效或重复")
     assets = Path(os.environ["WQ_DRESS_DIR"]).resolve(strict=True)
@@ -112,6 +119,8 @@ def build_edition(u, project, delivery):
         paths = fix_scanned_furniture(u)
         (reports / "surfaces.json").write_text(json.dumps(paths, indent=2))
         u.log("RW3_SURFACES " + str(len(paths)))
+    if "campus" in delivery:
+        import_campus(u, assets / "campus")
     if "heroes" in delivery:
         catalog = {}
         for folder, identity in HEROES.items():

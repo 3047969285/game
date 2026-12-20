@@ -1,5 +1,6 @@
 import configparser
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -8,9 +9,11 @@ from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rw3_art import hero_spec, import_surfaces, portrait_color, portrait_response, surface
+from rw3_campus import MESH_ORIGIN, STREET, import_campus, import_site_prop, survey_cm
 from rw3_cast import performance
 from rw3_environments import OPEN, ORBIT, STAGE, envelope, shell_boxes
-from rw3_playthrough import WARDROBE, check_wardrobe, run_plan
+from rw3_physical_sets import LAYOUTS, REPLACEMENTS, furnish
+from rw3_playthrough import BookCheck, WARDROBE, check_wardrobe, run_plan
 from rw3_realism import build_edition
 
 
@@ -32,6 +35,78 @@ class RealismCoverage(TestCase):
             run_plan(["L_U01_A", "L_U01_A"], [])
         with self.assertRaises(ValueError):
             run_plan([], ["living", "living"])
+
+    def test_north_bank_uses_same_coordinates_as_lake(self):
+        self.assertEqual(survey_cm(*MESH_ORIGIN), (600., 6000.))
+        self.assertEqual(survey_cm(0., 0.), (-24600., 10600.))
+        self.assertEqual(survey_cm(-246., -106.), (0., 0.))
+        self.assertEqual(survey_cm(-241., 8.), (-500., 11400.))
+        _, shots = run_plan(["L_U01_A"], ["campus_north", "campus_library"])
+        self.assertEqual(list(shots), ["u01a_s4"])
+        for name, eye, target, fov in shots["u01a_s4"]:
+            self.assertTrue(1.55 <= eye[2] <= 1.8, name)
+            self.assertGreater(target[1], 100.)
+            self.assertLess(fov, 80.)
+
+    def test_north_bank_rejects_missing_or_repeated_materials(self):
+        mesh, slot = MagicMock(), MagicMock()
+        slot.material_slot_name = "YTU_Stone"
+        with patch("rw3_campus.import_file", return_value=(mesh, [])), \
+                patch("rw3_campus.hero_spec", return_value={"YTU_Stone": {}, "YTU_EaveRed": {}}):
+            for slots in ([slot], [slot, slot]):
+                mesh.get_editor_property.return_value = slots
+                with self.assertRaisesRegex(ValueError, "清单"):
+                    import_campus(MagicMock(), Path("campus"))
+        mesh.set_material.assert_not_called()
+
+    def test_symbol_replacement_covers_every_affected_lesson(self):
+        counts = {sid: sum(p["kit"] in REPLACEMENTS for p in s["props"]) for sid, s in self.sets.items()}
+        targets = {sid: n for sid, n in counts.items() if n}
+        self.assertEqual(targets, {"u01a_s4": 5, "u01a_s6": 8, "u01b_s1": 3, "u01b_s8": 6, "u03b_s3": 1})
+        self.assertEqual(set(targets), set(LAYOUTS))
+        self.assertEqual(furnish(None, self.sets["u01a_s1"], []), 0)
+        for sid in targets:
+            with self.assertRaisesRegex(ValueError, "教学实物"):
+                furnish(MagicMock(), self.sets[sid], [])
+
+    def test_atlas_and_street_require_distinct_complete_materials(self):
+        shared = ["YTU_Bronze", "YTU_GlassMist", "YTU_Limestone"]
+        specific = {STREET: "YTU_GlassSky", "SM_RW3_Atlas": "YTU_Brass"}
+        specs = {name: {} for name in shared + list(specific.values())}
+        for stem, required in specific.items():
+            source = Path(stem + ".fbx")
+            mesh, editor = MagicMock(), MagicMock()
+            slots = [MagicMock(material_slot_name=name) for name in shared]
+            mesh.get_editor_property.return_value = slots
+            with patch("rw3_campus.import_file", return_value=(mesh, [])):
+                with self.assertRaisesRegex(RuntimeError, "未完整保存"):
+                    import_site_prop(editor, source, specs)
+                editor.EditorAssetLibrary.save_loaded_asset.assert_not_called()
+                slots.append(MagicMock(material_slot_name=required))
+                mesh.set_material.reset_mock()
+                import_site_prop(editor, source, specs)
+                self.assertEqual(mesh.set_material.call_count, len(slots))
+                editor.EditorAssetLibrary.save_loaded_asset.assert_called_once_with(mesh, False)
+                slots.append(MagicMock(material_slot_name=required + ".001"))
+                with self.assertRaisesRegex(ValueError, "材质槽不匹配"):
+                    import_site_prop(editor, source, specs)
+                slots.pop()
+                editor.load_asset.return_value = None
+                with self.assertRaisesRegex(RuntimeError, "缺少场景材质"):
+                    import_site_prop(editor, source, specs)
+
+    def test_stale_symbol_cannot_pass_as_a_physical_replacement(self):
+        actor = MagicMock()
+        actor.get_actor_label.return_value = "Phone"
+        actor.tags = ["set:u03b_s3", "kit:speech_bubble", "word:family"]
+        model = actor.static_mesh_component.get_editor_property.return_value
+        with patch.dict(LAYOUTS, {"u03b_s3": lambda room: None}):
+            model.get_name.return_value = "SM_speech_bubble"
+            with self.assertRaisesRegex(ValueError, "未就位"):
+                furnish(MagicMock(), self.sets["u03b_s3"], [actor])
+            model.get_name.return_value = "SM_phone"
+            self.assertEqual(furnish(MagicMock(), self.sets["u03b_s3"], [actor]), 1)
+            self.assertIn("word:family", actor.tags)
 
     def test_new_walls_clear_authored_views_and_performers(self):
         count = 0
@@ -75,6 +150,68 @@ class RealismCoverage(TestCase):
             else:
                 self.assertTrue(30. <= fov <= 42.)
 
+    def test_only_standalone_face_comparisons_hold_the_opening_pose(self):
+        scenarios = [("1", "lin_turn me_detail", True), ("1", "me_face", True), ("0", "lin_turn", False),
+                     ("1", "lin_detail cafe", False), ("1", "cafe", False), ("0", "", False)]
+        with tempfile.TemporaryDirectory() as tmp:
+            u = MagicMock()
+            u.Paths.convert_relative_path_to_full.return_value = tmp
+            for i, (review, views, expected) in enumerate(scenarios):
+                env = dict(WQ_TEXTBOOK_ENGINE_QA="1", RW3_LEVELS="L_U01_A", RW3_REVIEW=str(i),
+                           RW3_REVIEW_ONLY=review, RW3_VIEWS=views)
+                with self.subTest(review=review, views=views), patch.dict(os.environ, env):
+                    self.assertEqual(BookCheck(u).reference_pose, expected)
+
+    def test_mid_article_review_advances_without_claiming_book_completion(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            u = MagicMock()
+            u.Paths.convert_relative_path_to_full.return_value = tmp
+            env = dict(WQ_TEXTBOOK_ENGINE_QA="1", RW3_LEVELS="L_U01_A L_U01_B", RW3_REVIEW="from-campus",
+                       RW3_REVIEW_ONLY="1", RW3_PREVIEW_SCENE="u01a_s4", RW3_VIEWS="campus_north u01b_s1.city")
+            with patch.dict(os.environ, env):
+                review = BookCheck(u)
+            level, scenes = review.routes[0]
+            review.results = {s["id"]: {"exercises": 0, "interaction": True} for s in scenes[3:]}
+            review.complete("world", scenes)
+            self.assertEqual(review.route, 1)
+            u.log.assert_called_once_with("RW3_REVIEW_NEXT " + level)
+            u.GameplayStatics.open_level.assert_called_once_with("world", review.routes[1][0])
+            with patch.dict(os.environ, dict(env, RW3_VIEWS="living")), self.assertRaisesRegex(ValueError, "早于"):
+                BookCheck(u)
+            with patch.dict(os.environ, dict(env, RW3_PREVIEW_SCENE="u03b_s3")), self.assertRaisesRegex(ValueError, "不在"):
+                BookCheck(u)
+
+    def test_entire_book_still_demands_every_exercise_section(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            u = MagicMock()
+            u.Paths.convert_relative_path_to_full.return_value = tmp
+            env = dict(WQ_TEXTBOOK_ENGINE_QA="1", RW3_REVIEW_ONLY="0", RW3_VIEWS="", RW3_PREVIEW_SCENE="u01a_s4")
+            with patch.dict(os.environ, env):
+                check = BookCheck(u)
+            self.assertIsNone(check.preview)
+            _, scenes = check.routes[0]
+            check.results = {s["id"]: {"exercises": 0, "interaction": True} for s in scenes}
+            with self.assertRaisesRegex(RuntimeError, "未执行练习"):
+                check.complete("world", scenes)
+            u.GameplayStatics.open_level.assert_not_called()
+
+    def test_reference_capture_rejects_an_actor_still_advancing(self):
+        u, actor, pawn = MagicMock(), MagicMock(), MagicMock()
+        actor.get_name.return_value = "Me2026_Seat"
+        pawn.get_first_person_state.return_value = "body_state=rw3_portrait_head_hidden"
+        u.GameplayStatics.get_all_actors_with_tag.return_value = [actor]
+        comp = actor.skeletal_mesh_component
+        comp.get_bone_index.return_value = 5
+        comp.get_position.return_value = .15
+        with tempfile.TemporaryDirectory() as tmp:
+            u.Paths.convert_relative_path_to_full.return_value = tmp
+            env = dict(WQ_TEXTBOOK_ENGINE_QA="1", RW3_VIEWS="me_detail", RW3_LEVELS="L_U01_A",
+                       RW3_REVIEW="test", RW3_REVIEW_ONLY="1")
+            with patch.dict(os.environ, env), self.assertRaisesRegex(RuntimeError, "参考姿态未锁定"):
+                BookCheck(u).check_entry(object(), self.sets["u01a_s6"], pawn)
+        comp.set_position.assert_called_once_with(0., False)
+        comp.set_play_rate.assert_called_once_with(0.)
+
     def test_painted_cloth_retains_its_texture_and_lighting(self):
         spec = dict(base_color=[.6, .72, .94], roughness=.5, metallic=0., base_texture="cloth.png")
         for name in ("Lin_Mist", "M_Me2026_Cotton", "M_Me2026_Wool"):
@@ -89,6 +226,29 @@ class RealismCoverage(TestCase):
             mel.connect_material_property.assert_any_call(nodes[-6], "", u.MaterialProperty.MP_BASE_COLOR)
             mel.connect_material_property.assert_any_call(nodes[-4], "", u.MaterialProperty.MP_EMISSIVE_COLOR)
             u.EditorAssetLibrary.save_loaded_asset.assert_called_once_with(result, False)
+
+    def test_hair_keeps_painted_color_and_follows_view_at_the_edges(self):
+        for name in ("M_Me2026_Hair", "Lin_Burgundy", "Lin_Garnet", "Lin_Merlot"):
+            with self.subTest(name=name):
+                u, texture = MagicMock(), object()
+                mel = u.MaterialEditingLibrary
+                tex, lift, diffuse, strength, rim, glint, gain, bounce = (MagicMock() for _ in range(8))
+                mel.create_material_expression.side_effect = [tex, lift, diffuse, strength, rim, glint, gain, bounce]
+                portrait_color(u, object(), name, {"base_texture": "strands.png"}, {"strands.png": texture})
+                tex.set_editor_property.assert_called_once_with("texture", texture)
+                rim.set_editor_property.assert_any_call("base_reflect_fraction", 0.)
+                gain.set_editor_property.assert_called_once_with("const_b", portrait_response(name, {})[1])
+                for source, destination, pin in [(rim, glint, "A"), (glint, gain, "A"), (gain, strength, "B"),
+                                                  (lift, strength, "A"), (lift, diffuse, "A")]:
+                    mel.connect_material_expressions.assert_any_call(source, "", destination, pin)
+                mel.connect_material_property.assert_any_call(bounce, "", u.MaterialProperty.MP_EMISSIVE_COLOR)
+
+    def test_broken_hair_reflection_aborts_instead_of_saving_a_partial_material(self):
+        u = MagicMock()
+        u.MaterialEditingLibrary.connect_material_expressions.side_effect = [True, False]
+        with self.assertRaisesRegex(RuntimeError, "发丝反光"):
+            surface(u, "/Game/Test", "Lin_Burgundy", {"base_color": [.18, .04, .07]}, {})
+        u.EditorAssetLibrary.save_loaded_asset.assert_not_called()
 
     def test_adjacent_skin_maps_keep_one_tone_curve(self):
         face = portrait_response("Lin_Face", {})
