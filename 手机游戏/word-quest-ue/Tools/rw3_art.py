@@ -136,6 +136,12 @@ def portrait_response(name, spec):
         return .044, .705, .030, .52
     if part in ("Iris", "Sclera", "Pupil"):
         return .082, .79, .051, .54
+    if name == "M_Me2026_Cotton":
+        return .172, 1.16, .07, 1.
+    if name == "Lin_Mist":
+        return .157, 1.12, .082, 1.
+    if name == "M_Me2026_Wool":
+        return .173, 1.14, .091, .66
     if part in ("Mist", "Cotton", "Wool"):
         return .157, .84, .085, .82 if part == "Wool" else 1.
     if name == "Lin_Brows":
@@ -144,67 +150,85 @@ def portrait_response(name, spec):
         return .069, 1.23, .033, .66
     if part == "Lashes":
         return .085, 1.08, .035, .8
+    if name == "M_Me2026_Brow":
+        return .085, 1.06, .04, .805
     if part in ("Brow", "Brows"):
         return .105, .88, .04, 1.
     return .62, .17, float(spec.get("specular", .34)), .9 if part == "Leather" else 1.
 
 
+def eye_fill_code(lin):
+    # Each atlas carries its own value range. Keep one curve across the limbus.
+    if lin:
+        white = "smoothstep(0.19, 0.37, C.b)"
+        spark = "1.58 * smoothstep(0.445, 0.63, C.b)"
+        tint = "float3(2.09, 1.83, 1.88)"
+        sclera = "float3(1.25, 1.30, 1.40)"
+    else:
+        white = "smoothstep(0.072, 0.164, C.b)"
+        # The small baked glint is neutral. The sclera is warmer, even when just as bright.
+        spark = "2.35 * smoothstep(0.14, 0.33, C.b) * (1.0 - smoothstep(0.012, 0.038, C.r - C.b))"
+        tint = "float3(1.68, 1.52, 1.51)"
+        sclera = "float3(.84, .79, .825)"
+    return f"""
+float catchlight = pow(saturate(dot(N, normalize(V + left * 0.155 + up * 0.13))), 860.0);
+float window = pow(saturate(dot(N, normalize(V - left * 0.13 + up * 0.19))), 87.0);
+float glint = pow(saturate(dot(N, normalize(V - left * 0.22 + up * 0.13))), 2300.0);
+float lid = smoothstep(0.075, 0.42, dot(N, up));
+float falloff = smoothstep(0.34, 0.96, dot(N, V));
+float3 iris = C * {tint};
+float3 sclera = C * {sclera} * (0.76 + 0.81 * falloff);
+float gloss = 2.25 * catchlight + 0.83 * glint + 0.092 * window + {spark};
+return lerp(iris, sclera, {white}) * (1.0 - 0.33 * lid) + gloss;
+"""
+
+
+def hair_fill_code(dark):
+    gain = "float3(1.14, 1.11, 1.04)" if dark else "float3(.91, 1.03, .98)"
+    glimmer = "float3(.119, .107, .103)" if dark else "float3(.197, .125, .123)"
+    return f"""
+// The fibre is the V axis of each strand. Soften the secondary lobe at strand tips.
+float3 strand = Parameters.TangentToWorld[1];
+float3 halfView = normalize(V + left * 0.43 + up * 0.38);
+float along = dot(strand, halfView);
+float broad = pow(saturate(1.0 - along * along), 11.0);
+float tilt = along + 0.16 * dot(N, halfView);
+float fine = pow(saturate(1.0 - tilt * tilt), 88.0);
+float rim = pow(1.0 - saturate(dot(N, V)), 2.0);
+float edge = rim * smoothstep(-0.30, 0.88, dot(N, left));
+float3 sheen = {glimmer} * (0.50 * broad + 0.57 * fine + 1.65 * edge);
+float weight = saturate(0.34 + 0.81 * dot(N, halfView)) * saturate(24.0 * C.r);
+float key = smoothstep(-0.65, 0.88, dot(N, halfView));
+return C * {gain} * (0.71 + 0.39 * key) + sheen * weight;
+"""
+
+
 def portrait_fill_code(name):
     """Directional fill on the two supplied portraits, before UE compensates exposure."""
     if name in ("Lin_Iris_L", "Lin_Iris_R", "M_Me2026_Iris", "M_Me2026_Pupil", "M_Me2026_Sclera"):
-        # Lin's iris atlas includes small neutral highlights above the sclera range.
-        spark = " + 1.78 * smoothstep(0.445, 0.63, C.b)" if name.startswith("Lin_") else ""
-        return f"""
-float catchlight = pow(saturate(dot(N, normalize(V + left * 0.31 + up * 0.30))), 1120.0);
-float window = pow(saturate(dot(N, normalize(V - left * 0.18 + up * 0.35))), 48.0);
-float glint = pow(saturate(dot(N, normalize(V - left * 0.27 + up * 0.27))), 3100.0);
-float white = smoothstep(0.26, 0.50, min(C.r, min(C.g, C.b)));
-float lid = smoothstep(0.09, 0.43, dot(N, up));
-float falloff = smoothstep(0.52, 0.97, dot(N, V));
-float3 warm = lerp(float3(2.38, 2.03, 1.98), float3(1.08, 1.06, 1.11), smoothstep(0.055, 0.24, C.r));
-float3 sclera = white * falloff * float3(1.75, 1.31, 1.28);
-float gloss = 2.45 * catchlight + 0.94 * glint + 0.18 * window{spark};
-return C * (warm + sclera) * (1.0 - 0.43 * lid) + gloss;
-"""
+        return eye_fill_code(name.startswith("Lin_"))
     if name.endswith(HAIR_SUFFIXES):
-        gain = "float3(1.23, 1.16, 1.04)" if name.endswith("_Hair") else "float3(.85, 1.04, .96)"
-        glimmer = "float3(0.167, 0.145, 0.141)" if name.endswith("_Hair") else "float3(.168, .103, .097)"
-        return f"""
-// Texture fibres run in the V direction on both characters.
-float3 strand = Parameters.TangentToWorld[1];
-float3 halfView = normalize(V + left * 0.48 + up * 0.43);
-float along = dot(strand, halfView);
-float broad = pow(saturate(1.0 - along * along), 22.0);
-float tilt = along + 0.13 * dot(N, halfView);
-float fine = pow(saturate(1.0 - tilt * tilt), 145.0);
-float rim = pow(1.0 - saturate(dot(N, V)), 2.0);
-float edge = rim * smoothstep(-0.22, 0.88, dot(N, left));
-float3 sheen = {glimmer} * (0.26 * broad + 0.52 * fine + 2.5 * edge);
-float weight = saturate(0.26 + 0.85 * dot(N, halfView)) * saturate(29.0 * C.r);
-return C * {gain} + sheen * weight;
-"""
-    if name in ("Lin_Skin", "Lin_Face", "Lin_Lips", "M_Me2026_Skin"):
-        tint = "float3(1.91, 1.38, 1.235)" if name.startswith("Lin_") else "float3(1.49, 1.18, 1.11)"
-        detail = """
-// Keep a narrow highlight on curved skin above the broad fill.
-float spec = pow(saturate(dot(N, normalize(V + left * 0.23 + up * 0.22))), 235.0);
-float3 soft = C * float3(0.089, 0.132, 0.133) * (1.0 - wrap);
-reflection += soft + spec * float3(0.254, 0.239, 0.231);
-""" if name.startswith("Lin_") else ""
-        return f"""
+        return hair_fill_code(name.endswith("_Hair"))
+    if name not in ("Lin_Skin", "Lin_Face", "Lin_Lips", "M_Me2026_Skin"):
+        return None
+    tint = "float3(1.86, 1.39, 1.28)" if name.startswith("Lin_") else "float3(1.53, 1.23, 1.16)"
+    return f"""
 float facing = saturate(dot(N, V));
-float key = dot(N, normalize(V * 0.65 + left * 0.67 + up * 0.4));
+float key = dot(N, normalize(V * 0.65 + left * 0.64 + up * 0.53));
 float wrap = saturate((key + 0.45) / 1.45);
-float lobe = pow(saturate(dot(N, normalize(V + left * 0.40 + up * 0.38))), 38.0);
+float lobe = pow(saturate(dot(N, normalize(V + left * 0.40 + up * 0.41))), 32.0);
+float spec = pow(saturate(dot(N, normalize(V + left * 0.23 + up * 0.22))), 168.0);
 float edge = pow(1.0 - facing, 2.0) * smoothstep(0.03, 0.8, dot(N, left));
-float ambient = 0.35 + 0.71 * wrap + 0.16 * facing;
-float3 reflection = float3(1.0, 0.94, 0.9) * (0.14 * lobe + 0.70 * edge);
-float blush = smoothstep(0.41, 0.68, (C.r - C.g) / max(C.r, 0.01));
-float3 skin = C * {tint} * ambient;
-float3 makeup = C * float3(1.06, 1.27, 1.23) * (0.92 + 0.08 * wrap);
-{detail}return lerp(skin, makeup, blush) + reflection * smoothstep(0.04, 0.45, C.g);
+float sky = smoothstep(-0.61, 0.16, dot(N, up));
+float ambient = 0.38 + 0.66 * wrap + 0.15 * facing;
+float3 light = lerp(float3(0.93, 0.89, 0.90), float3(1.05, 1.04, 1.05), sky);
+float3 reflection = float3(1.0, 0.94, 0.9) * (0.16 * lobe + 0.12 * spec + 0.46 * edge);
+float blush = smoothstep(0.36, 0.67, (C.r - C.g) / max(C.r, 0.01));
+float3 skin = C * {tint} * ambient * light;
+float3 makeup = C * float3(1.02, 1.32, 1.30) * (0.96 + 0.04 * wrap);
+float3 bounce = float3(0.078, 0.049, 0.048) * (1.0 - smoothstep(0.03, 0.36, C.g));
+return lerp(skin, makeup, blush) + reflection * smoothstep(0.04, 0.45, C.g) + bounce;
 """
-    return None
 
 
 def portrait_fill(u, material, name, strength):
@@ -260,18 +284,20 @@ def portrait_color(u, material, name, spec, textures):
         raise RuntimeError("人物漫反射未接入 " + name)
     # Compensate only the broad fill. Direct light and cast shadows still track each room.
     strength = mel.create_material_expression(material, u.MaterialExpressionMultiply, -550, 160)
-    if name.endswith(HAIR_SUFFIXES):
-        # Modulate the textured strands, so reflections follow the head as it turns.
+    # Keep the woven outline legible even where the trousers meet a dark background.
+    if name.endswith(HAIR_SUFFIXES) or name == "M_Me2026_Wool":
+        wool = name == "M_Me2026_Wool"
         edge = mel.create_material_expression(material, u.MaterialExpressionFresnel, -1070, 410)
-        edge.set_editor_property("exponent", 2.65)
+        edge.set_editor_property("exponent", 1.85 if wool else 2.65)
         edge.set_editor_property("base_reflect_fraction", 0.0)
         glint = mel.create_material_expression(material, u.MaterialExpressionMultiply, -800, 410)
-        glint.set_editor_property("const_b", 1.97 if name.endswith("_Hair") else 1.26)
+        rim = 1.39 if name.endswith("_Hair") else 1.44
+        glint.set_editor_property("const_b", 1.13 if wool else rim)
         gain = mel.create_material_expression(material, u.MaterialExpressionAdd, -655, 335)
         gain.set_editor_property("const_b", fill)
         for start, end, pin in [(edge, glint, "A"), (glint, gain, "A"), (gain, strength, "B")]:
             if not mel.connect_material_expressions(start, "", end, pin):
-                raise RuntimeError("发丝反光未接入 " + name)
+                raise RuntimeError(("织物反光未接入 " if wool else "发丝反光未接入 ") + name)
     else:
         strength.set_editor_property("const_b", fill)
     bounce = mel.create_material_expression(material, u.MaterialExpressionEyeAdaptationInverse, -120, 160)
@@ -320,7 +346,8 @@ def surface(u, folder, name, spec, textures):
             node.set_editor_property("r", specular if key == "specular" else float(spec[key]))
             if not mel.connect_material_property(node, "", getattr(prop, "MP_" + key.upper())):
                 raise RuntimeError(path + " " + key)
-        if name.endswith(HAIR_SUFFIXES + ("_Lashes", "_Brow", "_Brows")):
+        # The rolled collar and two narrow folds at the corners of the mouth expose their reverse side.
+        if name in ("M_Me2026_Cotton", "M_Me2026_Skin") or name.endswith(HAIR_SUFFIXES + ("_Lashes", "_Brow", "_Brows")):
             material.set_editor_property("two_sided", True)
         mel.set_material_usage(material, u.MaterialUsage.MATUSAGE_SKELETAL_MESH)
         if "-nullrhi" not in u.SystemLibrary.get_command_line().lower():

@@ -218,14 +218,62 @@ class RealismCoverage(TestCase):
             u, texture = MagicMock(), object()
             u.EditorAssetLibrary.does_asset_exist.return_value = False
             mel = u.MaterialEditingLibrary
-            nodes = [MagicMock() for _ in range(8 if name.endswith("_Wool") else 7)]
+            wool = name.endswith("_Wool")
+            nodes = [MagicMock() for _ in range(11 if wool else 7)]
             mel.create_material_expression.side_effect = nodes
             result = surface(u, "/Game/Test", name, spec, {"cloth.png": texture})
             nodes[0].set_editor_property.assert_called_once_with("texture", texture)
             mel.set_material_instance_parent.assert_not_called()
-            mel.connect_material_property.assert_any_call(nodes[-6], "", u.MaterialProperty.MP_BASE_COLOR)
+            mel.connect_material_property.assert_any_call(nodes[2 if wool else 1], "", u.MaterialProperty.MP_BASE_COLOR)
             mel.connect_material_property.assert_any_call(nodes[-4], "", u.MaterialProperty.MP_EMISSIVE_COLOR)
+            if name == "M_Me2026_Cotton":
+                result.set_editor_property.assert_any_call("two_sided", True)
+            else:
+                result.set_editor_property.assert_not_called()
+            if wool:
+                strength, edge, glint, gain = nodes[3:7]
+                for source, end, pin in [(edge, glint, "A"), (glint, gain, "A"), (gain, strength, "B")]:
+                    mel.connect_material_expressions.assert_any_call(source, "", end, pin)
             u.EditorAssetLibrary.save_loaded_asset.assert_called_once_with(result, False)
+
+    def test_wool_cannot_save_a_partial_rim_or_change_unrelated_fabrics(self):
+        u = MagicMock()
+        mel = u.MaterialEditingLibrary
+        mel.connect_material_expressions.side_effect = [True, True, False]
+        spec = dict(base_color=[.03, .04, .05], roughness=.7, metallic=0., base_texture="cloth.png")
+        with self.assertRaisesRegex(RuntimeError, "织物反光未接入 M_Me2026_Wool"):
+            surface(u, "/Game/Test", "M_Me2026_Wool", spec, {"cloth.png": object()})
+        u.EditorAssetLibrary.save_loaded_asset.assert_not_called()
+        self.assertEqual(portrait_response("Other_Wool", {}), (.157, .84, .085, .82))
+        self.assertEqual(portrait_response("Other_Cotton", {}), (.157, .84, .085, 1.))
+        self.assertNotEqual(portrait_response("M_Me2026_Wool", {}), portrait_response("Other_Wool", {}))
+
+    def test_eye_glints_and_wardrobe_curves_are_limited_to_each_atlas(self):
+        male = portrait_fill_code("M_Me2026_Iris")
+        female = portrait_fill_code("Lin_Iris_L")
+        self.assertIn("C.r - C.b", male)
+        self.assertNotIn("C.r - C.b", female)
+        self.assertIn("sclera", male)
+        self.assertIn("sclera", female)
+        self.assertIsNone(portrait_fill_code("Other_Iris"))
+        for actor, material in (("Lin", "Mist"), ("M_Me2026", "Cotton"), ("M_Me2026", "Brow")):
+            hero = portrait_response(actor + "_" + material, {})
+            other = portrait_response("Other_" + material, {})
+            self.assertGreater(hero[1], other[1])
+        self.assertEqual(portrait_response("Other_Brow", {}), (.105, .88, .04, 1.))
+
+    def test_male_mouth_folds_render_both_sides_without_changing_other_faces(self):
+        data = dict(base_color=[.44, .21, .18], roughness=.51, metallic=0., base_texture="skin.png")
+        for name in ("M_Me2026_Skin", "Lin_Face", "Lin_Skin", "Other_Skin"):
+            with self.subTest(name=name):
+                u = MagicMock()
+                u.EditorAssetLibrary.does_asset_exist.return_value = False
+                mat = surface(u, "/Game/Test", name, data, {"skin.png": object()})
+                if name == "M_Me2026_Skin":
+                    mat.set_editor_property.assert_any_call("two_sided", True)
+                else:
+                    mat.set_editor_property.assert_not_called()
+                u.EditorAssetLibrary.save_loaded_asset.assert_called_once_with(mat, False)
 
     def test_hair_keeps_painted_color_and_follows_view_at_the_edges(self):
         for name in ("M_Me2026_Hair", "Lin_Burgundy", "Lin_Garnet", "Lin_Merlot"):
