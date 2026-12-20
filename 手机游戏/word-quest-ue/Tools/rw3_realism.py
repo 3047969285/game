@@ -115,7 +115,7 @@ def build_edition(u, project, delivery):
     if "heroes" in delivery:
         catalog = {}
         for folder, identity in HEROES.items():
-            version = {"male": "male/v2", "female": "female/Polished"}[folder]
+            version = f"{folder}/Sheet"
             source = assets / os.environ.get("RW3_" + folder.upper(), version)
             catalog.update(import_hero(u, source, identity))
         for name, entry in catalog.items():

@@ -5,6 +5,7 @@ import math
 HERO_ROOT = "/Game/Memory/Portraits"
 PROP_ROOT = "/Game/Memory/Props/Unit025"
 HEROES = {"male": "Me2026", "female": "Lin"}
+PORTRAIT_MAPS = ("_Skin.png", "_Face.png", "_Eye_L.png", "_Eye_R.png", "_Iris.png", "_Hair.png", "_Silk.png")
 
 
 def fix_scanned_furniture(u):
@@ -110,14 +111,86 @@ def import_file(u, source, destination, skeletal=False):
     return u.load_asset(key), files
 
 
+def portrait_response(name, spec):
+    """Diffuse gain, exposure-compensated fill, specular strength and colour exponent."""
+    part = "Iris" if "Iris" in name else name.rsplit("_", 1)[-1]
+    # Lin's face and neck meet across two UV charts. Different tone curves expose that seam.
+    if name in ("Lin_Skin", "Lin_Face", "Lin_Lips"):
+        return .074, 1.075, .046, .736
+    if part == "Skin":
+        return .064, 1.15, .033, .674
+    if part == "Hair":
+        return .084, 1.29, .131, .564
+    if part in ("Burgundy", "Garnet", "Merlot"):
+        return .083, 1.30, .133, .727
+    if part in ("Lips", "Lid", "LipShadow"):
+        return .065, .92, .048, .85
+    # Eye parts that share an atlas must retain the same shading across the limbus.
+    if name.startswith("Lin_Iris_"):
+        return .054, .46, .035, .54
+    if part in ("Iris", "Sclera", "Pupil"):
+        return .082, .66, .043, .55
+    if part in ("Mist", "Cotton", "Wool"):
+        return .157, .84, .085, .82 if part == "Wool" else 1.
+    if name == "Lin_Brows":
+        return .086, 1.08, .035, .73
+    if part == "Lashes":
+        return .085, 1.08, .035, .8
+    if part in ("Brow", "Brows"):
+        return .105, .88, .04, 1.
+    return .62, .17, float(spec.get("specular", .34)), .9 if part == "Leather" else 1.
+
+
+def portrait_color(u, material, name, spec, textures):
+    mel = u.MaterialEditingLibrary
+    direct, fill, specular, exponent = portrait_response(name, spec)
+    if spec.get("base_texture"):
+        node = mel.create_material_expression(material, u.MaterialExpressionTextureSample, -1100, 10)
+        node.set_editor_property("texture", textures[spec["base_texture"]])
+        output = "RGB"
+        # The film curve can crush dark hair to black. Lift the low values before shading.
+        if exponent != 1.:
+            lift = mel.create_material_expression(material, u.MaterialExpressionPower, -800, 10)
+            lift.set_editor_property("const_exponent", exponent)
+            if not mel.connect_material_expressions(node, output, lift, "Base"):
+                raise RuntimeError("人物暗部层次未接入 " + name)
+            node, output = lift, ""
+    else:
+        node = mel.create_material_expression(material, u.MaterialExpressionConstant3Vector, -890, 10)
+        color = [value ** exponent for value in spec["base_color"]]
+        node.set_editor_property("constant", u.LinearColor(*color, 1.))
+        output = ""
+    diffuse = mel.create_material_expression(material, u.MaterialExpressionMultiply, -550, 0)
+    diffuse.set_editor_property("const_b", direct)
+    if not mel.connect_material_expressions(node, output, diffuse, "A"):
+        raise RuntimeError("人物底色未接入 " + name)
+    if not mel.connect_material_property(diffuse, "", u.MaterialProperty.MP_BASE_COLOR):
+        raise RuntimeError("人物漫反射未接入 " + name)
+    # Compensate only the broad fill. Direct light and cast shadows still track each room.
+    strength = mel.create_material_expression(material, u.MaterialExpressionMultiply, -550, 160)
+    strength.set_editor_property("const_b", fill)
+    bounce = mel.create_material_expression(material, u.MaterialExpressionEyeAdaptationInverse, -300, 160)
+    inputs = mel.get_material_expression_input_names(bounce)
+    if not mel.connect_material_expressions(node, output, strength, "A"):
+        raise RuntimeError("人物补光缺少底色 " + name)
+    if not mel.connect_material_expressions(strength, "", bounce, str(inputs[0])):
+        raise RuntimeError("人物补光未接入 " + name)
+    if not mel.connect_material_property(bounce, "", u.MaterialProperty.MP_EMISSIVE_COLOR):
+        raise RuntimeError("人物补光未输出 " + name)
+    return specular
+
+
 def surface(u, folder, name, spec, textures):
     tools = u.AssetToolsHelpers.get_asset_tools()
     mel = u.MaterialEditingLibrary
     prop = u.MaterialProperty
     color = u.LinearColor(*spec["base_color"], 1.0)
-    path = folder + "/" + name
+    # The old plain fabrics were material instances, so use distinct packages for painted fabric.
+    fabric = name.endswith(("_Cotton", "_Wool", "_Ivory"))
+    asset_name = name + "_Painted" if fabric and spec.get("base_texture") else name
+    path = folder + "/" + asset_name
     material = u.load_asset(path) if u.EditorAssetLibrary.does_asset_exist(path) else None
-    if name.endswith(("_Cotton", "_Wool", "_Ivory")):
+    if fabric and not spec.get("base_texture"):
         parent = u.load_asset("/Game/Memory/Materials/Characters/M_CharacterCloth")
         if not material:
             material = tools.create_asset(name, folder, u.MaterialInstanceConstant,
@@ -133,21 +206,12 @@ def surface(u, folder, name, spec, textures):
             mel.update_material_instance(material)
     else:
         if not material:
-            material = tools.create_asset(name, folder, u.Material, u.MaterialFactoryNew())
+            material = tools.create_asset(asset_name, folder, u.Material, u.MaterialFactoryNew())
         mel.delete_all_material_expressions(material)
-        if spec.get("base_texture"):
-            node = mel.create_material_expression(material, u.MaterialExpressionTextureSample, -460, 15)
-            node.set_editor_property("texture", textures[spec["base_texture"]])
-            output = "RGB"
-        else:
-            node = mel.create_material_expression(material, u.MaterialExpressionConstant3Vector, -460, 15)
-            node.set_editor_property("constant", color)
-            output = ""
-        if not mel.connect_material_property(node, output, prop.MP_BASE_COLOR):
-            raise RuntimeError(path)
+        specular = portrait_color(u, material, name, spec, textures)
         for index, key in enumerate(("roughness", "metallic", "specular")):
-            node = mel.create_material_expression(material, u.MaterialExpressionConstant, -310, 260 + index * 95)
-            node.set_editor_property("r", float(spec.get(key, .34)))
+            node = mel.create_material_expression(material, u.MaterialExpressionConstant, -310, 360 + index * 95)
+            node.set_editor_property("r", specular if key == "specular" else float(spec[key]))
             if not mel.connect_material_property(node, "", getattr(prop, "MP_" + key.upper())):
                 raise RuntimeError(path + " " + key)
         if name.endswith(("_Hair", "_Burgundy", "_Garnet", "_Merlot", "_Lashes", "_Brow", "_Brows")):
@@ -160,19 +224,32 @@ def surface(u, folder, name, spec, textures):
     return material
 
 
-def import_hero(u, directory, identity):
-    destination = HERO_ROOT + "/" + identity
-    specs = hero_spec(directory)
+def import_surfaces(u, directory, destination, specs):
     textures = {}
     for item in specs.values():
         source = item.get("base_texture")
-        if source and source not in textures:
-            texture, _ = import_file(u, directory / source, destination + "/Textures")
-            if not isinstance(texture, u.Texture2D):
-                raise TypeError(source)
-            textures[source] = texture
-    materials = {name: surface(u, destination + "/Materials", name, spec, textures)
-                 for name, spec in specs.items()}
+        if not source or source in textures:
+            continue
+        texture, _ = import_file(u, directory / source, destination + "/Textures")
+        if not isinstance(texture, u.Texture2D):
+            raise TypeError(source)
+        # Different mip levels on the face and neck reveal both UV seams in close-up.
+        portrait = source.endswith(PORTRAIT_MAPS)
+        if portrait or not texture.get_editor_property("srgb"):
+            compression = u.TextureCompressionSettings
+            texture.set_editor_property("compression_settings", compression.TC_BC7 if portrait else compression.TC_DEFAULT)
+            texture.set_editor_property("srgb", True)
+            texture.set_editor_property("never_stream", portrait)
+            if not u.EditorAssetLibrary.save_loaded_asset(texture, False):
+                raise RuntimeError("无法保存人物颜色贴图 " + source)
+        textures[source] = texture
+    return {name: surface(u, destination + "/Materials", name, spec, textures)
+            for name, spec in specs.items()}
+
+
+def import_hero(u, directory, identity):
+    destination = HERO_ROOT + "/" + identity
+    materials = import_surfaces(u, directory, destination, hero_spec(directory))
     result = {}
     for suffix in ("", "_Seat"):
         model = directory / f"SK_RW3_{identity}{suffix}.fbx"

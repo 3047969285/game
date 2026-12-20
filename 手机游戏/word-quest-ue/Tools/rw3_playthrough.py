@@ -15,14 +15,42 @@ from textbook_scene_contract import level_path, read_unit, shot_camera, world_cm
 
 STATE = re.compile(r"unit=(\d+) section=(\S+) scene=(\d+).*?paused=(\d+) transition=(\d+).*?error=(.*)$")
 ENDINGS = ("本篇完成", "第一单元完成", "全书完成")
+WARDROBE = {
+    "Lin": {"Lin_Mist", "Lin_Face", "Lin_Burgundy", "Lin_Iris_L", "Lin_Iris_R"},
+    "Me2026": {"M_Me2026_Cotton_Painted", "M_Me2026_Wool_Painted", "M_Me2026_Hair", "M_Me2026_Iris"},
+}
 CUTS = {
     "living": ("u01a_s1", (2.5, -2.2, 1.65), (-.4, .8, .7), 69.),
     "window": ("u01a_s1", (2.15, 1.15, 1.65), (-3., .4, 1.25), 69.),
     "cafe": ("u01a_s6", (0., -2.1, 1.4), (0., .03, 1.05), 59.),
+    "lin_face": ("u01a_s6", (-.39, -.23, 1.26), (.62, -.02, 1.19), 37.),
+    "me_face": ("u01a_s6", (.39, -.24, 1.32), (-.65, -.02, 1.245), 37.),
+    "lin_detail": ("u01a_s6", (-.115, -.182, 1.21), (.62, -.026, 1.164), 29.),
+    "me_detail": ("u01a_s6", (.155, -.19, 1.275), (-.65, -.026, 1.225), 29.),
+    "lin_turn": ("u01a_s6", (-.15, -.9, 1.26), (.63, -.03, 1.18), 35.),
+    "me_turn": ("u01a_s6", (.15, -.9, 1.33), (-.66, -.03, 1.23), 35.),
     "chess": ("u04a_s2", (.05, -1.56, 1.36), (0., .8, 1.12), 48.),
     "conversation": ("u06b_s2", (.1, -.93, 1.58), (.1, .3, 1.54), 62.),
     "market": ("u06b_s2", (.2, -2.42, 1.55), (.2, .3, 1.29), 53.),
 }
+
+
+def check_wardrobe(component, mesh):
+    """Check the components actually in play, including any per-actor material override."""
+    identity = mesh.removeprefix("SK_RW3_").removesuffix("_Seat")
+    required = WARDROBE[identity]
+    assigned = set()
+    for index in range(component.get_num_materials()):
+        material = component.get_material(index)
+        # UpdateLayers creates one dynamic instance per slot to fade between timelines.
+        if material and material.get_class().get_name() == "MaterialInstanceDynamic":
+            material = material.get_editor_property("parent")
+        if not material:
+            raise RuntimeError(f"未绑定人物材质 {mesh} {index}")
+        assigned.add(material.get_name())
+    if required - assigned:
+        raise RuntimeError(f"人物材质与三视图版本不符 {mesh} 缺少 {sorted(required - assigned)}，实际 {sorted(assigned)}")
+    return len(assigned)
 
 
 def run_plan(levels, shots):
@@ -117,7 +145,8 @@ class BookCheck:
             layer = next(str(t)[6:] for t in actor.tags if str(t).startswith("layer:"))
             if layer != "always":
                 role += "@" + layer
-            cast[role] = {"mesh": comp.get_skeletal_mesh_asset().get_name(), "animation": motion.get_name(),
+            mesh = comp.get_skeletal_mesh_asset().get_name()
+            cast[role] = {"mesh": mesh, "materials": check_wardrobe(comp, mesh), "animation": motion.get_name(),
                           "height_cm": height, "yaw": actor.get_actor_rotation().yaw, "center": str(centre)}
             self.pending_pose.append((actor, comp, cast[role]))
         if sid in ("u01a_s6", "u04a_s2"):
