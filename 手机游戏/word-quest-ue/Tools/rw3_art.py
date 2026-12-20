@@ -123,23 +123,114 @@ def portrait_response(name, spec):
     if part == "Hair":
         return .084, 1.21, .132, .569
     if part in ("Burgundy", "Garnet", "Merlot"):
-        return .070, .92, .115, .647
+        return .044, 1.06, .047, .635
+    if part in ("UpperCrowns", "LowerCrowns", "Tongue"):
+        # A closed mouth shields the teeth from the room lights.
+        return .026, .105, .024, 1.
+    if name == "Lin_Lid":
+        return .062, 1.42, .035, .72
     if part in ("Lips", "Lid", "LipShadow"):
         return .065, .92, .048, .85
     # Eye parts that share an atlas must retain the same shading across the limbus.
     if name.startswith("Lin_Iris_"):
-        return .054, .55, .035, .54
+        return .044, .705, .030, .52
     if part in ("Iris", "Sclera", "Pupil"):
         return .082, .79, .051, .54
     if part in ("Mist", "Cotton", "Wool"):
         return .157, .84, .085, .82 if part == "Wool" else 1.
     if name == "Lin_Brows":
-        return .086, 1.08, .035, .73
+        return .071, 1.31, .030, .69
+    if name == "Lin_Lashes":
+        return .069, 1.23, .033, .66
     if part == "Lashes":
         return .085, 1.08, .035, .8
     if part in ("Brow", "Brows"):
         return .105, .88, .04, 1.
     return .62, .17, float(spec.get("specular", .34)), .9 if part == "Leather" else 1.
+
+
+def portrait_fill_code(name):
+    """Directional fill on the two supplied portraits, before UE compensates exposure."""
+    if name in ("Lin_Iris_L", "Lin_Iris_R", "M_Me2026_Iris", "M_Me2026_Pupil", "M_Me2026_Sclera"):
+        # Lin's iris atlas includes small neutral highlights above the sclera range.
+        spark = " + 1.78 * smoothstep(0.445, 0.63, C.b)" if name.startswith("Lin_") else ""
+        return f"""
+float catchlight = pow(saturate(dot(N, normalize(V + left * 0.31 + up * 0.30))), 1120.0);
+float window = pow(saturate(dot(N, normalize(V - left * 0.18 + up * 0.35))), 48.0);
+float glint = pow(saturate(dot(N, normalize(V - left * 0.27 + up * 0.27))), 3100.0);
+float white = smoothstep(0.26, 0.50, min(C.r, min(C.g, C.b)));
+float lid = smoothstep(0.09, 0.43, dot(N, up));
+float falloff = smoothstep(0.52, 0.97, dot(N, V));
+float3 warm = lerp(float3(2.38, 2.03, 1.98), float3(1.08, 1.06, 1.11), smoothstep(0.055, 0.24, C.r));
+float3 sclera = white * falloff * float3(1.75, 1.31, 1.28);
+float gloss = 2.45 * catchlight + 0.94 * glint + 0.18 * window{spark};
+return C * (warm + sclera) * (1.0 - 0.43 * lid) + gloss;
+"""
+    if name.endswith(HAIR_SUFFIXES):
+        gain = "float3(1.23, 1.16, 1.04)" if name.endswith("_Hair") else "float3(.85, 1.04, .96)"
+        glimmer = "float3(0.167, 0.145, 0.141)" if name.endswith("_Hair") else "float3(.168, .103, .097)"
+        return f"""
+// Texture fibres run in the V direction on both characters.
+float3 strand = Parameters.TangentToWorld[1];
+float3 halfView = normalize(V + left * 0.48 + up * 0.43);
+float along = dot(strand, halfView);
+float broad = pow(saturate(1.0 - along * along), 22.0);
+float tilt = along + 0.13 * dot(N, halfView);
+float fine = pow(saturate(1.0 - tilt * tilt), 145.0);
+float rim = pow(1.0 - saturate(dot(N, V)), 2.0);
+float edge = rim * smoothstep(-0.22, 0.88, dot(N, left));
+float3 sheen = {glimmer} * (0.26 * broad + 0.52 * fine + 2.5 * edge);
+float weight = saturate(0.26 + 0.85 * dot(N, halfView)) * saturate(29.0 * C.r);
+return C * {gain} + sheen * weight;
+"""
+    if name in ("Lin_Skin", "Lin_Face", "Lin_Lips", "M_Me2026_Skin"):
+        tint = "float3(1.91, 1.38, 1.235)" if name.startswith("Lin_") else "float3(1.49, 1.18, 1.11)"
+        detail = """
+// Keep a narrow highlight on curved skin above the broad fill.
+float spec = pow(saturate(dot(N, normalize(V + left * 0.23 + up * 0.22))), 235.0);
+float3 soft = C * float3(0.089, 0.132, 0.133) * (1.0 - wrap);
+reflection += soft + spec * float3(0.254, 0.239, 0.231);
+""" if name.startswith("Lin_") else ""
+        return f"""
+float facing = saturate(dot(N, V));
+float key = dot(N, normalize(V * 0.65 + left * 0.67 + up * 0.4));
+float wrap = saturate((key + 0.45) / 1.45);
+float lobe = pow(saturate(dot(N, normalize(V + left * 0.40 + up * 0.38))), 38.0);
+float edge = pow(1.0 - facing, 2.0) * smoothstep(0.03, 0.8, dot(N, left));
+float ambient = 0.35 + 0.71 * wrap + 0.16 * facing;
+float3 reflection = float3(1.0, 0.94, 0.9) * (0.14 * lobe + 0.70 * edge);
+float blush = smoothstep(0.41, 0.68, (C.r - C.g) / max(C.r, 0.01));
+float3 skin = C * {tint} * ambient;
+float3 makeup = C * float3(1.06, 1.27, 1.23) * (0.92 + 0.08 * wrap);
+{detail}return lerp(skin, makeup, blush) + reflection * smoothstep(0.04, 0.45, C.g);
+"""
+    return None
+
+
+def portrait_fill(u, material, name, strength):
+    code = portrait_fill_code(name)
+    if not code:
+        return strength
+    mel = u.MaterialEditingLibrary
+    custom = mel.create_material_expression(material, u.MaterialExpressionCustom, -320, 160)
+    custom.set_editor_property("description", name + " soft fill")
+    custom.set_editor_property("code", """
+float3 up = float3(0.0, 0.0, 1.0);
+float3 left = cross(up, V);
+""" + code)
+    normal = mel.create_material_expression(material, u.MaterialExpressionPixelNormalWS, -570, 710)
+    view = mel.create_material_expression(material, u.MaterialExpressionCameraVectorWS, -570, 880)
+    entries = (("C", strength), ("N", normal), ("V", view))
+    inputs = []
+    for key, _ in entries:
+        pin = u.CustomInput()
+        pin.set_editor_property("input_name", key)
+        inputs.append(pin)
+    custom.set_editor_property("inputs", inputs)
+    for key, node in entries:
+        if not mel.connect_material_expressions(node, "", custom, key):
+            raise RuntimeError("角色补光输入未接入 " + name + " " + key)
+    return custom
 
 
 def portrait_color(u, material, name, spec, textures):
@@ -183,11 +274,12 @@ def portrait_color(u, material, name, spec, textures):
                 raise RuntimeError("发丝反光未接入 " + name)
     else:
         strength.set_editor_property("const_b", fill)
-    bounce = mel.create_material_expression(material, u.MaterialExpressionEyeAdaptationInverse, -300, 160)
+    bounce = mel.create_material_expression(material, u.MaterialExpressionEyeAdaptationInverse, -120, 160)
     inputs = mel.get_material_expression_input_names(bounce)
     if not mel.connect_material_expressions(node, output, strength, "A"):
         raise RuntimeError("人物补光缺少底色 " + name)
-    if not mel.connect_material_expressions(strength, "", bounce, str(inputs[0])):
+    adjusted = portrait_fill(u, material, name, strength)
+    if not mel.connect_material_expressions(adjusted, "", bounce, str(inputs[0])):
         raise RuntimeError("人物补光未接入 " + name)
     if not mel.connect_material_property(bounce, "", u.MaterialProperty.MP_EMISSIVE_COLOR):
         raise RuntimeError("人物补光未输出 " + name)
@@ -264,6 +356,7 @@ def import_surfaces(u, directory, destination, specs):
 def import_hero(u, directory, identity):
     destination = HERO_ROOT + "/" + identity
     materials = import_surfaces(u, directory, destination, hero_spec(directory))
+    compression = None
     result = {}
     for suffix in ("", "_Seat"):
         model = directory / f"SK_RW3_{identity}{suffix}.fbx"
@@ -285,10 +378,18 @@ def import_hero(u, directory, identity):
             skeleton = mesh.get_editor_property("skeleton")
             if not skeleton or not u.EditorAssetLibrary.save_loaded_asset(skeleton, False):
                 raise RuntimeError("无法保存骨架 " + model.stem)
+            # Lin's short lid movements lose their closed pose with the default compressor.
+            if identity == "Lin" and compression is None:
+                compression = u.load_asset("/Engine/Animation/DefaultRecorderBoneCompression")
+                if not compression:
+                    raise RuntimeError("缺少女主眼睑动作压缩设置 " + model.stem)
             for clip in loops:
                 # These loops are in place. Keep the centimetre scale of the bind pose on the root.
                 clip.set_editor_property("root_motion_root_lock", u.RootMotionRootLock.REF_POSE)
                 clip.set_editor_property("force_root_lock", True)
+                if compression is not None:
+                    clip.set_editor_property("allow_frame_stripping", False)
+                    clip.set_editor_property("bone_compression_settings", compression)
                 if not u.EditorAssetLibrary.save_loaded_asset(clip, False):
                     raise RuntimeError("无法保存角色动作 " + clip.get_name())
         slots = list(mesh.get_editor_property("materials" if animated else "static_materials"))
