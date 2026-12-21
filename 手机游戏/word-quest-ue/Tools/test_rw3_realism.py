@@ -8,7 +8,8 @@ from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from rw3_art import hero_spec, import_hero, import_surfaces, portrait_color, portrait_fill_code, portrait_response, surface
+from rw3_art import (facial_light_code, hero_spec, import_hero, import_surfaces, portrait_color, portrait_fill_code,
+                     portrait_response, surface)
 from rw3_campus import MESH_ORIGIN, STREET, import_campus, import_site_prop, survey_cm
 from rw3_cast import performance
 from rw3_environments import OPEN, ORBIT, STAGE, envelope, shell_boxes
@@ -327,7 +328,7 @@ class RealismCoverage(TestCase):
                 custom, normal, view = MagicMock(), MagicMock(), MagicMock()
                 mel.get_material_expression_input_names.return_value = ["LightValue"]
                 mel.create_material_expression.side_effect = [
-                    tex, lift, diffuse, strength, rim, glint, gain, bounce, custom, normal, view
+                    tex, lift, diffuse, strength, rim, glint, gain, bounce, custom, normal, view, MagicMock(), MagicMock()
                 ]
                 portrait_color(u, object(), name, {"base_texture": "strands.png"}, {"strands.png": texture})
                 tex.set_editor_property.assert_called_once_with("texture", texture)
@@ -340,6 +341,56 @@ class RealismCoverage(TestCase):
                     mel.connect_material_expressions.assert_any_call(source, "", destination, pin)
                 self.assertIn("TangentToWorld[1]", portrait_fill_code(name))
                 mel.connect_material_property.assert_any_call(bounce, "", u.MaterialProperty.MP_EMISSIVE_COLOR)
+
+    def test_red_hair_samples_root_to_tip_only_on_its_own_atlas(self):
+        locks = ("Lin_Burgundy", "Lin_Garnet", "Lin_Merlot")
+        for name in (*locks, "Other_Garnet", "M_Me2026_Hair", "Lin_Face", "Lin_Iris_L"):
+            with self.subTest(name=name):
+                u, coords = MagicMock(), object()
+                mel = u.MaterialEditingLibrary
+                mel.create_material_expression.side_effect = lambda _, kind, x, y: (
+                    coords if kind is u.MaterialExpressionTextureCoordinate else MagicMock())
+                portrait_color(u, object(), name, {"base_texture": "silk.png"}, {"silk.png": object()})
+                links = [c.args for c in mel.connect_material_expressions.call_args_list if c.args[-1] == "HairUV"]
+                code = portrait_fill_code(name)
+                if name in locks:
+                    self.assertEqual(len(links), 1)
+                    self.assertIs(links[0][0], coords)
+                    self.assertIn("HairUV.y", code)
+                    self.assertIn("fwidth(along)", code)
+                else:
+                    self.assertEqual(links, [])
+                    self.assertNotIn("HairUV", code)
+
+    def test_hair_and_skin_take_local_positions_only_from_lins_rig(self):
+        locks = ("Lin_Burgundy", "Lin_Garnet", "Lin_Merlot")
+        skin = ("Lin_Face", "Lin_Lips", "Lin_Skin")
+        for name in (*locks, *skin, "Other_Garnet", "M_Me2026_Hair", "M_Me2026_Skin", "Lin_Mist"):
+            with self.subTest(name=name):
+                u, position = MagicMock(), object()
+                mel = u.MaterialEditingLibrary
+                mel.create_material_expression.side_effect = lambda _, kind, x, y: (
+                    position if kind is u.MaterialExpressionLocalPosition else MagicMock())
+                portrait_color(u, object(), name, {"base_texture": "silk.png"}, {"silk.png": object()})
+                code = portrait_fill_code(name)
+                for targets, pin in ((locks, "LockPosition"), (skin, "SkinPosition")):
+                    connected = [c.args[0] for c in mel.connect_material_expressions.call_args_list
+                                 if c.args[-1] == pin]
+                    self.assertEqual(connected, [position] if name in targets else [])
+                    if name in targets:
+                        self.assertIn(f"PreSkinnedLocalBoundsMax.z - {pin}.z", code)
+                    else:
+                        self.assertNotIn(pin, code)
+
+    def test_broken_strand_coordinate_aborts_before_material_save(self):
+        spec = dict(base_color=[.058, .011, .014], roughness=.55, metallic=0.)
+        for pin in ("HairUV", "LockPosition"):
+            with self.subTest(pin=pin):
+                u = MagicMock()
+                u.MaterialEditingLibrary.connect_material_expressions.side_effect = lambda *args: args[-1] != pin
+                with self.assertRaisesRegex(RuntimeError, "Lin_Garnet " + pin):
+                    surface(u, "/Game/Test", "Lin_Garnet", spec, {})
+                u.EditorAssetLibrary.save_loaded_asset.assert_not_called()
 
     def test_broken_hair_reflection_aborts_instead_of_saving_a_partial_material(self):
         u = MagicMock()
@@ -364,7 +415,10 @@ class RealismCoverage(TestCase):
         face = portrait_response("Lin_Face", {})
         for name in ("Lin_Skin", "Lin_Lips"):
             self.assertEqual(face, portrait_response(name, {}))
-            self.assertEqual(portrait_fill_code("Lin_Face"), portrait_fill_code(name))
+        # Keep one response across the neck seam without applying eye and lip corrections to body UVs.
+        shared = portrait_fill_code("Lin_Face").replace(facial_light_code("Lin_Face"), "")
+        self.assertEqual(shared, portrait_fill_code("Lin_Skin"))
+        self.assertEqual(portrait_fill_code("Lin_Face"), portrait_fill_code("Lin_Lips"))
         self.assertEqual(portrait_response("Lin_Iris_R", {}), portrait_response("Lin_Iris_L", {}))
         for part in ("Sclera", "Pupil"):
             self.assertEqual(portrait_response("M_Me2026_Iris", {}), portrait_response("M_Me2026_" + part, {}))
@@ -395,7 +449,7 @@ class RealismCoverage(TestCase):
 
     def test_portrait_rejects_each_disconnected_fill_input_before_save(self):
         spec = dict(base_color=[.5, .3, .25], roughness=.47, metallic=0.)
-        for pin in ("C", "N", "V", "SkinUV"):
+        for pin in ("C", "N", "V", "SkinUV", "SkinPosition"):
             with self.subTest(pin=pin):
                 u = MagicMock()
                 mel = u.MaterialEditingLibrary
@@ -426,6 +480,50 @@ class RealismCoverage(TestCase):
                 else:
                     self.assertEqual(links, [])
                     self.assertNotIn("SkinUV", code)
+
+    def test_local_scatter_is_confined_to_the_correct_uv_chart(self):
+        male = facial_light_code("M_Me2026_Skin")
+        female = facial_light_code("Lin_Face")
+        self.assertIn("septum", male)
+        self.assertNotIn("septum", female)
+        self.assertIn("orbit", female)
+        self.assertNotIn("orbit", male)
+        self.assertIn("lerp(baseDiffuse, diffuse, interior)", female)
+        self.assertIn("lerp(baseGloss, gloss, interior)", female)
+        self.assertNotIn("interior", male)
+        for name in ("Lin_Face", "Lin_Lips", "M_Me2026_Skin"):
+            self.assertEqual(portrait_fill_code(name).count(facial_light_code(name)), 1)
+        for name in ("Lin_Skin", "M_Me2026_Lips", "Other_Skin", "Lin_Lid", "Lin_Lashes"):
+            self.assertEqual(facial_light_code(name), "")
+
+    def test_eye_atlas_uses_its_own_uvs_on_both_sides_of_the_limbus(self):
+        for name in ("Lin_Iris_L", "Lin_Iris_R", "M_Me2026_Iris", "M_Me2026_Sclera", "M_Me2026_Pupil"):
+            with self.subTest(name=name):
+                u, coords = MagicMock(), object()
+                mel = u.MaterialEditingLibrary
+                mel.create_material_expression.side_effect = lambda _, kind, x, y: (
+                    coords if kind is u.MaterialExpressionTextureCoordinate else MagicMock())
+                portrait_color(u, object(), name, {"base_texture": "eye.png"}, {"eye.png": object()})
+                links = [call.args for call in mel.connect_material_expressions.call_args_list
+                         if call.args[-1].endswith("UV")]
+                self.assertEqual(len(links), 1)
+                self.assertIs(links[0][0], coords)
+                self.assertEqual(links[0][-1], "EyeUV")
+                code = portrait_fill_code(name)
+                self.assertIn("EyeUV", code)
+                self.assertEqual("fwidth(radial.x)" in code, name.startswith("Lin_Iris_"))
+        self.assertNotIn("EyeUV", portrait_fill_code("Lin_Face"))
+        self.assertIsNone(portrait_fill_code("Other_Iris"))
+
+    def test_disconnected_eye_uv_cannot_save_the_material(self):
+        spec = dict(base_color=[.18, .04, .07], roughness=.41, metallic=0.)
+        for name in ("Lin_Iris_R", "M_Me2026_Sclera"):
+            with self.subTest(name=name):
+                u = MagicMock()
+                u.MaterialEditingLibrary.connect_material_expressions.side_effect = lambda *args: args[-1] != "EyeUV"
+                with self.assertRaisesRegex(RuntimeError, name + " EyeUV"):
+                    surface(u, "/Game/Test", name, spec, {})
+                u.EditorAssetLibrary.save_loaded_asset.assert_not_called()
 
     def test_tear_duct_tone_is_limited_to_me2026(self):
         default = portrait_response("Extra_Lid", {})

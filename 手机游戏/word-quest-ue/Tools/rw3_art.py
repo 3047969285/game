@@ -6,7 +6,15 @@ HERO_ROOT = "/Game/Memory/Portraits"
 PROP_ROOT = "/Game/Memory/Props/Unit025"
 HEROES = {"male": "Me2026", "female": "Lin"}
 HAIR_SUFFIXES = ("_Hair", "_Burgundy", "_Garnet", "_Merlot")
-SKIN_SURFACES = ("Lin_Skin", "Lin_Face", "Lin_Lips", "M_Me2026_Skin")
+BURGUNDY_SURFACES = ("Lin_Burgundy", "Lin_Garnet", "Lin_Merlot")
+EYE_SURFACES = ("Lin_Iris_L", "Lin_Iris_R", "M_Me2026_Iris", "M_Me2026_Pupil", "M_Me2026_Sclera")
+LIN_SKIN = ("Lin_Skin", "Lin_Face", "Lin_Lips")
+SKIN_SURFACES = (*LIN_SKIN, "M_Me2026_Skin")
+ATLAS_INPUT = {
+    **dict.fromkeys(SKIN_SURFACES, "SkinUV"),
+    **dict.fromkeys(EYE_SURFACES, "EyeUV"),
+    **dict.fromkeys(BURGUNDY_SURFACES, "HairUV"),
+}
 PORTRAIT_MAPS = ("_Skin.png", "_Face.png", "_Eye_L.png", "_Eye_R.png", "_Iris.png", "_Hair.png", "_Silk.png")
 
 
@@ -117,37 +125,41 @@ def portrait_response(name, spec):
     """Diffuse gain, exposure-compensated fill, specular strength and colour exponent."""
     part = "Iris" if "Iris" in name else name.rsplit("_", 1)[-1]
     # Lin's face and neck meet across two UV charts. Different tone curves expose that seam.
-    if name in ("Lin_Skin", "Lin_Face", "Lin_Lips"):
-        return .063, 1.28, .038, .76
+    if name in LIN_SKIN:
+        return .063, 1.288, .042, .76
     if name == "M_Me2026_Skin":
         return .061, 1.281, .034, .646
     if part == "Skin":
         return .065, 1.28, .036, .652
     if part == "Hair":
-        return .077, 1.25, .066, .558
+        return .071, 1.23, .043, .561
+    if name in BURGUNDY_SURFACES:
+        return .049, 1.052, .018, .633
     if part in ("Burgundy", "Garnet", "Merlot"):
-        return .055, 1.13, .034, .63
+        return .048, 1.21, .022, .639
     if part in ("UpperCrowns", "LowerCrowns", "Tongue"):
         # A closed mouth shields the teeth from the room lights.
         return .026, .105, .024, 1.
     if name == "Lin_Lid":
         return .062, 1.42, .035, .72
     if name == "M_Me2026_Lid":
-        return .058, 1.39, .043, .635
+        return .051, 1.015, .039, .768
     if part in ("Lips", "Lid", "LipShadow"):
         return .065, .92, .048, .85
     # Eye parts that share an atlas must retain the same shading across the limbus.
     if name.startswith("Lin_Iris_"):
-        return .04, .744, .035, .515
+        return .04, .744, .036, .510
     if part in ("Iris", "Sclera", "Pupil"):
         return .078, .82, .047, .528
     if name == "M_Me2026_Cotton":
         return .176, 1.57, .066, .93
     if name == "Lin_Mist":
-        return .159, 1.565, .078, .904
+        return .155, 2.503, .078, .855
     if name == "M_Me2026_Wool":
         return .165, 1.32, .075, .576
-    if name in ("M_Me2026_Pearl", "Lin_Shoe_Pearl"):
+    if name == "Lin_Shoe_Pearl":
+        return .162, 2.59, .17, .84
+    if name == "M_Me2026_Pearl":
         return .155, 1.21, .12, .97
     if name in ("Lin_Shoe_Seam", "Lin_Shoe_Lining", "Lin_Shoe_Edge"):
         return .17, .95, .085, .92
@@ -158,80 +170,239 @@ def portrait_response(name, spec):
     if part in ("Mist", "Cotton", "Wool"):
         return .157, .84, .085, .82 if part == "Wool" else 1.
     if name == "Lin_Brows":
-        return .06, 1.21, .028, .728
+        return .053, 1.237, .025, .632
     if name == "Lin_Lashes":
-        return .072, 1.35, .038, .642
+        return .052, 1.39, .023, .542
     if part == "Lashes":
         return .085, 1.08, .035, .8
     if name == "M_Me2026_Brow":
-        return .06, .968, .022, .702
+        return .063, 1.23, .022, .707
     if part in ("Brow", "Brows"):
         return .105, .88, .04, 1.
     return .62, .17, float(spec.get("specular", .34)), .9 if part == "Leather" else 1.
 
 
 def eye_fill_code(lin):
-    # Each atlas carries its own value range. Keep one curve across the limbus.
+    # The two iris maps have different UV centres and stretches, shared by adjacent eye surfaces.
     if lin:
+        iris = "(EyeUV - float2(.25, .5)) * float2(9.08, 4.18)"
         white = "smoothstep(0.19, 0.37, C.b)"
-        spark = "3.06 * smoothstep(0.445, 0.63, C.b)"
-        tint = "float3(2.09, 1.83, 1.88)"
-        sclera = "float3(1.16, 1.23, 1.32)"
+        spark = "5.7 * smoothstep(0.445, 0.63, C.b)"
+        tint = "float3(1.977, 2.07, 2.083)"
+        sclera = "float3(1.52, 1.58, 1.73)"
+        rim = "float3(.058, .024, .023)"
     else:
+        iris = "(EyeUV - .5) * 5.96"
         white = "smoothstep(0.074, 0.171, C.b)"
-        # The small baked glint is neutral. The sclera is warmer, even when just as bright.
-        spark = "2.35 * smoothstep(0.14, 0.33, C.b) * (1.0 - smoothstep(0.012, 0.038, C.r - C.b))"
-        tint = "float3(1.65, 1.5, 1.47)"
-        sclera = "float3(.86, .87, .92)"
+        spark = "1.25 * smoothstep(0.14, 0.33, C.b) * (1.0 - smoothstep(0.012, 0.038, C.r - C.b))"
+        tint = "float3(1.59, 1.62, 1.81)"
+        sclera = "float3(.87, .865, .903)"
+        rim = "float3(.021, .011, .011)"
+    fibres = """
+// The filaments share the pupil's UV origin. Fade them when an iris is only a few pixels wide.
+float radiusAA = max(fwidth(radial.x), fwidth(radial.y));
+float rings = smoothstep(.22, .49, radius) * (1. - smoothstep(.78, .97, radius));
+float azimuth = atan2(radial.y, radial.x + .0001);
+float rays = sin(azimuth * 37. + sin(azimuth * 17.) + radius * 1.7);
+iris *= 1. + .21 * rays * rings * (1. - smoothstep(.028, .082, radiusAA));
+iris *= .59 + .41 * smoothstep(-.44, .18, radial.y);
+""" if lin else ""
     return f"""
-float catchlight = pow(saturate(dot(N, normalize(V + left * 0.155 + up * 0.13))), 620.0);
-float window = pow(saturate(dot(N, normalize(V + left * 0.13 + up * 0.19))), 67.0);
-float lid = smoothstep(-0.08, 0.39, dot(N, up));
-float falloff = smoothstep(0.34, 0.96, dot(N, V));
+float2 radial = {iris};
+float radius = length(radial);
+float white = smoothstep(.81, 1.10, radius) * (.92 + .08 * {white});
+float catchlight = pow(saturate(dot(N, normalize(V + left * .16 + up * .11))), 1050.0);
+float window = pow(saturate(dot(N, normalize(V + left * .19 + up * .27))), 52.0);
+float lid = smoothstep(-.24, .53, dot(N, up));
+float falloff = smoothstep(.25, .99, dot(N, V));
 float3 iris = C * {tint};
-float3 sclera = C * {sclera} * (0.52 + 0.65 * falloff);
-float gloss = max({.51 if lin else .36} * catchlight, {spark}) + 0.069 * window;
-return lerp(iris, sclera, {white}) * (1.0 - 0.63 * lid) + gloss;
+{fibres}
+// Warmth at the lower iris, then a soft dark ring at its junction with the sclera.
+float lower = smoothstep(-.25, .8, radial.y) * smoothstep(.33, .75, radius);
+iris += {rim} * lower;
+iris = lerp(iris, {rim} * 1.12, smoothstep(.85, 1.08, radius));
+float3 sclera = C * {sclera} * (.40 + .74 * falloff);
+float red = 1.0 - smoothstep(.43, .91, dot(N, V));
+sclera *= float3(1., 1. - .23 * red, 1. - .21 * red);
+float3 eye = lerp(iris, sclera, white) * (1.0 - (.36 + .27 * white) * lid);
+float gloss = max({.63 if lin else .24} * catchlight, {spark} * (1. - smoothstep(.59, .87, radius)));
+return eye + gloss + {.018 if lin else .029} * window;
+"""
+
+
+def burgundy_fill_code():
+    """Follow Lin's locks. UE V begins at .015 and ends earlier on short bangs than on long hair."""
+    return """
+float3 strand = Parameters.TangentToWorld[1];
+strand *= rsqrt(max(dot(strand, strand), .00001));
+// Component centimetres keep the highlight over the temples of both the standing and seated rig.
+float drop = GetPrimitiveData(Parameters).PreSkinnedLocalBoundsMax.z - LockPosition.z;
+float3 radial = mul(float3(LockPosition.xy, 0.), GetLocalToWorld3x3(Parameters));
+float across = dot(radial, left);
+float cap = 1. - smoothstep(3.6, 10.2, drop);
+float fringe = smoothstep(4., 7.3, drop) * (1. - smoothstep(7.6, 10.4, drop));
+float fall = smoothstep(19., 34., drop);
+float root = smoothstep(.037, .294, HairUV.y);
+float crown = 1. - smoothstep(3., 7.1, abs(across));
+float side = smoothstep(4., 9.5, across);
+float glancing = smoothstep(.04, .94, dot(N, left));
+float edge = 1. - saturate(dot(N, V));
+float3 halfView = normalize(V + .39 * left + .34 * up);
+float along = dot(strand, halfView);
+float arc = 1. - smoothstep(.72, .99, abs(dot(strand, up)));
+float coverage = 1. - smoothstep(.066, .48, fwidth(along));
+float streak = (C.r - C.g) * .36;
+float primary = along + .075 - streak;
+float secondary = along - .21 + streak;
+float cone = pow(saturate(1. - primary * primary), 70.) * coverage;
+float glow = pow(saturate(1. - secondary * secondary), 12.);
+float3 sheen = float3(.073, .047, .056) * cone + float3(.048, .023, .028) * glow;
+float3 light = sheen * (.21 + .79 * arc) * (.44 + .56 * root);
+light *= 1. - .79 * cap * crown;
+light += float3(.046, .029, .034) * fringe * crown * (.43 + .83 * glow);
+float halo = (.31 + .69 * glancing) * (.31 + .69 * edge) * side;
+float warm = .135 + .912 * smoothstep(.1, 5., drop) * (1. - smoothstep(8., 16., drop));
+light += float3(1.08, .282, .241) * halo * warm * (.85 - .63 * fall);
+float density = smoothstep(.012, .235, C.r);
+float base = 1.10 - .435 * cap * crown - .36 * fall;
+float3 dye = C * float3(.916, 1.603, 1.339);
+// The long rear curtain faces away from the key and has no fringe transmission.
+float rear = (1. - smoothstep(-7.5, -.8, LockPosition.y)) * smoothstep(8., 29., drop);
+base += (.695 - .136 * fall) * rear;
+base -= .098 * fall * smoothstep(4., 12., LockPosition.y);
+light += float3(.039, .017, .020) * rear;
+float temple = smoothstep(4.7, 9.8, -across) * (1. - fall);
+light += float3(.139, .068, .059) * temple * (.18 + .82 * edge);
+light += float3(.073, .038, .036) * temple * glow;
+return dye * base + light * density;
 """
 
 
 def hair_fill_code(dark):
-    gain = "float3(1.05, 1.03, .95)" if dark else "float3(.80, 1.15, 1.08)"
-    glimmer = "float3(.292, .289, .292)" if dark else "float3(.336, .173, .148)"
+    tint = "float3(1.08, 1.04, 1.01)" if dark else "float3(.818, 1.113, 1.064)"
+    glimmer = "float3(.294, .293, .30)" if dark else "float3(.272, .144, .142)"
     return f"""
-// The fibre is the V axis of each strand. Soften the secondary lobe at strand tips.
-float3 strand = Parameters.TangentToWorld[1];
-float3 halfView = normalize(V + left * 0.43 + up * 0.38);
+// Lobe separation follows the fibre instead of the faceted card normals.
+float3 strand = normalize(Parameters.TangentToWorld[1]);
+float3 halfView = normalize(V + left * .52 + up * .41);
 float along = dot(strand, halfView);
-float broad = pow(saturate(1.0 - along * along), 15.0);
-float tilt = along + 0.16 * dot(N, halfView);
-float fine = pow(saturate(1.0 - tilt * tilt), 115.0);
-float rim = pow(1.0 - saturate(dot(N, V)), 2.0);
-float edge = rim * smoothstep(-0.45, 0.88, dot(N, left));
-// Fade the narrow lobe where several fibres project onto a single pixel.
-float coverage = 1.0 - smoothstep(.055, .40, fwidth(along));
-float3 sheen = {glimmer} * (0.24 * broad + 0.40 * fine * coverage + 3.18 * edge);
-float weight = saturate(0.38 + 0.68 * dot(N, halfView)) * saturate(27.0 * C.r);
-float key = smoothstep(-0.65, 0.88, dot(N, halfView));
-return C * {gain} * (0.72 + 0.35 * key) + sheen * weight;
+float tilt = along + .15 * dot(N, halfView);
+float fine = pow(saturate(1.0 - tilt * tilt), 98.);
+float broad = pow(saturate(1.0 - along * along), 14.);
+float facing = saturate(dot(N, V));
+float edge = (1. - facing) * (1. - facing);
+float rim = edge * smoothstep(-.35, .89, dot(N, left));
+float coverage = 1.0 - smoothstep(.049, .37, fwidth(along));
+float sheen = (.25 * broad + .41 * fine * coverage) * (.58 + .42 * facing);
+float3 spec = {glimmer} * (sheen + 3.37 * rim * (.32 + .68 * coverage));
+float weight = saturate(.31 + .81 * dot(N, halfView)) * saturate(24.0 * C.r);
+float key = smoothstep(-.65, .88, dot(N, halfView));
+return C * {tint} * (.72 + .31 * key) + spec * weight;
 """
 
 
-def skin_fill_code(lin):
+def lin_contour_code():
+    """Fade the makeup and the fringe's shadow inside the face chart, before it meets the ear."""
+    return """
+float3 baseDiffuse = diffuse;
+float3 baseGloss = gloss;
+float2 face = SkinUV * float2(800.,400.) - float2(600.,180.);
+float mask = 1. - smoothstep(74., 129., length(face - float2(0., 23.)));
+diffuse *= 1. - float3(.13, .198, .196) * mask;
+float temple = smoothstep(51., 92., abs(face.x));
+float contactShade = max(temple, 1. - smoothstep(-25., 11., face.y)) * mask;
+diffuse *= 1. - float3(.42, .51, .50) * contactShade;
+gloss *= 1. - .84 * contactShade;
+float2 orbit = float2((abs(face.x) - 54.) / 50., face.y / 36.);
+float eyes = 1. - smoothstep(.42, 1., length(orbit));
+float flush = eyes * smoothstep(.25,.72, (C.r - C.g) / max(.01,C.r));
+diffuse = lerp(diffuse, diffuse * float3(.79,1.04,1.11) + float3(.041,.017,.017), flush);
+float lowerLid = eyes * smoothstep(0., .32, orbit.y) * (1. - smoothstep(.40, .89, orbit.y));
+diffuse += lowerLid * float3(.119, .071, .057);
+float tip = 1. - smoothstep(.16, 1., length((face - float2(0., 50.)) / float2(8.,11.)));
+gloss += float3(.47,.251,.209) * tip * (.45 + .55 * wrap);
+float2 mouth = (face - float2(2., 89.)) / float2(49.,21.);
+float vermilion = 1. - smoothstep(.52, 1., length(mouth));
+diffuse *= 1. + float3(.011,-.012,-.034) * vermilion;
+float cleft = 1. - smoothstep(.08, .43, C.r);
+diffuse += float3(.052,.014,.015) * vermilion * cleft;
+float wings = 1. - smoothstep(.20, 1., length((face-float2(0.,60.))/float2(31.,14.)));
+diffuse += wings * max(float3(1.06, .519, .304) - diffuse, 0.) * .311;
+diffuse *= 1. - float3(.164,.224,.217) * wings;
+float jaw = smoothstep(107., 158., face.y);
+diffuse *= 1. - float3(.11,.19,.22) * jaw * mask;
+float cheek = length((abs(face) - float2(65., 42.)) / float2(59., 43.));
+diffuse *= 1. + float3(.052, -.176, -.173) * (1. - smoothstep(.13, 1., cheek));
+// In this half-height chart the cheek boundary curves inward below the nose.
+float reach = 96. - 38. * smoothstep(30., 76., face.y);
+float interior = (1. - smoothstep(reach - 29., reach, abs(face.x))) * smoothstep(-41., -29., face.y);
+diffuse = lerp(baseDiffuse, diffuse, interior);
+gloss = lerp(baseGloss, gloss, interior);
+"""
+
+
+def facial_light_code(name):
+    """Local scatter in the two facial UV charts, independent of viewpoint and pose."""
+    if name == "M_Me2026_Skin":
+        center, extent, depth = "float2(155., 425.0)", "float2(16., 8.3)", .34
+        contours = """
+float2 face = SkinUV * 800. - float2(200., 132.);
+float2 ala = float2(abs(face.x) - 23.3, face.y - 110.);
+float nostril = 1. - smoothstep(.23, 1.41, length(ala / float2(11.4, 7.1)));
+float base = 1. - smoothstep(.52, 1., length((face - float2(0.,110.)) / float2(54., 25.)));
+float septum = 1. - smoothstep(.0, 21., abs(face.x));
+// Separate the two nasal cavities. Preserve the dark roof of each nostril.
+float transmission = base * (1. - nostril) * (.38 + .161 * septum);
+float3 warm = float3(.82, .424, .383);
+diffuse += max(warm - diffuse, 0.) * transmission;
+diffuse *= 1. - .32 * nostril;
+float philtrum = length((face - float2(0., 137.)) / float2(29., 25.));
+diffuse *= .838 + .162 * smoothstep(0., 1., philtrum);
+float2 mouth = (face - float2(0., 181.)) / float2(80., 32.);
+float vermilion = 1. - smoothstep(.44, 1., length(mouth));
+diffuse *= 1. - float3(.196,.148,.15) * vermilion;
+gloss *= 1. - .80 * vermilion;
+float eyes = 1. - smoothstep(.30, 1., length(float2((abs(face.x) - 98.) / 90., face.y / 63.)));
+diffuse *= 1. - float3(.19,.16,.14) * eyes;
+"""
+    elif name in ("Lin_Face", "Lin_Lips"):
+        center, extent, depth = "float2(601., 697.)", "float2(99., 75.)", .60
+        contours = lin_contour_code()
+    else:
+        return ""
+    return contours + f"""
+// These are the two neck islands beneath the mandible in the 800-unit UV layout.
+float2 throat = (SkinUV * 800. - {center}) / {extent};
+float contact = 1. - smoothstep(.08, 1., length(throat));
+diffuse *= 1. - {depth} * contact;
+gloss *= 1. - .65 * contact;
+"""
+
+
+def skin_fill_code(name):
     """Keep small variations in the face atlas while softening the large light sources."""
-    tint = "float3(2.348, 1.545, 1.385)" if lin else "float3(1.58, 1.254, 1.211)"
+    lin = name.startswith("Lin_")
+    tint = "float3(2.40, 1.562, 1.337)" if lin else "float3(1.64, 1.259, 1.219)"
     lips = "float3(1.0, 1.32, 1.32)" if lin else "float3(1.025, 1.19, 1.18)"
-    diffuse = ".56 + .52 * wrap + .112 * facing" if lin else ".335 + .752 * wrap + .066 * facing"
-    shade = "float3(.128, .127, .144)" if lin else "float3(.062, .079, .097)"
+    diffuse = ".56 + .52 * wrap + .112 * facing" if lin else ".305 + .793 * wrap + .076 * facing"
+    shade = "float3(.128, .14, .161)" if lin else "float3(.046, .059, .081)"
     frequency = "float2(895.0, 447.5)" if lin else "float2(875.0, 875.0)"
-    skylight = "" if lin else """
+    skylight = """
+// Bring out the diffuse warm light on the shoulders without raising the cheek highlights.
+skin += float3(.379, .264, .236) * smoothstep(.14, .47, C.g) * (1. - smoothstep(.52, .88, C.g));
+// Bounce from the pale dress reaches the arms and the shadow below the hem.
+float below = GetPrimitiveData(Parameters).PreSkinnedLocalBoundsMax.z - SkinPosition.z;
+float dress = smoothstep(29., 58., below);
+float hem = 1. - smoothstep(18., 37., SkinPosition.z);
+bounce += float3(.461, .44, .435) * dress * (.82 + .35 * hem) * (1. - smoothstep(.44, .81, C.g));
+""" if lin else """
 // Gently lift the warm occlusion at the inner eye without tinting the mouth or lashes.
 float transition = smoothstep(.024, .14, C.g) * (1.0 - smoothstep(.14, .39, C.g));
 bounce += float3(.055, .061, .074) * transition * (1.0 - .61 * blush);
 """
     return f"""
 float facing = saturate(dot(N, V));
-float key = dot(N, normalize(V * .62 + left * .72 + up * .46));
+float key = dot(N, normalize(V * .58 + left * .77 + up * .46));
 float wrap = saturate((key + .39) / 1.39);
 float sky = smoothstep(-.76, .28, dot(N, up));
 float lobe = pow(saturate(dot(N, normalize(V + left * .36 + up * .34))), 23.0);
@@ -256,16 +427,20 @@ float coverage = 1.0 - smoothstep(.53, 1.35, max(footprint.x, footprint.y));
 float3 cell = frac(floor(p).xyx * float3(.1031, .1030, .0973));
 cell += dot(cell, cell.yzx + 33.33);
 float relief = frac((cell.x + cell.y) * cell.z) - .5;
+coverage *= smoothstep(.20, .52, min(footprint.x, footprint.y));
 float3 diffuse = lerp(skin, makeup, blush);
 float3 gloss = reflection * smoothstep(.075, .52, C.g);
-return (diffuse + gloss) * (1.0 + relief * coverage * .086) + bounce;
+{facial_light_code(name)}
+return (diffuse + gloss) * (1.0 + relief * coverage * .105) + bounce;
 """
 
 
 def portrait_fill_code(name):
     """Directional fill on the two supplied portraits, before UE compensates exposure."""
-    if name in ("Lin_Iris_L", "Lin_Iris_R", "M_Me2026_Iris", "M_Me2026_Pupil", "M_Me2026_Sclera"):
+    if name in EYE_SURFACES:
         return eye_fill_code(name.startswith("Lin_"))
+    if name in BURGUNDY_SURFACES:
+        return burgundy_fill_code()
     if name.endswith(HAIR_SUFFIXES):
         return hair_fill_code(name.endswith("_Hair"))
     if name in ("M_Me2026_Leather", "Lin_Shoe_Pearl"):
@@ -290,7 +465,7 @@ float3 sheen = float3(1.0, .98, .96) * ({.26 if cotton else .17} * fold + .46 * 
 return C * (tint * (.53 + .67 * wrap) + sheen);
 """
     if name in SKIN_SURFACES:
-        return skin_fill_code(name.startswith("Lin_"))
+        return skin_fill_code(name)
     return None
 
 
@@ -308,9 +483,13 @@ float3 left = cross(up, V);
     normal = mel.create_material_expression(material, u.MaterialExpressionPixelNormalWS, -570, 710)
     view = mel.create_material_expression(material, u.MaterialExpressionCameraVectorWS, -570, 880)
     entries = (("C", strength), ("N", normal), ("V", view))
-    if name in SKIN_SURFACES:
+    if name in ATLAS_INPUT:
         uv = mel.create_material_expression(material, u.MaterialExpressionTextureCoordinate, -570, 1030)
-        entries += (("SkinUV", uv),)
+        entries += ((ATLAS_INPUT[name], uv),)
+    if name in BURGUNDY_SURFACES or name in LIN_SKIN:
+        local = mel.create_material_expression(material, u.MaterialExpressionLocalPosition, -570, 1190)
+        pin = "LockPosition" if name in BURGUNDY_SURFACES else "SkinPosition"
+        entries += ((pin, local),)
     inputs = []
     for key, _ in entries:
         pin = u.CustomInput()
@@ -358,6 +537,9 @@ def portrait_color(u, material, name, spec, textures):
         edge.set_editor_property("base_reflect_fraction", 0.0)
         glint = mel.create_material_expression(material, u.MaterialExpressionMultiply, -800, 410)
         rim = 1.39 if name.endswith("_Hair") else 1.44
+        # Avoid a second bright edge where the directional transmission already catches the light.
+        if name in BURGUNDY_SURFACES:
+            rim = .37
         glint.set_editor_property("const_b", 1.13 if wool else rim)
         gain = mel.create_material_expression(material, u.MaterialExpressionAdd, -655, 335)
         gain.set_editor_property("const_b", fill)
