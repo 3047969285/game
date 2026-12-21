@@ -143,7 +143,15 @@ def portrait_response(name, spec):
     if name == "Lin_Mist":
         return .157, 1.41, .082, .96
     if name == "M_Me2026_Wool":
-        return .173, 1.14, .091, .66
+        return .173, 1.18, .091, .61
+    if name in ("M_Me2026_Pearl", "Lin_Shoe_Pearl"):
+        return .155, 1.21, .12, .97
+    if name in ("Lin_Shoe_Seam", "Lin_Shoe_Lining", "Lin_Shoe_Edge"):
+        return .17, .95, .085, .92
+    if name == "M_Me2026_Leather":
+        return .21, 1.08, .13, .64
+    if name == "Lin_Pendant":
+        return .26, .88, .18, .77
     if part in ("Mist", "Cotton", "Wool"):
         return .157, .84, .085, .82 if part == "Wool" else 1.
     if name == "Lin_Brows":
@@ -165,7 +173,7 @@ def eye_fill_code(lin):
         white = "smoothstep(0.19, 0.37, C.b)"
         spark = "1.58 * smoothstep(0.445, 0.63, C.b)"
         tint = "float3(2.09, 1.83, 1.88)"
-        sclera = "float3(1.25, 1.30, 1.40)"
+        sclera = "float3(1.16, 1.23, 1.32)"
     else:
         white = "smoothstep(0.072, 0.164, C.b)"
         # The small baked glint is neutral. The sclera is warmer, even when just as bright.
@@ -173,35 +181,36 @@ def eye_fill_code(lin):
         tint = "float3(1.68, 1.52, 1.51)"
         sclera = "float3(.98, 1.0, 1.065)"
     return f"""
-float catchlight = pow(saturate(dot(N, normalize(V + left * 0.155 + up * 0.13))), 860.0);
-float window = pow(saturate(dot(N, normalize(V - left * 0.13 + up * 0.19))), 87.0);
-float glint = pow(saturate(dot(N, normalize(V - left * 0.22 + up * 0.13))), 2300.0);
-float lid = smoothstep(0.075, 0.42, dot(N, up));
+float catchlight = pow(saturate(dot(N, normalize(V + left * 0.155 + up * 0.13))), 620.0);
+float window = pow(saturate(dot(N, normalize(V + left * 0.13 + up * 0.19))), 67.0);
+float lid = smoothstep(-0.08, 0.39, dot(N, up));
 float falloff = smoothstep(0.34, 0.96, dot(N, V));
 float3 iris = C * {tint};
-float3 sclera = C * {sclera} * (0.76 + 0.81 * falloff);
-float gloss = 2.25 * catchlight + 0.83 * glint + 0.092 * window + {spark};
-return lerp(iris, sclera, {white}) * (1.0 - 0.33 * lid) + gloss;
+float3 sclera = C * {sclera} * (0.60 + 0.75 * falloff);
+float gloss = max({.14 if lin else .63} * catchlight, {spark}) + 0.053 * window;
+return lerp(iris, sclera, {white}) * (1.0 - 0.44 * lid) + gloss;
 """
 
 
 def hair_fill_code(dark):
-    gain = "float3(1.14, 1.11, 1.04)" if dark else "float3(.91, 1.03, .98)"
-    glimmer = "float3(.153, .149, .142)" if dark else "float3(.26, .16, .153)"
+    gain = "float3(1.05, 1.03, .95)" if dark else "float3(.80, 1.15, 1.08)"
+    glimmer = "float3(.184, .179, .169)" if dark else "float3(.286, .15, .129)"
     return f"""
 // The fibre is the V axis of each strand. Soften the secondary lobe at strand tips.
 float3 strand = Parameters.TangentToWorld[1];
 float3 halfView = normalize(V + left * 0.43 + up * 0.38);
 float along = dot(strand, halfView);
-float broad = pow(saturate(1.0 - along * along), 11.0);
+float broad = pow(saturate(1.0 - along * along), 15.0);
 float tilt = along + 0.16 * dot(N, halfView);
-float fine = pow(saturate(1.0 - tilt * tilt), 88.0);
+float fine = pow(saturate(1.0 - tilt * tilt), 115.0);
 float rim = pow(1.0 - saturate(dot(N, V)), 2.0);
-float edge = rim * smoothstep(-0.30, 0.88, dot(N, left));
-float3 sheen = {glimmer} * (0.50 * broad + 0.57 * fine + 1.65 * edge);
-float weight = saturate(0.34 + 0.81 * dot(N, halfView)) * saturate(24.0 * C.r);
+float edge = rim * smoothstep(-0.45, 0.88, dot(N, left));
+// Fade the narrow lobe where several fibres project onto a single pixel.
+float coverage = 1.0 - smoothstep(.07, .48, fwidth(along));
+float3 sheen = {glimmer} * (0.23 * broad + 0.54 * fine * coverage + 2.61 * edge);
+float weight = saturate(0.33 + 0.74 * dot(N, halfView)) * saturate(27.0 * C.r);
 float key = smoothstep(-0.65, 0.88, dot(N, halfView));
-return C * {gain} * (0.71 + 0.39 * key) + sheen * weight;
+return C * {gain} * (0.72 + 0.35 * key) + sheen * weight;
 """
 
 
@@ -211,9 +220,30 @@ def portrait_fill_code(name):
         return eye_fill_code(name.startswith("Lin_"))
     if name.endswith(HAIR_SUFFIXES):
         return hair_fill_code(name.endswith("_Hair"))
+    if name in ("M_Me2026_Leather", "Lin_Shoe_Pearl"):
+        # A soft reflection from above preserves the shape of the toe in shade.
+        return """
+float sky = smoothstep(-.12, .88, dot(N, up));
+float edge = pow(1.0 - saturate(dot(N, V)), 2.0);
+float softbox = pow(saturate(dot(N, normalize(V + left * .34 + up * .72))), 48.0);
+float3 reflection = float3(.93, .95, 1.0) * (.12 * edge + .18 * softbox);
+return C * (.55 + .69 * sky) + reflection * sky;
+"""
+    if name in ("M_Me2026_Cotton", "Lin_Mist"):
+        # Cool skylight in the folds, warm reflected light on the turned edges.
+        cotton = name.endswith("_Cotton")
+        return f"""
+float sky = smoothstep(-0.75, 0.48, dot(N, up));
+float wrap = saturate(dot(N, normalize(V * 0.68 + left * 0.63 + up * 0.55)) * 0.65 + 0.35);
+float fold = pow(saturate(dot(N, normalize(V + left * 0.54 + up * 0.44))), {22.0 if cotton else 12.0});
+float rim = pow(1.0 - saturate(dot(N, V)), 2.0) * sky;
+float3 tint = lerp(float3(.76, .80, .94), float3(1.06, 1.04, 1.07), sky);
+float3 sheen = float3(1.0, .98, .96) * ({.26 if cotton else .17} * fold + .46 * rim);
+return C * (tint * (.53 + .67 * wrap) + sheen);
+"""
     if name not in ("Lin_Skin", "Lin_Face", "Lin_Lips", "M_Me2026_Skin"):
         return None
-    tint = "float3(1.86, 1.39, 1.28)" if name.startswith("Lin_") else "float3(1.38, 1.245, 1.23)"
+    tint = "float3(2.16, 1.48, 1.33)" if name.startswith("Lin_") else "float3(1.56, 1.31, 1.27)"
     # The male atlas already carries warm occlusion around the eye sockets. Keep the darkest
     # creases but return some diffuse skylight to the adjoining skin, without whitening lips.
     skylight = "" if name.startswith("Lin_") else """
@@ -226,15 +256,20 @@ float key = dot(N, normalize(V * 0.65 + left * 0.64 + up * 0.53));
 float wrap = saturate((key + 0.45) / 1.45);
 float lobe = pow(saturate(dot(N, normalize(V + left * 0.40 + up * 0.41))), 32.0);
 float spec = pow(saturate(dot(N, normalize(V + left * 0.23 + up * 0.22))), 168.0);
-float edge = pow(1.0 - facing, 2.0) * smoothstep(0.03, 0.8, dot(N, left));
+float edge = pow(1.0 - facing, 2.3);
+float cool = smoothstep(.10, .9, -dot(N, left));
 float sky = smoothstep(-0.61, 0.16, dot(N, up));
-float ambient = 0.38 + 0.66 * wrap + 0.15 * facing;
+float ambient = 0.43 + 0.64 * wrap + 0.10 * facing;
 float3 light = lerp(float3(0.93, 0.89, 0.90), float3(1.05, 1.04, 1.05), sky);
-float3 reflection = float3(1.0, 0.94, 0.9) * (0.16 * lobe + 0.12 * spec + 0.46 * edge);
+float3 reflection = float3(1.0, 0.94, 0.9) * (0.145 * lobe + 0.21 * spec);
+reflection += edge * sky * lerp(float3(.84, .74, .69), float3(.24, .26, .31), cool);
 float blush = smoothstep(0.36, 0.67, (C.r - C.g) / max(C.r, 0.01));
 float3 skin = C * {tint} * ambient * light;
 float3 makeup = C * float3(1.02, 1.32, 1.30) * (0.96 + 0.04 * wrap);
 float3 bounce = float3(0.078, 0.049, 0.048) * (1.0 - smoothstep(0.03, 0.36, C.g));
+// A broad sky reflection on the shadow cheek also softens the transition into the jaw.
+float scatter = smoothstep(-.38, .88, -dot(N, left)) * smoothstep(.035, .22, C.g);
+bounce += float3(.072, .083, .093) * scatter * (1.0 - .75 * blush);
 {skylight}
 return lerp(skin, makeup, blush) + reflection * smoothstep(0.04, 0.45, C.g) + bounce;
 """
@@ -375,8 +410,8 @@ def import_surfaces(u, directory, destination, specs):
         texture, _ = import_file(u, directory / source, destination + "/Textures")
         if not isinstance(texture, u.Texture2D):
             raise TypeError(source)
-        # Different mip levels on the face and neck reveal both UV seams in close-up.
-        portrait = source.endswith(PORTRAIT_MAPS)
+        # Keep the collar and shoulder seams at the same mip level as the neck on a camera cut.
+        portrait = source.endswith(PORTRAIT_MAPS) or source in ("T_Me2026_Cotton.png", "T_Lin_Mist.png")
         if portrait or not texture.get_editor_property("srgb"):
             compression = u.TextureCompressionSettings
             texture.set_editor_property("compression_settings", compression.TC_BC7 if portrait else compression.TC_DEFAULT)

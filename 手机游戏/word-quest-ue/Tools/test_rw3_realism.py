@@ -219,7 +219,8 @@ class RealismCoverage(TestCase):
             u.EditorAssetLibrary.does_asset_exist.return_value = False
             mel = u.MaterialEditingLibrary
             wool = name.endswith("_Wool")
-            nodes = [MagicMock() for _ in range(11 if wool else 8)]
+            nodes = [MagicMock() for _ in range(11)]
+            mel.get_material_expression_input_names.return_value = ["LightValue"]
             mel.create_material_expression.side_effect = nodes
             result = surface(u, "/Game/Test", name, spec, {"cloth.png": texture})
             nodes[0].set_editor_property.assert_called_once_with("texture", texture)
@@ -230,7 +231,8 @@ class RealismCoverage(TestCase):
             for target in (diffuse, strength):
                 mel.connect_material_expressions.assert_any_call(lift, "", target, "A")
             mel.connect_material_property.assert_any_call(diffuse, "", u.MaterialProperty.MP_BASE_COLOR)
-            mel.connect_material_property.assert_any_call(nodes[-4], "", u.MaterialProperty.MP_EMISSIVE_COLOR)
+            bounce = nodes[7] if wool else nodes[4]
+            mel.connect_material_property.assert_any_call(bounce, "", u.MaterialProperty.MP_EMISSIVE_COLOR)
             if name == "M_Me2026_Cotton":
                 result.set_editor_property.assert_any_call("two_sided", True)
             else:
@@ -239,7 +241,43 @@ class RealismCoverage(TestCase):
                 edge, glint, gain = nodes[4:7]
                 for source, end, pin in [(edge, glint, "A"), (glint, gain, "A"), (gain, strength, "B")]:
                     mel.connect_material_expressions.assert_any_call(source, "", end, pin)
+                mel.connect_material_expressions.assert_any_call(strength, "", bounce, "LightValue")
+            else:
+                custom, normal, view = nodes[5:8]
+                for source, pin in ((strength, "C"), (normal, "N"), (view, "V")):
+                    mel.connect_material_expressions.assert_any_call(source, "", custom, pin)
+                mel.connect_material_expressions.assert_any_call(custom, "", bounce, "LightValue")
             u.EditorAssetLibrary.save_loaded_asset.assert_called_once_with(result, False)
+
+    def test_fold_lighting_is_limited_to_the_two_light_fabrics(self):
+        cotton = portrait_fill_code("M_Me2026_Cotton")
+        dress = portrait_fill_code("Lin_Mist")
+        self.assertNotEqual(cotton, dress)
+        for code in (cotton, dress):
+            self.assertIn("fold", code)
+            self.assertIn("dot(N, V)", code)
+        for name in ("Other_Cotton", "Other_Mist", "M_Me2026_Wool", "Lin_Ivory"):
+            self.assertIsNone(portrait_fill_code(name))
+
+    def test_broken_cloth_normal_cannot_be_saved(self):
+        for name in ("M_Me2026_Cotton", "Lin_Mist"):
+            u = MagicMock()
+            spec = dict(base_color=[.72, .76, .81], metallic=0., roughness=.5, base_texture="cloth.png")
+            u.MaterialEditingLibrary.connect_material_expressions.side_effect = lambda *args: args[-1] != "N"
+            with self.assertRaisesRegex(RuntimeError, name + " N"):
+                surface(u, "/Game/Test", name, spec, {"cloth.png": object()})
+            u.EditorAssetLibrary.save_loaded_asset.assert_not_called()
+
+    def test_footwear_and_button_light_stays_off_unrelated_materials(self):
+        for name in ("M_Me2026_Leather", "Lin_Shoe_Pearl"):
+            self.assertIn("softbox", portrait_fill_code(name))
+            self.assertGreater(portrait_response(name, {})[1], 1.)
+        for name in ("M_Me2026_Pearl", "Lin_Pendant", "Lin_Shoe_Seam", "Lin_Shoe_Edge", "Lin_Shoe_Lining"):
+            self.assertIsNone(portrait_fill_code(name))
+            self.assertGreater(portrait_response(name, {})[1], portrait_response("Other_Pearl", {})[1])
+        for name in ("Other_Leather", "Other_Pearl", "Other_Shoe_Pearl", "Other_Pendant"):
+            self.assertIsNone(portrait_fill_code(name))
+            self.assertEqual(portrait_response(name, {"specular": .31})[:3], (.62, .17, .31))
 
     def test_wool_cannot_save_a_partial_rim_or_change_unrelated_fabrics(self):
         u = MagicMock()
@@ -312,9 +350,11 @@ class RealismCoverage(TestCase):
 
     def test_sky_fill_targets_the_male_skin_atlas_only(self):
         shader = portrait_fill_code("M_Me2026_Skin")
-        self.assertIn("transition", shader)
+        self.assertIn("float transition =", shader)
         self.assertIn("blush", shader)
-        self.assertNotIn("transition", portrait_fill_code("Lin_Face"))
+        self.assertNotIn("float transition =", portrait_fill_code("Lin_Face"))
+        for name in ("M_Me2026_Skin", "Lin_Face", "Lin_Skin"):
+            self.assertIn("float scatter =", portrait_fill_code(name))
         self.assertIsNone(portrait_fill_code("Other_Skin"))
         self.assertEqual(portrait_response("Other_Skin", {}), (.065, 1.28, .036, .652))
         self.assertLess(portrait_response("M_Me2026_Skin", {})[3], portrait_response("Other_Skin", {})[3])
@@ -335,7 +375,7 @@ class RealismCoverage(TestCase):
             self.assertIn("catchlight", eye_shader)
             for name in group:
                 self.assertEqual(portrait_fill_code(name), eye_shader)
-        for name in ("Lin_Mist", "M_Me2026_Cotton", "Lin_Brows", "Lin_Pendant", "M_Me2026_Lid"):
+        for name in ("Lin_Brows", "Lin_Pendant", "M_Me2026_Lid"):
             self.assertIsNone(portrait_fill_code(name))
         for part in ("UpperCrowns", "LowerCrowns", "Tongue"):
             direct, fill, *_ = portrait_response("Lin_" + part, {})
@@ -409,11 +449,12 @@ class RealismCoverage(TestCase):
                 import_hero(u, Path(folder), "Lin")
         clip.set_editor_property.assert_not_called()
 
-    def test_closeup_maps_are_resident_only_for_faces_and_hair(self):
+    def test_closeup_maps_reside_with_the_collar_and_dress_only(self):
         u = MagicMock()
         u.Texture2D = MagicMock
         maps = ["T_Lin_Face.png", "T_Lin_Skin.png", "T_Lin_Eye_R.png", "T_Me2026_Iris.png",
-                "T_Lin_Silk.png", "T_Me2026_Hair.png", "T_Lin_Mist.png", "T_Me2026_Cotton.png"]
+                "T_Lin_Silk.png", "T_Me2026_Hair.png", "T_Lin_Mist.png", "T_Me2026_Cotton.png",
+                "T_Other_Mist.png", "T_Other_Cotton.png"]
         specs = {name: {"base_texture": name} for name in maps}
         specs.update(lips=specs[maps[0]], necklace={})
         textures = [MagicMock() for _ in maps]
