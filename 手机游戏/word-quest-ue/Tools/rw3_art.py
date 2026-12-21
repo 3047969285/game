@@ -118,6 +118,8 @@ def portrait_response(name, spec):
     # Lin's face and neck meet across two UV charts. Different tone curves expose that seam.
     if name in ("Lin_Skin", "Lin_Face", "Lin_Lips"):
         return .069, 1.16, .045, .721
+    if name == "M_Me2026_Skin":
+        return .062, 1.255, .04, .614
     if part == "Skin":
         return .065, 1.28, .036, .652
     if part == "Hair":
@@ -137,9 +139,9 @@ def portrait_response(name, spec):
     if part in ("Iris", "Sclera", "Pupil"):
         return .082, .79, .051, .54
     if name == "M_Me2026_Cotton":
-        return .172, 1.16, .07, 1.
+        return .172, 1.38, .07, .97
     if name == "Lin_Mist":
-        return .157, 1.12, .082, 1.
+        return .157, 1.41, .082, .96
     if name == "M_Me2026_Wool":
         return .173, 1.14, .091, .66
     if part in ("Mist", "Cotton", "Wool"):
@@ -151,7 +153,7 @@ def portrait_response(name, spec):
     if part == "Lashes":
         return .085, 1.08, .035, .8
     if name == "M_Me2026_Brow":
-        return .085, 1.06, .04, .805
+        return .066, 1.04, .025, .675
     if part in ("Brow", "Brows"):
         return .105, .88, .04, 1.
     return .62, .17, float(spec.get("specular", .34)), .9 if part == "Leather" else 1.
@@ -169,7 +171,7 @@ def eye_fill_code(lin):
         # The small baked glint is neutral. The sclera is warmer, even when just as bright.
         spark = "2.35 * smoothstep(0.14, 0.33, C.b) * (1.0 - smoothstep(0.012, 0.038, C.r - C.b))"
         tint = "float3(1.68, 1.52, 1.51)"
-        sclera = "float3(.84, .79, .825)"
+        sclera = "float3(.98, 1.0, 1.065)"
     return f"""
 float catchlight = pow(saturate(dot(N, normalize(V + left * 0.155 + up * 0.13))), 860.0);
 float window = pow(saturate(dot(N, normalize(V - left * 0.13 + up * 0.19))), 87.0);
@@ -185,7 +187,7 @@ return lerp(iris, sclera, {white}) * (1.0 - 0.33 * lid) + gloss;
 
 def hair_fill_code(dark):
     gain = "float3(1.14, 1.11, 1.04)" if dark else "float3(.91, 1.03, .98)"
-    glimmer = "float3(.119, .107, .103)" if dark else "float3(.197, .125, .123)"
+    glimmer = "float3(.153, .149, .142)" if dark else "float3(.26, .16, .153)"
     return f"""
 // The fibre is the V axis of each strand. Soften the secondary lobe at strand tips.
 float3 strand = Parameters.TangentToWorld[1];
@@ -211,7 +213,13 @@ def portrait_fill_code(name):
         return hair_fill_code(name.endswith("_Hair"))
     if name not in ("Lin_Skin", "Lin_Face", "Lin_Lips", "M_Me2026_Skin"):
         return None
-    tint = "float3(1.86, 1.39, 1.28)" if name.startswith("Lin_") else "float3(1.53, 1.23, 1.16)"
+    tint = "float3(1.86, 1.39, 1.28)" if name.startswith("Lin_") else "float3(1.38, 1.245, 1.23)"
+    # The male atlas already carries warm occlusion around the eye sockets. Keep the darkest
+    # creases but return some diffuse skylight to the adjoining skin, without whitening lips.
+    skylight = "" if name.startswith("Lin_") else """
+float transition = smoothstep(.028, .15, C.g) * (1.0 - smoothstep(.15, .45, C.g));
+bounce += float3(.057, .069, .085) * transition * (1.0 - .50 * blush);
+"""
     return f"""
 float facing = saturate(dot(N, V));
 float key = dot(N, normalize(V * 0.65 + left * 0.64 + up * 0.53));
@@ -227,6 +235,7 @@ float blush = smoothstep(0.36, 0.67, (C.r - C.g) / max(C.r, 0.01));
 float3 skin = C * {tint} * ambient * light;
 float3 makeup = C * float3(1.02, 1.32, 1.30) * (0.96 + 0.04 * wrap);
 float3 bounce = float3(0.078, 0.049, 0.048) * (1.0 - smoothstep(0.03, 0.36, C.g));
+{skylight}
 return lerp(skin, makeup, blush) + reflection * smoothstep(0.04, 0.45, C.g) + bounce;
 """
 

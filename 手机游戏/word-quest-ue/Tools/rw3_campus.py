@@ -94,6 +94,16 @@ def survey_cm(east, north):
     return (CAMPUS_ORIGIN[0] - east) * 100., (north - CAMPUS_ORIGIN[1]) * 100.
 
 
+LAKE_NORMAL = """
+float2 p = float2(LocationCm.xy) * 0.01;
+float t = PhaseTime;
+float a = p.y * 7.71 + p.x * 1.09 + sin(p.x*1.71 + t*.56) + t*1.7;
+float b = p.y * 14.22 - p.x * 4.31 + cos(p.y*2.16 + p.x + t*.3) - t*1.9;
+float c = p.y * 4.39 + p.x*.66 + sin(p.x*3.0 + p.y*2.11 - t*.7);
+return normalize(float3(.026*cos(b)-.018*sin(c), .044*cos(a)+.031*cos(b)+.059*sin(c), 1.0));
+"""
+
+
 def lake_water(u):
     """Blend sky and depth by the wave normal. Ripples stay in metres as the camera moves."""
     name = "M_SanyuanWater"
@@ -104,14 +114,7 @@ def lake_water(u):
     mat = u.AssetToolsHelpers.get_asset_tools().create_asset(name, NORTH, u.Material, u.MaterialFactoryNew())
     surface = mel.create_material_expression(mat, u.MaterialExpressionCustom, -560, 50)
     surface.set_editor_property("description", "Wind ripples in world metres")
-    surface.set_editor_property("code", """
-float2 p = float2(LocationCm.xy) * 0.01;
-float t = PhaseTime;
-float a = p.y * 7.71 + p.x * 1.09 + sin(p.x*1.71 + t*.56) + t*1.7;
-float b = p.y * 14.22 - p.x * 4.31 + cos(p.y*2.16 + p.x + t*.3) - t*1.9;
-float c = p.y * 4.39 + p.x*.66 + sin(p.x*3.0 + p.y*2.11 - t*.7);
-return normalize(float3(.026*cos(b)-.018*sin(c), .044*cos(a)+.031*cos(b)+.059*sin(c), 1.0));
-""")
+    surface.set_editor_property("code", LAKE_NORMAL)
     nodes = (("LocationCm", u.MaterialExpressionWorldPosition), ("PhaseTime", u.MaterialExpressionTime))
     inputs = []
     for pin_name, kind in nodes:

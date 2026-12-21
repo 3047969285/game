@@ -9,6 +9,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rw3_art import HEROES, fix_scanned_furniture, import_hero, import_props
 from rw3_cast import stage_leads
 from rw3_campus import import_campus
+from rw3_bay_materials import DISTRICT, SITES, import_collection
+from rw3_district import Quarter
 from rw3_physical_sets import LAYOUTS, furnish
 from rw3_environments import MARKER, SetBuilder, actor_groups, envelope, finish_lens, spawn_dressing
 from textbook_reference_audit import require_references
@@ -61,6 +63,7 @@ def dress_book_map(u, eas, data, article, catalog, mapping):
             raise ValueError("布景或角色不完整 " + article["level"])
     stage = SetBuilder(u, eas)
     groups = actor_groups(eas.get_all_level_actors())
+    coastal = u.EditorAssetLibrary.does_asset_exist(DISTRICT + "M_BaySky")
     for scene in article["scenes"]:
         sid = scene["id"]
         actors = groups[sid]
@@ -80,8 +83,12 @@ def dress_book_map(u, eas, data, article, catalog, mapping):
         if sid in LAYOUTS:
             actors = actor_groups(eas.get_all_level_actors())[sid]
             physical = furnish(stage, scene, actors)
+        backdrop = 0
+        if coastal:
+            current = actor_groups(eas.get_all_level_actors())[sid]
+            backdrop = Quarter(stage, scene, current).dress()
         report["scenes"].append({"scene": sid, "leads": cast, "architecture": pieces,
-                                 "props": props, "physical": physical})
+                                 "props": props, "physical": physical, "district": backdrop})
     return report
 
 
@@ -101,7 +108,7 @@ def load_and_save(u, levels, eas, package, build):
 
 
 def build_edition(u, project, delivery):
-    valid = {"heroes", "props", "surfaces", "opening", "campus"} | {f"L_U0{i}_{s}" for i in range(1, 7) for s in "ABC"}
+    valid = {"heroes", "props", "surfaces", "opening", "campus", "district"} | {f"L_U0{i}_{s}" for i in range(1, 7) for s in "ABC"}
     if not delivery or set(delivery) - valid or len(delivery) != len(set(delivery)):
         raise ValueError("构建目标无效或重复")
     assets = Path(os.environ["WQ_DRESS_DIR"]).resolve(strict=True)
@@ -121,6 +128,9 @@ def build_edition(u, project, delivery):
         u.log("RW3_SURFACES " + str(len(paths)))
     if "campus" in delivery:
         import_campus(u, assets / "campus")
+    if "district" in delivery:
+        for group in SITES:
+            import_collection(u, assets / "campus", group)
     if "heroes" in delivery:
         catalog = {}
         for folder, identity in HEROES.items():

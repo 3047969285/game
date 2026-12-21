@@ -219,19 +219,24 @@ class RealismCoverage(TestCase):
             u.EditorAssetLibrary.does_asset_exist.return_value = False
             mel = u.MaterialEditingLibrary
             wool = name.endswith("_Wool")
-            nodes = [MagicMock() for _ in range(11 if wool else 7)]
+            nodes = [MagicMock() for _ in range(11 if wool else 8)]
             mel.create_material_expression.side_effect = nodes
             result = surface(u, "/Game/Test", name, spec, {"cloth.png": texture})
             nodes[0].set_editor_property.assert_called_once_with("texture", texture)
             mel.set_material_instance_parent.assert_not_called()
-            mel.connect_material_property.assert_any_call(nodes[2 if wool else 1], "", u.MaterialProperty.MP_BASE_COLOR)
+            lift, diffuse, strength = nodes[1:4]
+            lift.set_editor_property.assert_called_once_with("const_exponent", portrait_response(name, {})[3])
+            mel.connect_material_expressions.assert_any_call(nodes[0], "RGB", lift, "Base")
+            for target in (diffuse, strength):
+                mel.connect_material_expressions.assert_any_call(lift, "", target, "A")
+            mel.connect_material_property.assert_any_call(diffuse, "", u.MaterialProperty.MP_BASE_COLOR)
             mel.connect_material_property.assert_any_call(nodes[-4], "", u.MaterialProperty.MP_EMISSIVE_COLOR)
             if name == "M_Me2026_Cotton":
                 result.set_editor_property.assert_any_call("two_sided", True)
             else:
                 result.set_editor_property.assert_not_called()
             if wool:
-                strength, edge, glint, gain = nodes[3:7]
+                edge, glint, gain = nodes[4:7]
                 for source, end, pin in [(edge, glint, "A"), (glint, gain, "A"), (gain, strength, "B")]:
                     mel.connect_material_expressions.assert_any_call(source, "", end, pin)
             u.EditorAssetLibrary.save_loaded_asset.assert_called_once_with(result, False)
@@ -304,6 +309,16 @@ class RealismCoverage(TestCase):
         with self.assertRaisesRegex(RuntimeError, "发丝反光"):
             surface(u, "/Game/Test", "Lin_Burgundy", {"base_color": [.18, .04, .07]}, {})
         u.EditorAssetLibrary.save_loaded_asset.assert_not_called()
+
+    def test_sky_fill_targets_the_male_skin_atlas_only(self):
+        shader = portrait_fill_code("M_Me2026_Skin")
+        self.assertIn("transition", shader)
+        self.assertIn("blush", shader)
+        self.assertNotIn("transition", portrait_fill_code("Lin_Face"))
+        self.assertIsNone(portrait_fill_code("Other_Skin"))
+        self.assertEqual(portrait_response("Other_Skin", {}), (.065, 1.28, .036, .652))
+        self.assertLess(portrait_response("M_Me2026_Skin", {})[3], portrait_response("Other_Skin", {})[3])
+        self.assertGreater(portrait_response("Lin_Mist", {})[1], portrait_response("Other_Mist", {})[1])
 
     def test_adjacent_skin_maps_keep_one_tone_curve(self):
         face = portrait_response("Lin_Face", {})
