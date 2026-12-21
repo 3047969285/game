@@ -395,7 +395,7 @@ class RealismCoverage(TestCase):
 
     def test_portrait_rejects_each_disconnected_fill_input_before_save(self):
         spec = dict(base_color=[.5, .3, .25], roughness=.47, metallic=0.)
-        for pin in ("C", "N", "V"):
+        for pin in ("C", "N", "V", "SkinUV"):
             with self.subTest(pin=pin):
                 u = MagicMock()
                 mel = u.MaterialEditingLibrary
@@ -404,8 +404,37 @@ class RealismCoverage(TestCase):
                     surface(u, "/Game/Test", "Lin_Face", spec, {})
                 u.EditorAssetLibrary.save_loaded_asset.assert_not_called()
 
-    def test_eye_animation_keys_are_preserved_in_both_lin_poses_only(self):
-        for role in ("Lin", "Me2026"):
+    def test_surface_detail_follows_the_face_atlas_and_fades_before_minification(self):
+        names = ("Lin_Face", "Lin_Lips", "Lin_Skin", "M_Me2026_Skin")
+        for name in (*names, "Other_Skin", "Lin_Iris_L", "Lin_Garnet", "M_Me2026_Lid"):
+            with self.subTest(name=name):
+                u = MagicMock()
+                mel = u.MaterialEditingLibrary
+                coords = object()
+                mel.create_material_expression.side_effect = lambda _, kind, x, y: (
+                    coords if kind is u.MaterialExpressionTextureCoordinate else MagicMock())
+                portrait_color(u, object(), name, {"base_texture": "face.png"}, {"face.png": object()})
+                links = [call.args for call in mel.connect_material_expressions.call_args_list
+                         if call.args[-1] == "SkinUV"]
+                code = portrait_fill_code(name) or ""
+                if name in names:
+                    self.assertEqual(len(links), 1)
+                    self.assertIs(links[0][0], coords)
+                    self.assertIn("SkinUV", code)
+                    self.assertIn("fwidth(p)", code)
+                    self.assertIn("relief * coverage", code)
+                else:
+                    self.assertEqual(links, [])
+                    self.assertNotIn("SkinUV", code)
+
+    def test_tear_duct_tone_is_limited_to_me2026(self):
+        default = portrait_response("Extra_Lid", {})
+        self.assertEqual(default, (.065, .92, .048, .85))
+        self.assertGreater(portrait_response("M_Me2026_Lid", {})[1], default[1])
+        self.assertNotEqual(portrait_response("M_Me2026_Lid", {}), portrait_response("Lin_Lid", {}))
+
+    def test_eye_animation_keys_are_preserved_in_both_poses_for_each_lead(self):
+        for role in ("Lin", "Me2026", "Extra"):
             with self.subTest(role=role), tempfile.TemporaryDirectory() as folder:
                 u, setting = MagicMock(), object()
                 u.AnimSequence = MagicMock
@@ -425,11 +454,11 @@ class RealismCoverage(TestCase):
                         patch("rw3_art.import_file", return_value=(mesh, [])):
                     result = import_hero(u, Path(folder), role)
                 self.assertEqual([item["loop"] for item in result.values()], paths)
-                self.assertEqual(sum(args[0][0] == settings for args in u.load_asset.call_args_list), int(role == "Lin"))
+                self.assertEqual(sum(args[0][0] == settings for args in u.load_asset.call_args_list), int(role != "Extra"))
                 for clip in clips.values():
                     props = dict(call.args for call in clip.set_editor_property.call_args_list)
                     self.assertTrue(props["force_root_lock"])
-                    if role == "Lin":
+                    if role != "Extra":
                         self.assertIs(props["bone_compression_settings"], setting)
                         self.assertIs(props["allow_frame_stripping"], False)
                     else:
@@ -437,17 +466,18 @@ class RealismCoverage(TestCase):
                         self.assertNotIn("allow_frame_stripping", props)
 
     def test_missing_eyelid_compression_settings_abort_animated_import(self):
-        u, clip = MagicMock(), MagicMock()
-        u.AnimSequence = MagicMock
-        clip.get_play_length.return_value = 6.
-        u.EditorAssetLibrary.list_assets.return_value = ["/Actors/SK_RW3_Lin_Anim"]
-        u.load_asset.side_effect = [clip, None]
-        with tempfile.TemporaryDirectory() as folder, patch("rw3_art.hero_spec"), patch("rw3_art.import_surfaces"), \
-                patch("rw3_art.import_file", return_value=(MagicMock(), [])):
-            (Path(folder) / "SK_RW3_Lin.fbx").touch()
-            with self.assertRaisesRegex(RuntimeError, "眼睑动作压缩设置"):
-                import_hero(u, Path(folder), "Lin")
-        clip.set_editor_property.assert_not_called()
+        for role in ("Lin", "Me2026"):
+            u, clip = MagicMock(), MagicMock()
+            u.AnimSequence = MagicMock
+            clip.get_play_length.return_value = 6.
+            u.EditorAssetLibrary.list_assets.return_value = [f"/Actors/SK_RW3_{role}_Anim"]
+            u.load_asset.side_effect = [clip, None]
+            with self.subTest(role=role), tempfile.TemporaryDirectory() as folder, patch("rw3_art.hero_spec"), \
+                    patch("rw3_art.import_surfaces"), patch("rw3_art.import_file", return_value=(MagicMock(), [])):
+                (Path(folder) / f"SK_RW3_{role}.fbx").touch()
+                with self.assertRaisesRegex(RuntimeError, "眼睑动作压缩设置"):
+                    import_hero(u, Path(folder), role)
+            clip.set_editor_property.assert_not_called()
 
     def test_closeup_maps_reside_with_the_collar_and_dress_only(self):
         u = MagicMock()

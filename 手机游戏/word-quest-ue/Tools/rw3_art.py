@@ -6,6 +6,7 @@ HERO_ROOT = "/Game/Memory/Portraits"
 PROP_ROOT = "/Game/Memory/Props/Unit025"
 HEROES = {"male": "Me2026", "female": "Lin"}
 HAIR_SUFFIXES = ("_Hair", "_Burgundy", "_Garnet", "_Merlot")
+SKIN_SURFACES = ("Lin_Skin", "Lin_Face", "Lin_Lips", "M_Me2026_Skin")
 PORTRAIT_MAPS = ("_Skin.png", "_Face.png", "_Eye_L.png", "_Eye_R.png", "_Iris.png", "_Hair.png", "_Silk.png")
 
 
@@ -117,33 +118,35 @@ def portrait_response(name, spec):
     part = "Iris" if "Iris" in name else name.rsplit("_", 1)[-1]
     # Lin's face and neck meet across two UV charts. Different tone curves expose that seam.
     if name in ("Lin_Skin", "Lin_Face", "Lin_Lips"):
-        return .069, 1.16, .045, .721
+        return .063, 1.28, .038, .76
     if name == "M_Me2026_Skin":
-        return .062, 1.255, .04, .614
+        return .061, 1.281, .034, .646
     if part == "Skin":
         return .065, 1.28, .036, .652
     if part == "Hair":
-        return .084, 1.21, .132, .569
+        return .077, 1.25, .066, .558
     if part in ("Burgundy", "Garnet", "Merlot"):
-        return .044, 1.06, .047, .635
+        return .055, 1.13, .034, .63
     if part in ("UpperCrowns", "LowerCrowns", "Tongue"):
         # A closed mouth shields the teeth from the room lights.
         return .026, .105, .024, 1.
     if name == "Lin_Lid":
         return .062, 1.42, .035, .72
+    if name == "M_Me2026_Lid":
+        return .058, 1.39, .043, .635
     if part in ("Lips", "Lid", "LipShadow"):
         return .065, .92, .048, .85
     # Eye parts that share an atlas must retain the same shading across the limbus.
     if name.startswith("Lin_Iris_"):
-        return .044, .705, .030, .52
+        return .04, .744, .035, .515
     if part in ("Iris", "Sclera", "Pupil"):
-        return .082, .79, .051, .54
+        return .078, .82, .047, .528
     if name == "M_Me2026_Cotton":
-        return .172, 1.38, .07, .97
+        return .176, 1.57, .066, .93
     if name == "Lin_Mist":
-        return .157, 1.41, .082, .96
+        return .159, 1.565, .078, .904
     if name == "M_Me2026_Wool":
-        return .173, 1.18, .091, .61
+        return .165, 1.32, .075, .576
     if name in ("M_Me2026_Pearl", "Lin_Shoe_Pearl"):
         return .155, 1.21, .12, .97
     if name in ("Lin_Shoe_Seam", "Lin_Shoe_Lining", "Lin_Shoe_Edge"):
@@ -155,13 +158,13 @@ def portrait_response(name, spec):
     if part in ("Mist", "Cotton", "Wool"):
         return .157, .84, .085, .82 if part == "Wool" else 1.
     if name == "Lin_Brows":
-        return .071, 1.31, .030, .69
+        return .06, 1.21, .028, .728
     if name == "Lin_Lashes":
-        return .069, 1.23, .033, .66
+        return .072, 1.35, .038, .642
     if part == "Lashes":
         return .085, 1.08, .035, .8
     if name == "M_Me2026_Brow":
-        return .066, 1.04, .025, .675
+        return .06, .968, .022, .702
     if part in ("Brow", "Brows"):
         return .105, .88, .04, 1.
     return .62, .17, float(spec.get("specular", .34)), .9 if part == "Leather" else 1.
@@ -171,30 +174,30 @@ def eye_fill_code(lin):
     # Each atlas carries its own value range. Keep one curve across the limbus.
     if lin:
         white = "smoothstep(0.19, 0.37, C.b)"
-        spark = "1.58 * smoothstep(0.445, 0.63, C.b)"
+        spark = "3.06 * smoothstep(0.445, 0.63, C.b)"
         tint = "float3(2.09, 1.83, 1.88)"
         sclera = "float3(1.16, 1.23, 1.32)"
     else:
-        white = "smoothstep(0.072, 0.164, C.b)"
+        white = "smoothstep(0.074, 0.171, C.b)"
         # The small baked glint is neutral. The sclera is warmer, even when just as bright.
         spark = "2.35 * smoothstep(0.14, 0.33, C.b) * (1.0 - smoothstep(0.012, 0.038, C.r - C.b))"
-        tint = "float3(1.68, 1.52, 1.51)"
-        sclera = "float3(.98, 1.0, 1.065)"
+        tint = "float3(1.65, 1.5, 1.47)"
+        sclera = "float3(.86, .87, .92)"
     return f"""
 float catchlight = pow(saturate(dot(N, normalize(V + left * 0.155 + up * 0.13))), 620.0);
 float window = pow(saturate(dot(N, normalize(V + left * 0.13 + up * 0.19))), 67.0);
 float lid = smoothstep(-0.08, 0.39, dot(N, up));
 float falloff = smoothstep(0.34, 0.96, dot(N, V));
 float3 iris = C * {tint};
-float3 sclera = C * {sclera} * (0.60 + 0.75 * falloff);
-float gloss = max({.14 if lin else .63} * catchlight, {spark}) + 0.053 * window;
-return lerp(iris, sclera, {white}) * (1.0 - 0.44 * lid) + gloss;
+float3 sclera = C * {sclera} * (0.52 + 0.65 * falloff);
+float gloss = max({.51 if lin else .36} * catchlight, {spark}) + 0.069 * window;
+return lerp(iris, sclera, {white}) * (1.0 - 0.63 * lid) + gloss;
 """
 
 
 def hair_fill_code(dark):
     gain = "float3(1.05, 1.03, .95)" if dark else "float3(.80, 1.15, 1.08)"
-    glimmer = "float3(.184, .179, .169)" if dark else "float3(.286, .15, .129)"
+    glimmer = "float3(.292, .289, .292)" if dark else "float3(.336, .173, .148)"
     return f"""
 // The fibre is the V axis of each strand. Soften the secondary lobe at strand tips.
 float3 strand = Parameters.TangentToWorld[1];
@@ -206,11 +209,56 @@ float fine = pow(saturate(1.0 - tilt * tilt), 115.0);
 float rim = pow(1.0 - saturate(dot(N, V)), 2.0);
 float edge = rim * smoothstep(-0.45, 0.88, dot(N, left));
 // Fade the narrow lobe where several fibres project onto a single pixel.
-float coverage = 1.0 - smoothstep(.07, .48, fwidth(along));
-float3 sheen = {glimmer} * (0.23 * broad + 0.54 * fine * coverage + 2.61 * edge);
-float weight = saturate(0.33 + 0.74 * dot(N, halfView)) * saturate(27.0 * C.r);
+float coverage = 1.0 - smoothstep(.055, .40, fwidth(along));
+float3 sheen = {glimmer} * (0.24 * broad + 0.40 * fine * coverage + 3.18 * edge);
+float weight = saturate(0.38 + 0.68 * dot(N, halfView)) * saturate(27.0 * C.r);
 float key = smoothstep(-0.65, 0.88, dot(N, halfView));
 return C * {gain} * (0.72 + 0.35 * key) + sheen * weight;
+"""
+
+
+def skin_fill_code(lin):
+    """Keep small variations in the face atlas while softening the large light sources."""
+    tint = "float3(2.348, 1.545, 1.385)" if lin else "float3(1.58, 1.254, 1.211)"
+    lips = "float3(1.0, 1.32, 1.32)" if lin else "float3(1.025, 1.19, 1.18)"
+    diffuse = ".56 + .52 * wrap + .112 * facing" if lin else ".335 + .752 * wrap + .066 * facing"
+    shade = "float3(.128, .127, .144)" if lin else "float3(.062, .079, .097)"
+    frequency = "float2(895.0, 447.5)" if lin else "float2(875.0, 875.0)"
+    skylight = "" if lin else """
+// Gently lift the warm occlusion at the inner eye without tinting the mouth or lashes.
+float transition = smoothstep(.024, .14, C.g) * (1.0 - smoothstep(.14, .39, C.g));
+bounce += float3(.055, .061, .074) * transition * (1.0 - .61 * blush);
+"""
+    return f"""
+float facing = saturate(dot(N, V));
+float key = dot(N, normalize(V * .62 + left * .72 + up * .46));
+float wrap = saturate((key + .39) / 1.39);
+float sky = smoothstep(-.76, .28, dot(N, up));
+float lobe = pow(saturate(dot(N, normalize(V + left * .36 + up * .34))), 23.0);
+float spec = pow(saturate(dot(N, normalize(V + left * .14 + up * .24))), 217.0);
+float edge = pow(1.0 - facing, 2.5);
+float cool = smoothstep(.06, .92, -dot(N, left));
+float scatter = smoothstep(-.44, .91, -dot(N, left)) * smoothstep(.04, .23, C.g);
+float blush = smoothstep(.39, .76, (C.r - C.g) / max(C.r, .01));
+float ambient = {diffuse};
+float3 light = lerp(float3(.92, .88, .91), float3(1.05, 1.04, 1.05), sky);
+float3 skin = C * {tint} * ambient * light;
+float3 makeup = C * {lips} * (.83 + .17 * wrap);
+float3 reflection = float3(1.0, .95, .92) * (.08 * lobe + .184 * spec);
+reflection += edge * sky * lerp(float3(.57, .51, .45), float3(.20, .23, .30), cool);
+float3 bounce = float3(.034, .024, .026) * (1.0 - smoothstep(.025, .32, C.g));
+bounce += {shade} * scatter * (1.0 - .72 * blush);
+{skylight}
+// Microrelief stays with the animated mesh. Fade before a pore spans less than a pixel.
+float2 p = SkinUV * {frequency};
+float2 footprint = fwidth(p);
+float coverage = 1.0 - smoothstep(.53, 1.35, max(footprint.x, footprint.y));
+float3 cell = frac(floor(p).xyx * float3(.1031, .1030, .0973));
+cell += dot(cell, cell.yzx + 33.33);
+float relief = frac((cell.x + cell.y) * cell.z) - .5;
+float3 diffuse = lerp(skin, makeup, blush);
+float3 gloss = reflection * smoothstep(.075, .52, C.g);
+return (diffuse + gloss) * (1.0 + relief * coverage * .086) + bounce;
 """
 
 
@@ -241,38 +289,9 @@ float3 tint = lerp(float3(.76, .80, .94), float3(1.06, 1.04, 1.07), sky);
 float3 sheen = float3(1.0, .98, .96) * ({.26 if cotton else .17} * fold + .46 * rim);
 return C * (tint * (.53 + .67 * wrap) + sheen);
 """
-    if name not in ("Lin_Skin", "Lin_Face", "Lin_Lips", "M_Me2026_Skin"):
-        return None
-    tint = "float3(2.16, 1.48, 1.33)" if name.startswith("Lin_") else "float3(1.56, 1.31, 1.27)"
-    # The male atlas already carries warm occlusion around the eye sockets. Keep the darkest
-    # creases but return some diffuse skylight to the adjoining skin, without whitening lips.
-    skylight = "" if name.startswith("Lin_") else """
-float transition = smoothstep(.028, .15, C.g) * (1.0 - smoothstep(.15, .45, C.g));
-bounce += float3(.057, .069, .085) * transition * (1.0 - .50 * blush);
-"""
-    return f"""
-float facing = saturate(dot(N, V));
-float key = dot(N, normalize(V * 0.65 + left * 0.64 + up * 0.53));
-float wrap = saturate((key + 0.45) / 1.45);
-float lobe = pow(saturate(dot(N, normalize(V + left * 0.40 + up * 0.41))), 32.0);
-float spec = pow(saturate(dot(N, normalize(V + left * 0.23 + up * 0.22))), 168.0);
-float edge = pow(1.0 - facing, 2.3);
-float cool = smoothstep(.10, .9, -dot(N, left));
-float sky = smoothstep(-0.61, 0.16, dot(N, up));
-float ambient = 0.43 + 0.64 * wrap + 0.10 * facing;
-float3 light = lerp(float3(0.93, 0.89, 0.90), float3(1.05, 1.04, 1.05), sky);
-float3 reflection = float3(1.0, 0.94, 0.9) * (0.145 * lobe + 0.21 * spec);
-reflection += edge * sky * lerp(float3(.84, .74, .69), float3(.24, .26, .31), cool);
-float blush = smoothstep(0.36, 0.67, (C.r - C.g) / max(C.r, 0.01));
-float3 skin = C * {tint} * ambient * light;
-float3 makeup = C * float3(1.02, 1.32, 1.30) * (0.96 + 0.04 * wrap);
-float3 bounce = float3(0.078, 0.049, 0.048) * (1.0 - smoothstep(0.03, 0.36, C.g));
-// A broad sky reflection on the shadow cheek also softens the transition into the jaw.
-float scatter = smoothstep(-.38, .88, -dot(N, left)) * smoothstep(.035, .22, C.g);
-bounce += float3(.072, .083, .093) * scatter * (1.0 - .75 * blush);
-{skylight}
-return lerp(skin, makeup, blush) + reflection * smoothstep(0.04, 0.45, C.g) + bounce;
-"""
+    if name in SKIN_SURFACES:
+        return skin_fill_code(name.startswith("Lin_"))
+    return None
 
 
 def portrait_fill(u, material, name, strength):
@@ -289,6 +308,9 @@ float3 left = cross(up, V);
     normal = mel.create_material_expression(material, u.MaterialExpressionPixelNormalWS, -570, 710)
     view = mel.create_material_expression(material, u.MaterialExpressionCameraVectorWS, -570, 880)
     entries = (("C", strength), ("N", normal), ("V", view))
+    if name in SKIN_SURFACES:
+        uv = mel.create_material_expression(material, u.MaterialExpressionTextureCoordinate, -570, 1030)
+        entries += (("SkinUV", uv),)
     inputs = []
     for key, _ in entries:
         pin = u.CustomInput()
@@ -449,11 +471,11 @@ def import_hero(u, directory, identity):
             skeleton = mesh.get_editor_property("skeleton")
             if not skeleton or not u.EditorAssetLibrary.save_loaded_asset(skeleton, False):
                 raise RuntimeError("无法保存骨架 " + model.stem)
-            # Lin's short lid movements lose their closed pose with the default compressor.
-            if identity == "Lin" and compression is None:
+            # The brief lid movements lose their closed pose with the default compressor.
+            if identity in ("Lin", "Me2026") and compression is None:
                 compression = u.load_asset("/Engine/Animation/DefaultRecorderBoneCompression")
                 if not compression:
-                    raise RuntimeError("缺少女主眼睑动作压缩设置 " + model.stem)
+                    raise RuntimeError("缺少角色眼睑动作压缩设置 " + model.stem)
             for clip in loops:
                 # These loops are in place. Keep the centimetre scale of the bind pose on the root.
                 clip.set_editor_property("root_motion_root_lock", u.RootMotionRootLock.REF_POSE)
