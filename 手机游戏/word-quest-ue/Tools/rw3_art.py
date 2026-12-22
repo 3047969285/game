@@ -65,6 +65,10 @@ def hero_spec(folder):
     entries = json.loads((folder / "materials.json").read_text(encoding="utf-8"))
     if not entries:
         raise ValueError(f"没有材质定义 {folder.name}")
+    # Older exports use their first colour layer for makeup. All three skin slots meet on the face.
+    layers = {name: item["contact_layer"] for name, item in entries.items() if "contact_layer" in item}
+    if layers and layers != dict.fromkeys(LIN_SKIN, "LinContact"):
+        raise ValueError("女主面部、唇和身体须共用 LinContact 遮蔽层")
     for name, item in entries.items():
         rgb = item["base_color"]
         values = [*rgb, item["metallic"], item["roughness"], item.get("specular", .5)]
@@ -251,21 +255,25 @@ float3 halfView = normalize(V + .39 * left + .34 * up);
 float along = dot(strand, halfView);
 float arc = 1. - smoothstep(.72, .99, abs(dot(strand, up)));
 float coverage = 1. - smoothstep(.066, .48, fwidth(along));
-float streak = (C.r - C.g) * .36;
+// Follow each lock across its width. Remove the narrow band before it aliases at distance.
+float phase = HairUV.x * 151. + 1.8 * sin(HairUV.y * 13. + HairUV.x * 27.);
+float fibres = cos(phase) * (1. - smoothstep(.65, 2.85, fwidth(phase)));
+float streak = (C.r - C.g) * .36 + .042 * fibres;
 float primary = along + .075 - streak;
 float secondary = along - .21 + streak;
 float cone = pow(saturate(1. - primary * primary), 70.) * coverage;
 float glow = pow(saturate(1. - secondary * secondary), 12.);
 float3 sheen = float3(.073, .047, .056) * cone + float3(.048, .023, .028) * glow;
-float3 light = sheen * (.21 + .79 * arc) * (.44 + .56 * root);
+float3 light = sheen * (.32 + .68 * arc) * (.44 + .56 * root) * (1. + .26 * fibres);
 light *= 1. - .79 * cap * crown;
-light += float3(.046, .029, .034) * fringe * crown * (.43 + .83 * glow);
+float silk = (.49 + .73 * glow + .32 * cone) * (.9 + .17 * fibres);
+light += float3(.063, .044, .047) * fringe * crown * silk;
 float halo = (.31 + .69 * glancing) * (.31 + .69 * edge) * side;
 float warm = .135 + .912 * smoothstep(.1, 5., drop) * (1. - smoothstep(8., 16., drop));
 light += float3(1.08, .282, .241) * halo * warm * (.85 - .63 * fall);
 float density = smoothstep(.012, .235, C.r);
 float base = 1.10 - .435 * cap * crown - .36 * fall;
-float3 dye = C * float3(.916, 1.603, 1.339);
+float3 dye = C * float3(.916, 1.603, 1.339) * (1. + .055 * fibres);
 // The long rear curtain faces away from the key and has no fringe transmission.
 float rear = (1. - smoothstep(-7.5, -.8, LockPosition.y)) * smoothstep(8., 29., drop);
 base += (.695 - .136 * fall) * rear;
@@ -274,7 +282,31 @@ light += float3(.039, .017, .020) * rear;
 float temple = smoothstep(4.7, 9.8, -across) * (1. - fall);
 light += float3(.139, .068, .059) * temple * (.18 + .82 * edge);
 light += float3(.073, .038, .036) * temple * glow;
+float tips = smoothstep(53., 74., drop) * rear;
+light += float3(.086, .036, .028) * tips * edge * (.42 + .58 * glow);
 return dye * base + light * density;
+"""
+
+
+def short_hair_fill_code():
+    """Separate dark locks at their crests and retain the black roots in the short cut."""
+    return """
+float3 strand = Parameters.TangentToWorld[1];
+strand *= rsqrt(max(dot(strand, strand), .00001));
+float3 halfView = normalize(V + .49 * left + .39 * up);
+float along = dot(strand, halfView);
+float coverage = 1. - smoothstep(.08, .52, fwidth(along));
+float arc = along + .10 * dot(N, halfView);
+float crest = pow(saturate(1. - arc * arc), 67.) * coverage;
+float broad = pow(saturate(1. - along * along), 12.);
+float rim = 1. - saturate(dot(N, V));
+float side = smoothstep(-.28, .94, dot(N, left));
+float sheen = .20 * broad + .57 * crest;
+float key = smoothstep(-.46, .90, dot(N, halfView));
+float exposed = saturate(C.r * 27.);
+float edge = rim * rim * (.17 + .83 * side) * (.21 + .79 * coverage);
+float3 reflection = float3(.26, .268, .286) * (sheen * (.39 + .61 * key) + 2.16 * edge);
+return C * float3(1.08, 1.04, 1.01) * (.64 + .42 * key) + reflection * exposed;
 """
 
 
@@ -379,7 +411,25 @@ gloss *= 1. - .65 * contact;
 """
 
 
-def skin_fill_code(name):
+def lin_contact_code():
+    """LinContact holds the visible hemisphere of skin and hair, and the helix mask in blue."""
+    return """
+// Older meshes have no contact layer. A fixed alpha distinguishes this bake from their painted data.
+float validBake = 1. - step(.014, abs(ContactTag - .625));
+float3 shadow = (1. - saturate(SkinContact)) * validBake;
+float cavity = shadow.r;
+float overhang = shadow.g;
+float ear = shadow.b;
+float3 warmth = float3(.79, 1.06, 1.12);
+float3 occlusion = exp2(-warmth * (2.75 * cavity + 1.35 * overhang));
+float earLight = lerp(1., .61 + .64 * wrap + .12 * sky, ear);
+diffuse *= earLight * occlusion;
+gloss *= occlusion * (1. - .32 * ear);
+bounce *= occlusion;
+"""
+
+
+def skin_fill_code(name, contact_layer=None):
     """Keep small variations in the face atlas while softening the large light sources."""
     lin = name.startswith("Lin_")
     tint = "float3(2.40, 1.562, 1.337)" if lin else "float3(1.64, 1.259, 1.219)"
@@ -431,16 +481,18 @@ coverage *= smoothstep(.20, .52, min(footprint.x, footprint.y));
 float3 diffuse = lerp(skin, makeup, blush);
 float3 gloss = reflection * smoothstep(.075, .52, C.g);
 {facial_light_code(name)}
-return (diffuse + gloss) * (1.0 + relief * coverage * .105) + bounce;
+{lin_contact_code() if lin and contact_layer == "LinContact" else ""}return (diffuse + gloss) * (1.0 + relief * coverage * .105) + bounce;
 """
 
 
-def portrait_fill_code(name):
+def portrait_fill_code(name, contact_layer=None):
     """Directional fill on the two supplied portraits, before UE compensates exposure."""
     if name in EYE_SURFACES:
         return eye_fill_code(name.startswith("Lin_"))
     if name in BURGUNDY_SURFACES:
         return burgundy_fill_code()
+    if name == "M_Me2026_Hair":
+        return short_hair_fill_code()
     if name.endswith(HAIR_SUFFIXES):
         return hair_fill_code(name.endswith("_Hair"))
     if name in ("M_Me2026_Leather", "Lin_Shoe_Pearl"):
@@ -465,12 +517,12 @@ float3 sheen = float3(1.0, .98, .96) * ({.26 if cotton else .17} * fold + .46 * 
 return C * (tint * (.53 + .67 * wrap) + sheen);
 """
     if name in SKIN_SURFACES:
-        return skin_fill_code(name)
+        return skin_fill_code(name, contact_layer)
     return None
 
 
-def portrait_fill(u, material, name, strength):
-    code = portrait_fill_code(name)
+def portrait_fill(u, material, name, strength, contact_layer=None):
+    code = portrait_fill_code(name, contact_layer)
     if not code:
         return strength
     mel = u.MaterialEditingLibrary
@@ -482,22 +534,25 @@ float3 left = cross(up, V);
 """ + code)
     normal = mel.create_material_expression(material, u.MaterialExpressionPixelNormalWS, -570, 710)
     view = mel.create_material_expression(material, u.MaterialExpressionCameraVectorWS, -570, 880)
-    entries = (("C", strength), ("N", normal), ("V", view))
+    entries = (("C", strength, ""), ("N", normal, ""), ("V", view, ""))
     if name in ATLAS_INPUT:
         uv = mel.create_material_expression(material, u.MaterialExpressionTextureCoordinate, -570, 1030)
-        entries += ((ATLAS_INPUT[name], uv),)
+        entries += ((ATLAS_INPUT[name], uv, ""),)
     if name in BURGUNDY_SURFACES or name in LIN_SKIN:
         local = mel.create_material_expression(material, u.MaterialExpressionLocalPosition, -570, 1190)
         pin = "LockPosition" if name in BURGUNDY_SURFACES else "SkinPosition"
-        entries += ((pin, local),)
+        entries += ((pin, local, ""),)
+    if name in LIN_SKIN and contact_layer == "LinContact":
+        colors = mel.create_material_expression(material, u.MaterialExpressionVertexColor, -570, 1340)
+        entries += (("SkinContact", colors, ""), ("ContactTag", colors, "A"))
     inputs = []
-    for key, _ in entries:
+    for key, _, _ in entries:
         pin = u.CustomInput()
         pin.set_editor_property("input_name", key)
         inputs.append(pin)
     custom.set_editor_property("inputs", inputs)
-    for key, node in entries:
-        if not mel.connect_material_expressions(node, "", custom, key):
+    for key, node, output in entries:
+        if not mel.connect_material_expressions(node, output, custom, key):
             raise RuntimeError("角色补光输入未接入 " + name + " " + key)
     return custom
 
@@ -552,7 +607,7 @@ def portrait_color(u, material, name, spec, textures):
     inputs = mel.get_material_expression_input_names(bounce)
     if not mel.connect_material_expressions(node, output, strength, "A"):
         raise RuntimeError("人物补光缺少底色 " + name)
-    adjusted = portrait_fill(u, material, name, strength)
+    adjusted = portrait_fill(u, material, name, strength, spec.get("contact_layer"))
     if not mel.connect_material_expressions(adjusted, "", bounce, str(inputs[0])):
         raise RuntimeError("人物补光未接入 " + name)
     if not mel.connect_material_property(bounce, "", u.MaterialProperty.MP_EMISSIVE_COLOR):

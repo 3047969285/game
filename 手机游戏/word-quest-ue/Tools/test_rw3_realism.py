@@ -362,6 +362,64 @@ class RealismCoverage(TestCase):
                     self.assertEqual(links, [])
                     self.assertNotIn("HairUV", code)
 
+    def test_lins_contact_bake_uses_rgb_and_its_own_identification_channel(self):
+        for name in ("Lin_Face", "Lin_Skin", "Lin_Lips", "Lin_Garnet", "M_Me2026_Skin", "Other_Skin"):
+            with self.subTest(name=name):
+                u, color = MagicMock(), object()
+                mel = u.MaterialEditingLibrary
+                mel.create_material_expression.side_effect = lambda _, kind, x, y: (
+                    color if kind is u.MaterialExpressionVertexColor else MagicMock())
+                spec = {"base_texture": "face.png"}
+                if name in ("Lin_Face", "Lin_Skin", "Lin_Lips"):
+                    spec["contact_layer"] = "LinContact"
+                portrait_color(u, object(), name, spec, {"face.png": object()})
+                links = [(c.args[1], c.args[3]) for c in mel.connect_material_expressions.call_args_list
+                         if c.args[0] is color]
+                shader = portrait_fill_code(name, spec.get("contact_layer")) or ""
+                if name in ("Lin_Face", "Lin_Skin", "Lin_Lips"):
+                    self.assertEqual(links, [("", "SkinContact"), ("A", "ContactTag")])
+                    self.assertIn("abs(ContactTag - .625)", shader)
+                    self.assertIn("saturate(SkinContact)", shader)
+                else:
+                    self.assertEqual(links, [])
+                    self.assertNotIn("SkinContact", shader)
+                    self.assertNotIn("ContactTag", shader)
+
+    def test_lin_legacy_colour_layers_cannot_cast_shadows_on_the_face(self):
+        for name in ("Lin_Face", "Lin_Lips", "Lin_Skin"):
+            u = MagicMock()
+            mel = u.MaterialEditingLibrary
+            portrait_color(u, object(), name, {"base_color": [.6, .3, .2]}, {})
+            pins = {c.args[3] for c in mel.connect_material_expressions.call_args_list}
+            self.assertFalse(pins & {"ContactTag", "SkinContact"})
+            self.assertNotIn("SkinContact", portrait_fill_code(name))
+
+    def test_lin_contact_requires_the_same_layer_on_each_skin_slot(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            material = {"base_color": [.5, .3, .25], "roughness": .47, "metallic": 0.}
+            slots = ("Lin_Skin", "Lin_Lips", "Lin_Face")
+            for selected, layer in [(slots, "LinContact"), (slots[:2], "LinContact"), (slots, "OldBlush"),
+                                     (("M_Me2026_Skin",), "LinContact"), ((), None)]:
+                data = {key: dict(material) for key in slots}
+                for key in selected:
+                    data[key] = dict(material, contact_layer=layer)
+                (folder / "materials.json").write_text(json.dumps(data))
+                if not selected or (selected == slots and layer == "LinContact"):
+                    self.assertEqual(hero_spec(folder), data)
+                else:
+                    with self.assertRaisesRegex(ValueError, "LinContact"):
+                        hero_spec(folder)
+
+    def test_strand_reflections_are_filtered_and_limited_to_the_correct_groom(self):
+        for name in ("Lin_Garnet", "M_Me2026_Hair", "Other_Hair", "Other_Merlot", "Lin_Face"):
+            shader = portrait_fill_code(name)
+            if name in ("Lin_Garnet", "M_Me2026_Hair"):
+                self.assertIn("rsqrt(max(dot(strand, strand)", shader)
+                self.assertIn("fwidth(along)", shader)
+            self.assertEqual("HairUV.x" in shader, name == "Lin_Garnet")
+            self.assertEqual("float crest" in shader, name == "M_Me2026_Hair")
+
     def test_hair_and_skin_take_local_positions_only_from_lins_rig(self):
         locks = ("Lin_Burgundy", "Lin_Garnet", "Lin_Merlot")
         skin = ("Lin_Face", "Lin_Lips", "Lin_Skin")
@@ -449,7 +507,8 @@ class RealismCoverage(TestCase):
 
     def test_portrait_rejects_each_disconnected_fill_input_before_save(self):
         spec = dict(base_color=[.5, .3, .25], roughness=.47, metallic=0.)
-        for pin in ("C", "N", "V", "SkinUV", "SkinPosition"):
+        spec["contact_layer"] = "LinContact"
+        for pin in ("C", "N", "V", "SkinUV", "SkinPosition", "SkinContact", "ContactTag"):
             with self.subTest(pin=pin):
                 u = MagicMock()
                 mel = u.MaterialEditingLibrary
