@@ -10,7 +10,7 @@ using Silk.NET.Windowing;
 
 namespace AimForge.App.Rendering;
 
-public sealed class GlSceneRenderer : IDisposable
+public sealed partial class GlSceneRenderer : IDisposable
 {
     private readonly ILogger<GlSceneRenderer> _logger;
 
@@ -36,6 +36,7 @@ public sealed class GlSceneRenderer : IDisposable
         _gl.ClearColor(0.14f, 0.16f, 0.21f, 1f);
 
         CreateCrosshair();
+        LoadRifle();
         _overlay = new OverlayRenderer(_gl, uiLogger);
         _logger.LogInformation("OpenGL 渲染器初始化完成 (2D 投影场景)");
     }
@@ -66,6 +67,7 @@ public sealed class GlSceneRenderer : IDisposable
         _overlay!.Begin(width, height);
         ProjectedSceneRenderer.Draw(_overlay, scene, camera, settings, width, height);
         _overlay.End();
+        if (ShowRifle) DrawRifle((float)width / height);
     }
 
     public void RenderMenuBackdrop(IWindow window)
@@ -172,6 +174,9 @@ public sealed class GlSceneRenderer : IDisposable
         }
 
         _overlay?.Dispose();
+        _gl.DeleteVertexArray(_mesh);
+        _gl.DeleteBuffer(_poses);
+        _gl.DeleteProgram(_rifle);
         _gl.DeleteVertexArray(_crosshairVao);
         _gl.DeleteBuffer(_crosshairVbo);
         _gl.DeleteProgram(_crosshairProgram);

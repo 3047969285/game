@@ -8,6 +8,30 @@ internal sealed class RangeAudio : IDisposable
 {
     private readonly Dictionary<(WeaponKind, bool), GCHandle> _clips = new();
 
+    private readonly RecordedClip[] _shots = [new("Shot1"), new("Shot2"), new("Shot3"),
+        new("Shot1"), new("Shot2"), new("Shot3")];
+    private readonly RecordedClip _reload = new("Reload");
+    private int _next;
+    private bool _muted;
+
+    public void Toggle()
+    {
+        _muted = !_muted;
+        if (_muted) Stop();
+    }
+
+    public void Stop()
+    {
+        PlaySoundW(IntPtr.Zero, IntPtr.Zero, 0);
+        foreach (var clip in _shots) clip.Stop();
+        _reload.Stop();
+    }
+
+    public void Reload()
+    {
+        if (!_muted) _reload.Play();
+    }
+
     public RangeAudio()
     {
         foreach (var weapon in RecoilPatternLibrary.SupportedWeapons)
@@ -37,14 +61,22 @@ internal sealed class RangeAudio : IDisposable
 
     public void Play(WeaponKind weapon, bool hit)
     {
+        if (_muted) return;
         if (_clips.TryGetValue((weapon, hit), out var sample) ||
             _clips.TryGetValue((weapon, false), out sample))
             PlaySoundW(sample.AddrOfPinnedObject(), IntPtr.Zero, 0x0007);
+        else
+        {
+            _shots[_next].Play();
+            _next = (_next + 1) % _shots.Length;
+        }
     }
 
     public void Dispose()
     {
-        if (_clips.Count == 0) return;
+        Stop();
+        foreach (var clip in _shots) clip.Dispose();
+        _reload.Dispose();
         PlaySoundW(IntPtr.Zero, IntPtr.Zero, 0);
         foreach (var sample in _clips.Values) sample.Free();
         _clips.Clear();

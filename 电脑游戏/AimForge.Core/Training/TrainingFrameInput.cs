@@ -5,6 +5,7 @@ namespace AimForge.Core.Training;
 
 public readonly struct TrainingFrameInput
 {
+    public bool Crouched { get; init; }
     public required float DeltaSeconds { get; init; }
     public required float CameraYaw { get; init; }
     public required float CameraPitch { get; init; }

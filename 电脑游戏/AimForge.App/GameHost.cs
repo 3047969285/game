@@ -47,6 +47,7 @@ public sealed class GameHost : IDisposable
     private int _lastShots;
     private int _lastHits;
     private float _flash;
+    private bool _reloading;
     private bool _hit;
     private int _weaponIndex;
     private float _lastDelta;
@@ -161,17 +162,23 @@ public sealed class GameHost : IDisposable
             CameraPitch = _camera.Pitch,
             PrimaryFireDown = down && !_waitRelease,
             PrimaryFirePressed = pressed && !_waitRelease,
+            Crouched = _held.Contains(Key.ControlLeft) || _held.Contains(Key.ControlRight),
             Settings = _settings,
             SelectedWeapon = _weapons[_weaponIndex]
         };
         var result = _training.Tick(input);
         _scene = result.Scene;
-        var firing = _scene.SceneKind == SceneKind.SprayWall
-            ? _scene.Shots > _lastShots : input.PrimaryFirePressed;
+        var spray = _scene.SceneKind == SceneKind.SprayWall;
+        var period = spray ? RecoilPatternLibrary.Get(input.SelectedWeapon).SecondsPerShot : .25f;
+        _renderer.FirePhase = Math.Min(1, _renderer.FirePhase + _lastDelta / period);
+        var firing = spray ? _scene.Shots > 0 && _scene.Shots != _lastShots : input.PrimaryFirePressed;
+        if (!_reloading && _scene.ReloadProgress > 0) _audio.Reload();
+        _reloading = _scene.ReloadProgress > 0;
         if (firing)
         {
             _hit = result.Hud.Hits > _lastHits;
             _audio.Play(input.SelectedWeapon, _hit);
+            _renderer.FirePhase = 0;
             _flash = 0.065f;
         }
         _lastShots = _scene.Shots;
@@ -193,6 +200,9 @@ public sealed class GameHost : IDisposable
         _training.ResetActiveMode();
         _lastShots = _lastHits = 0;
         _flash = 0;
+        _audio.Stop();
+        _reloading = false;
+        _renderer.FirePhase = 1;
         _scene = new TrainingSceneState();
         _queuedClick = false;
         _mouseInitialized = false;
@@ -201,6 +211,7 @@ public sealed class GameHost : IDisposable
 
     private void ReturnToMenu()
     {
+        _audio.Stop();
         _ui!.Screen = AppScreen.MainMenu;
         UpdateCursorMode();
         _training.FlushStatsAsync().GetAwaiter().GetResult();
@@ -257,6 +268,8 @@ public sealed class GameHost : IDisposable
             Restart();
         }
         else if (key == Key.R) Restart();
+        else if (key == Key.M) _audio.Toggle();
+        else if (key == Key.V) _renderer.ShowRifle = !_renderer.ShowRifle;
     }
 
     private (float X, float Y) GetMousePosition()

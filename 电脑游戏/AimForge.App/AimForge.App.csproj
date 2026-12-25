@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Assets/*.bin;Assets/*.wav" />
     <None Include="../AimForge.Core/Combat/Data/LICENSE.txt" Link="AkiVer-LICENSE.txt"
           CopyToOutputDirectory="PreserveNewest" />
     <None Update="appsettings.json">

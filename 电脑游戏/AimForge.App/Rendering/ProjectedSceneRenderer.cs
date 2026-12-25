@@ -133,12 +133,23 @@ public static class ProjectedSceneRenderer
                 (depth * MathF.Tan(hFov * MathF.PI / 360));
             DrawRing(overlay, new(cx, cy), radius);
         }
+        DrawGuideTicks(overlay, scene, yaw, pitch, hFov, aspect, screenW, screenH);
         foreach (var mark in scene.BulletMarks)
         {
             if (!TryProject(yaw, pitch, hFov, aspect, screenW, screenH, mark.Position,
                 out var x, out var y, out _)) continue;
             overlay.DrawRect(x - 4, y - 4, 8, 8, Floor);
             overlay.DrawRect(x - 2, y - 2, 4, 4, GroupColor(mark.Shot));
+        }
+    }
+
+    private static void DrawGuideTicks(OverlayRenderer overlay, TrainingSceneState scene,
+        float yaw, float pitch, float fov, float aspect, int width, int height)
+    {
+        foreach (var point in scene.GuideTicks)
+        {
+            if (TryProject(yaw, pitch, fov, aspect, width, height, point, out var x, out var y, out _))
+                overlay.DrawRect(x - 7, y - 1, 14, 2, UiVector4.Accent);
         }
     }
 

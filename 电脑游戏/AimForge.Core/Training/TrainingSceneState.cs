@@ -7,6 +7,7 @@ public sealed class TrainingSceneState
     public Vector3 SprayOrigin { get; set; } = Vector3.UnitZ;
     public Vector2 TraceOffset { get; set; }
     public float ReloadProgress { get; set; }
+    public List<Vector3> GuideTicks { get; } = new(30);
     public int Shots { get; set; }
     public SceneKind SceneKind { get; set; } = SceneKind.TrainingRoom;
     public List<TargetSnapshot> Targets { get; } = new(4);
@@ -22,6 +23,7 @@ public sealed class TrainingSceneState
     public void ResetSprayWall()
     {
         SceneKind = SceneKind.SprayWall;
+        GuideTicks.Clear();
         ReloadProgress = 0;
         TraceOffset = default;
         Shots = 0;

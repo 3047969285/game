@@ -131,7 +131,7 @@ public sealed class GameUi : IDisposable
         DrawProfileButton(_valorantButton, "2   无畏契约", !cs);
         for (var i = 0; i < 5; i++)
         {
-            var label = i == 2 && !cs ? "F3   射速节奏   /   不模拟随机弹道" : Modes[i];
+            var label = i == 2 && !cs ? "F3   垂直压枪   /   腰射参考" : Modes[i];
             DrawModeRow(_modeButtons[i], label, SelectedMode == (TrainingModeKind)i, x, _modeButtons[i].Y);
         }
         DrawSlider(_dpiSlider, "DPI", settings.MouseDpi.ToString(), settings.MouseDpi, 400, 3200, x, _dpiSlider.Y);
@@ -218,7 +218,7 @@ public sealed class GameUi : IDisposable
             _counts = (hud.Hits, hud.Misses);
             _score = $"命中  {hud.Hits}/{hud.Hits + hud.Misses}  准确率 {hud.AccuracyPercent:0}%";
         }
-        var line = rhythm ? "仅射速与弹量 · 不计命中" : _score;
+        var line = rhythm ? "垂直参考 · Ctrl 蹲姿 · 不计命中" : _score;
         _fonts.DrawText(_overlay, line, x, y, Vector4.White);
         y += 26;
         if (hud.LastMetricMs > 0f)
@@ -236,6 +236,7 @@ public sealed class GameUi : IDisposable
         _overlay.DrawRect(0, screenH - barH, screenW, barH, Vector4.Panel);
         _overlay.DrawRect(0, screenH - barH, screenW, 2, Vector4.Accent);
         var help = SelectedMode == TrainingModeKind.Recoil ? "按住左键  /  R 再练  /  Tab 切枪  /  Esc 菜单" : "左键射击  /  R 重置  /  Esc 菜单";
+        if (screenW >= 1100) help += "  /  M 静音  /  V 持枪";
         _fonts.DrawText(_overlay, help, pad, screenH - barH + 7, Vector4.Dim);
         _fonts.DrawText(_overlay, SelectedMode == TrainingModeKind.Recoil ? WeaponLabel(weapon) : settings.Profile.DisplayName, screenW - 300, screenH - barH + 10, Vector4.Dim);
     }

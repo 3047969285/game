@@ -13,6 +13,8 @@ public sealed class RecoilTrainingMode : TrainingModeBase
     private double _reload;
     private double _nextRound;
     private int _magazine;
+    private float _originPitch, _returnPitch;
+    private double _releasedAt;
     private bool _held;
     private double _sum;
     private bool _finished;
@@ -26,6 +28,7 @@ public sealed class RecoilTrainingMode : TrainingModeBase
         Hits = Misses = _shot = 0;
         _sum = _elapsed = _reload = _nextRound = 0;
         _magazine = 0;
+        _returnPitch = 0;
         _horizontal = _vertical = 0;
         _held = false;
         _pattern = null;
@@ -44,9 +47,9 @@ public sealed class RecoilTrainingMode : TrainingModeBase
             Reset();
             _pattern = pattern;
             if (!pattern.HasTrace) StatusLine = "按住连射 · 松开停火";
-            DetailLine = pattern.HasTrace ? "CS:GO 64 tick 模型 · 单次连射" : "仅节奏 · 无实测弹道";
+            DetailLine = pattern.HasTrace ? "CS:GO 64 tick 模型 · 单次连射" : "垂直参考 · Ctrl 蹲姿";
         }
-        if (!pattern.HasTrace) return Rhythm(input, pattern);
+        if (!pattern.HasTrace) return UpdateGuide(input, pattern);
         if (_finished) return CreateResult();
 
         var aim = new Vector2(input.CameraYaw, input.CameraPitch);
@@ -85,39 +88,94 @@ public sealed class RecoilTrainingMode : TrainingModeBase
         return CreateResult();
     }
 
-    private TrainingFrameResult Rhythm(in TrainingFrameInput input, RecoilPattern pattern)
+    private TrainingFrameResult UpdateGuide(in TrainingFrameInput input, RecoilPattern pattern)
     {
         var dt = Math.Max(0, input.DeltaSeconds);
+        var curve = ValorantCurve.For(pattern.Weapon);
         _elapsed += dt;
         if (_reload > 0)
         {
             _reload = Math.Max(0, _reload - dt);
             Scene.ReloadProgress = (float)(1 - _reload / 2.5);
+            ReturnGuide(curve);
             if (_reload > 1e-7) return CreateResult();
             _reload = 0;
             _magazine = Scene.Shots = 0;
             Scene.ReloadProgress = 0;
             StatusLine = "已装填";
+            _shot = 0;
             _held = false;
         }
         if (!input.PrimaryFireDown && !input.PrimaryFirePressed)
         {
+            if (_held)
+            {
+                _releasedAt = _elapsed;
+                _returnPitch = Scene.TraceOffset.Y;
+                StatusLine = $"{_shot} 发 · 垂直均偏 {_sum / Math.Max(1, _shot):0.00}°";
+            }
             _held = false;
+            ReturnGuide(curve);
             return CreateResult();
         }
-        if (!_held) _nextRound = Math.Max(_elapsed, _nextRound);
+        var aim = new Vector2(input.CameraYaw, input.CameraPitch);
+        if (!_held)
+        {
+            _nextRound = Math.Max(_elapsed, _nextRound);
+            _previous = aim;
+            _shot = 0;
+            _sum = 0;
+        }
         _held = true;
         while (_nextRound <= _elapsed + 1e-7)
         {
-            _nextRound += pattern.SecondsPerShot;
+            var t = dt <= 0 ? 1f : (float)Math.Clamp(1 - (_elapsed - _nextRound) / dt, 0, 1);
+            RecordGuide(Vector2.Lerp(_previous, aim, t), curve.Sample(_shot, input.Crouched));
             Scene.Shots = ++_magazine;
-            StatusLine = $"{_magazine} / {pattern.Capacity} 发";
-            if (_magazine < pattern.Capacity) continue;
-            _reload = Math.Max(double.Epsilon, 2.5 - (_elapsed - (_nextRound - pattern.SecondsPerShot)));
-            StatusLine = "换弹 2.5 秒";
-            break;
+            _nextRound += pattern.SecondsPerShot;
+            var stage = _shot <= curve.ProtectedShots ? "换向保护" : "可换向";
+            StatusLine = $"{_magazine}/{pattern.Capacity} · {(input.Crouched ? "蹲姿" : "站姿")} · {stage}";
+            if (_magazine == pattern.Capacity) return BeginReload(pattern, curve, input.Crouched);
+        }
+        _previous = aim;
+        if (_shot > 0)
+        {
+            var index = _shot - (float)((_nextRound - _elapsed) / pattern.SecondsPerShot);
+            Scene.TraceOffset = new(0, curve.Sample(index, input.Crouched).Pitch);
         }
         return CreateResult();
+    }
+
+    private void ReturnGuide(ValorantCurve curve)
+    {
+        var fade = Math.Clamp(1 - (_elapsed - _releasedAt) / curve.Recovery, 0, 1);
+        Scene.TraceOffset = new(0, (float)fade * _returnPitch);
+    }
+
+    private TrainingFrameResult BeginReload(RecoilPattern pattern, ValorantCurve curve, bool crouched)
+    {
+        _reload = Math.Max(double.Epsilon, 2.5 - (_elapsed - (_nextRound - pattern.SecondsPerShot)));
+        _returnPitch = curve.Sample(_shot - 1, crouched).Pitch;
+        _releasedAt = _nextRound - pattern.SecondsPerShot;
+        ReturnGuide(curve);
+        StatusLine = $"换弹 2.5 秒 · 均偏 {_sum / _shot:0.00}°";
+        return CreateResult();
+    }
+
+    private void RecordGuide(Vector2 aim, SprayGuide guide)
+    {
+        if (_shot == 0)
+        {
+            Scene.GuideTicks.Clear();
+            Scene.SprayOrigin = AimMath.ForwardFromAngles(aim.X, aim.Y);
+            _originPitch = aim.Y;
+        }
+        _shot++;
+        float error = aim.Y + guide.Pitch - _originPitch;
+        _sum += Math.Abs(error);
+        var ray = AimMath.ForwardFromAngles(aim.X, aim.Y + guide.Pitch);
+        if (OnWall(ray)) Scene.GuideTicks.Add(EyePosition + ray * (WallZ / ray.Z));
+        DetailLine = $"偏 {error:+0.00;-0.00;0}°  横 {guide.YawMagnitude:0.00}°  散 {guide.Spread:0.00}°";
     }
 
     // CS:GO reference is exported on the first 64 Hz tick at or after each deadline.
