@@ -131,7 +131,7 @@ public sealed class GameUi : IDisposable
         DrawProfileButton(_valorantButton, "2   无畏契约", !cs);
         for (var i = 0; i < 5; i++)
         {
-            var label = i == 2 && !cs ? "F3   垂直压枪   /   腰射参考" : Modes[i];
+            var label = i == 2 && !cs ? "F3   压枪   /   PC 随机换向参考" : Modes[i];
             DrawModeRow(_modeButtons[i], label, SelectedMode == (TrainingModeKind)i, x, _modeButtons[i].Y);
         }
         DrawSlider(_dpiSlider, "DPI", settings.MouseDpi.ToString(), settings.MouseDpi, 400, 3200, x, _dpiSlider.Y);
@@ -148,6 +148,8 @@ public sealed class GameUi : IDisposable
     private static readonly string[] Modes =
         ["F1   甩枪   /   Flick", "F2   跟枪   /   Tracking", "F3   压枪   /   64 tick 参考模型",
          "F4   预瞄   /   Pre-aim", "F5   反应   /   Reaction"];
+
+    public bool HorizontalGuide { get; set; }
 
     public void DrawFeedback(TrainingSceneState scene, float flash, int w, int h, WeaponKind weapon, bool hit)
     {
@@ -206,7 +208,7 @@ public sealed class GameUi : IDisposable
             (_avg, _frame) = (fps.AverageFps, fps.FrameMs);
             _timing = $"{_avg:0} FPS    峰值帧时 {_frame:0.0} ms";
         }
-        _fonts.DrawText(_overlay, _timing, x, y, Vector4.Green);
+        _fonts.DrawText(_overlay, _avg > 0 ? _timing : "帧时间采样中", x, y, Vector4.Green);
         y += 30;
         _fonts.DrawText(_overlay, hud.ModeName, x, y, Vector4.White);
         y += 26;
@@ -218,7 +220,8 @@ public sealed class GameUi : IDisposable
             _counts = (hud.Hits, hud.Misses);
             _score = $"命中  {hud.Hits}/{hud.Hits + hud.Misses}  准确率 {hud.AccuracyPercent:0}%";
         }
-        var line = rhythm ? "垂直参考 · Ctrl 蹲姿 · 不计命中" : _score;
+        var hint = HorizontalGuide ? "随机换向近似 · H 仅垂直" : "仅垂直 · H 随机换向";
+        var line = rhythm ? hint : _score;
         _fonts.DrawText(_overlay, line, x, y, Vector4.White);
         y += 26;
         if (hud.LastMetricMs > 0f)
@@ -235,8 +238,12 @@ public sealed class GameUi : IDisposable
         const float barH = 36f;
         _overlay.DrawRect(0, screenH - barH, screenW, barH, Vector4.Panel);
         _overlay.DrawRect(0, screenH - barH, screenW, 2, Vector4.Accent);
-        var help = SelectedMode == TrainingModeKind.Recoil ? "按住左键  /  R 再练  /  Tab 切枪  /  Esc 菜单" : "左键射击  /  R 重置  /  Esc 菜单";
-        if (screenW >= 1100) help += "  /  M 静音  /  V 持枪";
+        const string sprayHelp = "左键  /  E 换弹  /  R 重练  /  Tab 切枪  /  Esc 菜单";
+        const string normalHelp = "左键射击  /  R 重置  /  Esc 菜单";
+        const string extras = "  /  M 静音  /  V 持枪";
+        var help = SelectedMode == TrainingModeKind.Recoil
+            ? (screenW >= 1100 ? sprayHelp + extras : sprayHelp)
+            : (screenW >= 1100 ? normalHelp + extras : normalHelp);
         _fonts.DrawText(_overlay, help, pad, screenH - barH + 7, Vector4.Dim);
         _fonts.DrawText(_overlay, SelectedMode == TrainingModeKind.Recoil ? WeaponLabel(weapon) : settings.Profile.DisplayName, screenW - 300, screenH - barH + 10, Vector4.Dim);
     }

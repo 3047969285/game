@@ -4,7 +4,7 @@ namespace AimForge.Core.Performance;
 
 public sealed class FpsTracker
 {
-    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private readonly Stopwatch _clock = new();
     private double _lastTimestamp;
     private int _frameCount;
     private double _accumulatedSeconds;
@@ -17,6 +17,11 @@ public sealed class FpsTracker
 
     public void Tick()
     {
+        if (!_clock.IsRunning)
+        {
+            _clock.Start();
+            return;
+        }
         var now = _clock.Elapsed.TotalSeconds;
         var delta = now - _lastTimestamp;
         _lastTimestamp = now;

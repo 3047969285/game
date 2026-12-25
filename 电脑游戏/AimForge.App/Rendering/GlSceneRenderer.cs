@@ -67,7 +67,7 @@ public sealed partial class GlSceneRenderer : IDisposable
         _overlay!.Begin(width, height);
         ProjectedSceneRenderer.Draw(_overlay, scene, camera, settings, width, height);
         _overlay.End();
-        if (ShowRifle) DrawRifle((float)width / height);
+        if (ShowRifle) DrawRifle((float)width / height, scene.ReloadProgress);
     }
 
     public void RenderMenuBackdrop(IWindow window)
@@ -176,6 +176,7 @@ public sealed partial class GlSceneRenderer : IDisposable
         _overlay?.Dispose();
         _gl.DeleteVertexArray(_mesh);
         _gl.DeleteBuffer(_poses);
+        if (_reloadBuffer != 0) _gl.DeleteBuffer(_reloadBuffer);
         _gl.DeleteProgram(_rifle);
         _gl.DeleteVertexArray(_crosshairVao);
         _gl.DeleteBuffer(_crosshairVbo);

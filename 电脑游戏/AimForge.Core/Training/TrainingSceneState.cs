@@ -6,6 +6,7 @@ public sealed class TrainingSceneState
 {
     public Vector3 SprayOrigin { get; set; } = Vector3.UnitZ;
     public Vector2 TraceOffset { get; set; }
+    public bool HorizontalGuide { get; set; }
     public float ReloadProgress { get; set; }
     public List<Vector3> GuideTicks { get; } = new(30);
     public int Shots { get; set; }

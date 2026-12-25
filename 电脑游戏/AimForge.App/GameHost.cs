@@ -47,7 +47,8 @@ public sealed class GameHost : IDisposable
     private int _lastShots;
     private int _lastHits;
     private float _flash;
-    private bool _reloading;
+    private bool _reloading, _reloadQueued;
+    private bool _horizontalGuide = true;
     private bool _hit;
     private int _weaponIndex;
     private float _lastDelta;
@@ -72,11 +73,14 @@ public sealed class GameHost : IDisposable
     {
         var options = WindowOptions.Default with
         {
+            API = OperatingSystem.IsMacOS()
+                ? new GraphicsAPI(ContextAPI.OpenGL, ContextProfile.Core, ContextFlags.ForwardCompatible, new APIVersion(4, 1))
+                : WindowOptions.Default.API,
             Title = "AimForge — CS:GO / 无畏契约练枪",
             Size = new Vector2D<int>(_options.WindowWidth, _options.WindowHeight),
             VSync = _options.VSync,
-            FramesPerSecond = 0,
-            UpdatesPerSecond = 0,
+            FramesPerSecond = OperatingSystem.IsMacOS() ? 240 : 0,
+            UpdatesPerSecond = OperatingSystem.IsMacOS() ? 480 : 0,
             PreferredDepthBufferBits = 24,
             ShouldSwapAutomatically = true,
             IsVisible = true,
@@ -137,7 +141,7 @@ public sealed class GameHost : IDisposable
 
     private void OnUpdate(double deltaSeconds)
     {
-        if (!_focused || _ui is null || !_keysReady) return;
+        if (Storage.SmokeTest || !_focused || _ui is null || !_keysReady) return;
         _lastDelta = (float)deltaSeconds;
         _flash = Math.Max(0, _flash - _lastDelta);
         var down = _mouse?.IsButtonPressed(MouseButton.Left) ?? false;
@@ -162,16 +166,20 @@ public sealed class GameHost : IDisposable
             CameraPitch = _camera.Pitch,
             PrimaryFireDown = down && !_waitRelease,
             PrimaryFirePressed = pressed && !_waitRelease,
+            ReloadPressed = _reloadQueued,
+            HorizontalGuide = _horizontalGuide,
             Crouched = _held.Contains(Key.ControlLeft) || _held.Contains(Key.ControlRight),
             Settings = _settings,
             SelectedWeapon = _weapons[_weaponIndex]
         };
+        _reloadQueued = false;
         var result = _training.Tick(input);
         _scene = result.Scene;
         var spray = _scene.SceneKind == SceneKind.SprayWall;
         var period = spray ? RecoilPatternLibrary.Get(input.SelectedWeapon).SecondsPerShot : .25f;
         _renderer.FirePhase = Math.Min(1, _renderer.FirePhase + _lastDelta / period);
-        var firing = spray ? _scene.Shots > 0 && _scene.Shots != _lastShots : input.PrimaryFirePressed;
+        var refilled = _reloading && _scene.ReloadProgress == 0;
+        var firing = spray ? _scene.Shots > 0 && (_scene.Shots != _lastShots || refilled) : input.PrimaryFirePressed;
         if (!_reloading && _scene.ReloadProgress > 0) _audio.Reload();
         _reloading = _scene.ReloadProgress > 0;
         if (firing)
@@ -201,7 +209,9 @@ public sealed class GameHost : IDisposable
         _lastShots = _lastHits = 0;
         _flash = 0;
         _audio.Stop();
-        _reloading = false;
+        _audio.Select(_weapons[_weaponIndex]);
+        _renderer.SelectRifle(_weapons[_weaponIndex]);
+        _reloadQueued = _reloading = false;
         _renderer.FirePhase = 1;
         _scene = new TrainingSceneState();
         _queuedClick = false;
@@ -267,6 +277,13 @@ public sealed class GameHost : IDisposable
             _weaponIndex ^= 1;
             Restart();
         }
+        else if (key == Key.H && _ui.SelectedMode == TrainingModeKind.Recoil &&
+                 _settings.Profile.Kind == GameProfileKind.Valorant)
+        {
+            _horizontalGuide = !_horizontalGuide;
+            Restart();
+        }
+        else if (key == Key.E && _ui.SelectedMode == TrainingModeKind.Recoil) _reloadQueued = true;
         else if (key == Key.R) Restart();
         else if (key == Key.M) _audio.Toggle();
         else if (key == Key.V) _renderer.ShowRifle = !_renderer.ShowRifle;
@@ -301,7 +318,7 @@ public sealed class GameHost : IDisposable
         }
 
         _mouse.Cursor.CursorMode = _ui.Screen == AppScreen.Training
-            ? CursorMode.Raw
+            ? (_mouse.Cursor.IsSupported(CursorMode.Raw) ? CursorMode.Raw : CursorMode.Disabled)
             : CursorMode.Normal;
     }
 
@@ -316,6 +333,7 @@ public sealed class GameHost : IDisposable
                 return;
             }
 
+            if (Storage.SmokeTest) _probe!.Begin();
             _fps.Tick();
             var training = _ui.Screen == AppScreen.Training;
             if (training)
@@ -330,6 +348,11 @@ public sealed class GameHost : IDisposable
             }
 
             _renderer.RenderUi(_window!, _paintHud);
+            if (Storage.SmokeTest)
+            {
+                SmokeFrame();
+                if (_sampleTime >= .5) _probe!.End();
+            }
         }
         catch (Exception ex)
         {
@@ -338,6 +361,72 @@ public sealed class GameHost : IDisposable
             _loadError = ex.Message;
             _window?.Close();
         }
+    }
+
+    private readonly FrameProbe? _probe = Storage.SmokeTest ? new() : null;
+    private int _smokeFrame;
+    private readonly System.Diagnostics.Stopwatch _sampleClock = new();
+    private double _sampleTime;
+
+    private unsafe void SmokeFrame()
+    {
+        _smokeFrame++;
+        if (_smokeFrame == 2 || _smokeFrame == 9 || _smokeFrame == 90)
+        {
+            var size = _window!.FramebufferSize;
+            var bytes = new byte[size.X * size.Y * 4];
+            fixed (byte* pixels = bytes)
+                _renderer.Gl.ReadPixels(0, 0, (uint)size.X, (uint)size.Y, Silk.NET.OpenGL.PixelFormat.Rgba,
+                    Silk.NET.OpenGL.PixelType.UnsignedByte, pixels);
+            var file = Path.Combine(Storage.Root, $"{_smokeFrame}-{size.X}x{size.Y}.rgba");
+            File.WriteAllBytes(file, bytes);
+            Console.WriteLine(file);
+        }
+        if (_smokeFrame == 2)
+        {
+            _settings.ApplyProfileDefaults(GameProfile.Valorant);
+            _ui!.SelectedMode = TrainingModeKind.Recoil;
+            StartTraining();
+        }
+        if (_smokeFrame is 3 or 5 or 7 or 9)
+        {
+            _weaponIndex = (_smokeFrame - 3) / 2;
+            Restart();
+            _scene = _training.Tick(new TrainingFrameInput
+            {
+                CameraYaw = 90, CameraPitch = 0, PrimaryFireDown = true, PrimaryFirePressed = true,
+                DeltaSeconds = 0, Settings = _settings, SelectedWeapon = _weapons[_weaponIndex],
+                HorizontalGuide = true
+            }).Scene;
+            _renderer.FirePhase = .5f;
+        }
+        if (_smokeFrame == 12) _sampleClock.Start();
+        if (_smokeFrame > 12) SampleRange();
+    }
+
+    private void SampleRange()
+    {
+        var time = _sampleClock.Elapsed.TotalSeconds;
+        var shots = _scene.Shots;
+        _scene = _training.Tick(new TrainingFrameInput
+        {
+            CameraYaw = 90, CameraPitch = 0, PrimaryFireDown = true, PrimaryFirePressed = false,
+            DeltaSeconds = (float)(time - _sampleTime), Settings = _settings,
+            SelectedWeapon = _weapons[_weaponIndex], HorizontalGuide = true
+        }).Scene;
+        if (_scene.Shots != shots)
+        {
+            _audio.Play(_weapons[_weaponIndex], false);
+            _renderer.FirePhase = 0;
+        }
+        else _renderer.FirePhase = Math.Min(1, _renderer.FirePhase + (float)(time - _sampleTime) * 11);
+        _sampleTime = time;
+        if (time < 7.6) return;
+        _probe!.Report();
+        if (_scene.Shots < 20 || _scene.GuideTicks.Count == 0)
+            throw new InvalidOperationException("连射自检未通过");
+        Console.WriteLine($"Smoke: {_smokeFrame - 12} frames / {time:F3}s, {_scene.Shots} rounds");
+        _window!.Close();
     }
 
     private void PaintHud()
@@ -349,6 +438,7 @@ public sealed class GameHost : IDisposable
             _ui.RenderMainMenu(_settings, w, h);
             return;
         }
+        _ui.HorizontalGuide = _horizontalGuide;
         _ui.DrawFeedback(_scene, _flash, w, h, _weapons[_weaponIndex], _hit);
         _ui.RenderTrainingHud(_training.Hud, _fps, _options.TargetFpsMinimum,
             _settings, _weapons[_weaponIndex], w, h);

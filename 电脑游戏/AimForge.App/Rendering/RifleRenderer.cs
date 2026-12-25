@@ -1,3 +1,4 @@
+using AimForge.Core.Combat;
 using Silk.NET.OpenGL;
 
 namespace AimForge.App.Rendering;
@@ -6,7 +7,9 @@ public sealed partial class GlSceneRenderer
 {
     private const int Vertices = 1476;
     private const int Stride = 7 * sizeof(float);
-    private uint _rifle, _mesh, _poses;
+    private uint _rifle, _mesh, _poses, _reloadBuffer;
+    private int _reloadFrames;
+    private WeaponKind? _weapon;
     private int _aspect, _blend;
     public bool ShowRifle { get; set; } = true;
     public float FirePhase { get; set; } = 1;
@@ -30,11 +33,41 @@ public sealed partial class GlSceneRenderer
         gl.BindVertexArray(0);
     }
 
-    private unsafe void DrawRifle(float aspect)
+    public unsafe void SelectRifle(WeaponKind weapon)
+    {
+        if (_weapon == weapon) return;
+        _weapon = weapon;
+        _reloadFrames = 0;
+        var path = Path.Combine(Storage.Root, "motion", $"{weapon}.reload.bin");
+        if (!File.Exists(path)) return;
+        try
+        {
+            using var stream = File.OpenRead(path);
+            const int frameSize = Vertices * Stride;
+            if (stream.Length % frameSize != 0 || stream.Length / frameSize is < 2 or > 120) return;
+            var data = new byte[stream.Length];
+            stream.ReadExactly(data);
+            foreach (float value in System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(data))
+                if (!float.IsFinite(value) || Math.Abs(value) > 100) return;
+            if (_reloadBuffer == 0) _reloadBuffer = Gl.GenBuffer();
+            Gl.BindBuffer(BufferTargetARB.ArrayBuffer, _reloadBuffer);
+            fixed (byte* ptr = data)
+                Gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)data.Length, ptr, BufferUsageARB.StaticDraw);
+            _reloadFrames = data.Length / frameSize;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Diagnostics.AppLog.Error("换弹动作读取失败", error);
+        }
+    }
+
+    private unsafe void DrawRifle(float aspect, float reload)
     {
         var gl = Gl;
-        var frame = FirePhase * 6;
-        var left = Math.Min(5, (int)frame);
+        var loading = reload > 0 && _reloadFrames > 1;
+        var last = loading ? _reloadFrames - 1 : 6;
+        var frame = (loading ? reload : FirePhase) * last;
+        var left = Math.Min(last - 1, (int)frame);
         var offset = left * Vertices * Stride;
         gl.Clear(ClearBufferMask.DepthBufferBit);
         gl.Enable(EnableCap.DepthTest);
@@ -43,7 +76,7 @@ public sealed partial class GlSceneRenderer
         gl.Uniform1(_aspect, aspect);
         gl.Uniform1(_blend, frame - left);
         gl.BindVertexArray(_mesh);
-        gl.BindBuffer(BufferTargetARB.ArrayBuffer, _poses);
+        gl.BindBuffer(BufferTargetARB.ArrayBuffer, loading ? _reloadBuffer : _poses);
         Attribute(0, offset);
         Attribute(1, offset + 12);
         Attribute(2, offset + 24, 1);

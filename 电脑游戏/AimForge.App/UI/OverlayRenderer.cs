@@ -28,11 +28,10 @@ public sealed unsafe class OverlayRenderer : IDisposable
     private readonly float[] _batch = new float[256 * 6 * 6];
     private int _used;
     private int _texColorLoc;
-    private int _texSamplerLoc;
+    private int _texRectLoc;
     private uint _colorVao;
     private uint _colorVbo;
     private uint _texVao;
-    private uint _texVbo;
     private int _screenW = 1;
     private int _screenH = 1;
 
@@ -106,23 +105,13 @@ public sealed unsafe class OverlayRenderer : IDisposable
         var x1 = ToNdcX(x + w);
         var y1 = ToNdcY(y + h);
 
-        Span<float> verts =
-        [
-            x0, y0, 0f, 0f,
-            x1, y0, 1f, 0f,
-            x1, y1, 1f, 1f,
-            x0, y0, 0f, 0f,
-            x1, y1, 1f, 1f,
-            x0, y1, 0f, 1f
-        ];
-
         FlushColors();
         _gl.UseProgram(_texProgram);
         _gl.Uniform4(_texColorLoc, color.X, color.Y, color.Z, color.W);
-        _gl.ActiveTexture(TextureUnit.Texture0);
+        _gl.Uniform4(_texRectLoc, x0, y0, x1, y1);
         _gl.BindTexture(TextureTarget.Texture2D, textureId);
-        _gl.Uniform1(_texSamplerLoc, 0);
-        DrawTexVerts(verts);
+        _gl.BindVertexArray(_texVao);
+        _gl.DrawArrays(PrimitiveType.TriangleStrip, 0, 4);
     }
 
     private void WriteRectNdc(Span<float> verts, float x, float y, float w, float h)
@@ -165,30 +154,8 @@ public sealed unsafe class OverlayRenderer : IDisposable
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _colorVbo);
         fixed (float* ptr = _batch)
             _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(_used * sizeof(float)), ptr, BufferUsageARB.StreamDraw);
-        const uint stride = 6 * sizeof(float);
-        _gl.EnableVertexAttribArray(0);
-        _gl.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, stride, (void*)0);
-        _gl.EnableVertexAttribArray(1);
-        _gl.VertexAttribPointer(1, 4, VertexAttribPointerType.Float, false, stride, (void*)(2 * sizeof(float)));
         _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)(_used / 6));
         _used = 0;
-    }
-
-    private void DrawTexVerts(ReadOnlySpan<float> verts)
-    {
-        _gl.BindVertexArray(_texVao);
-        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _texVbo);
-        fixed (float* ptr = verts)
-        {
-            _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(verts.Length * sizeof(float)), ptr, BufferUsageARB.StreamDraw);
-        }
-
-        const uint stride = 4 * sizeof(float);
-        _gl.EnableVertexAttribArray(0);
-        _gl.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, stride, (void*)0);
-        _gl.EnableVertexAttribArray(1);
-        _gl.VertexAttribPointer(1, 2, VertexAttribPointerType.Float, false, stride, (void*)(2 * sizeof(float)));
-        _gl.DrawArrays(PrimitiveType.Triangles, 0, 6);
     }
 
     private void CreateResources()
@@ -214,15 +181,14 @@ public sealed unsafe class OverlayRenderer : IDisposable
         _texProgram = Compile(
             """
             #version 330 core
-            layout(location = 0) in vec2 aPos;
-            layout(location = 1) in vec2 aUv;
+            uniform vec4 rect;
             uniform vec4 uColor;
             out vec2 vUv;
             out vec4 vColor;
             void main() {
-                vUv = aUv;
+                vUv = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
                 vColor = uColor;
-                gl_Position = vec4(aPos, 0.0, 1.0);
+                gl_Position = vec4(mix(rect.xy, rect.zw, vUv), 0.0, 1.0);
             }
             """,
             """
@@ -238,14 +204,30 @@ public sealed unsafe class OverlayRenderer : IDisposable
             """);
 
         _texColorLoc = _gl.GetUniformLocation(_texProgram, "uColor");
-        _texSamplerLoc = _gl.GetUniformLocation(_texProgram, "uTex");
+        _texRectLoc = _gl.GetUniformLocation(_texProgram, "rect");
+        _gl.ActiveTexture(TextureUnit.Texture0);
+        _gl.UseProgram(_texProgram);
+        _gl.Uniform1(_gl.GetUniformLocation(_texProgram, "uTex"), 0);
+        _gl.UseProgram(0);
 
         _colorVao = _gl.GenVertexArray();
         _colorVbo = _gl.GenBuffer();
         _texVao = _gl.GenVertexArray();
-        _texVbo = _gl.GenBuffer();
+        ConfigureColorBuffer();
 
         _logger?.LogInformation("UI overlay ready (NDC mode)");
+    }
+
+    private void ConfigureColorBuffer()
+    {
+        _gl.BindVertexArray(_colorVao);
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _colorVbo);
+        const uint stride = 6 * sizeof(float);
+        _gl.EnableVertexAttribArray(0);
+        _gl.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, stride, (void*)0);
+        _gl.EnableVertexAttribArray(1);
+        _gl.VertexAttribPointer(1, 4, VertexAttribPointerType.Float, false, stride, (void*)(2 * sizeof(float)));
+        _gl.BindVertexArray(0);
     }
 
     private uint Compile(string vs, string fs)
@@ -288,7 +270,6 @@ public sealed unsafe class OverlayRenderer : IDisposable
         _gl.DeleteVertexArray(_colorVao);
         _gl.DeleteBuffer(_colorVbo);
         _gl.DeleteVertexArray(_texVao);
-        _gl.DeleteBuffer(_texVbo);
         _gl.DeleteProgram(_colorProgram);
         _gl.DeleteProgram(_texProgram);
     }

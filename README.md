@@ -4,14 +4,14 @@
 
 | 项目 | 当前内容 | 入口 |
 | --- | --- | --- |
-| AimForge | CS:GO 连射参考模型与无畏契约垂直压枪训练，使用 .NET 9 和 OpenGL | [Windows 启动与按键](电脑游戏/README.md) |
+| AimForge | CS:GO 连射参考模型与无畏契约双轴压枪参考训练，使用 .NET 9 和 OpenGL | [Mac 和 Windows 启动与按键](电脑游戏/README.md) |
 | 词场冒险 | 六个单元的三维探索、词汇收集和读写练习 | [网页端说明](手机游戏/word-quest-game/README.md) |
 | Word Quest UE | Unreal Engine 5.9，面向 macOS，从 2090 序幕进入第一单元 | [编译与启动](手机游戏/word-quest-ue/README.md) |
 | Word Quest 内容库 | 四级 4543 词、六级 3991 词、读写教程 3 共 6 个单元 130 词 | [课程模板与数据结构](手机游戏/word-quest/README.md) |
 
 ## 先体验一次
 
-**练枪** · 在 Windows 上进入 [电脑游戏](电脑游戏/)，查看运行环境后使用 `启动 AimForge.bat`。按 `1` 或 `2` 切换游戏配置，`F1` 到 `F5` 依次选择甩枪、跟枪、压枪、预瞄和反应。`R` 重置，`Esc` 保存退出。CS:GO 使用 64 tick 参考模型，无畏契约支持狂徒和幻影的垂直压枪参考、蹲姿和换向保护提示。训练内按 M 静音、V 隐藏持枪模型。
+**练枪** · Apple 芯片 Mac 解压后双击 AimForge.app。在 Windows 上进入 [电脑游戏](电脑游戏/)，查看运行环境后使用 `启动 AimForge.bat`。按 `1` 或 `2` 切换游戏配置，`F1` 到 `F5` 依次选择甩枪、跟枪、压枪、预瞄和反应。`R` 重置，`Esc` 保存退出。CS:GO 使用 64 tick 参考模型，无畏契约支持狂徒和幻影的双轴压枪参考、蹲姿和随机换向训练。训练内按 M 静音、V 隐藏持枪模型。
 
 **网页学英语** · 安装 Node.js 和 npm 后，从仓库根目录运行以下命令。
 

@@ -19,6 +19,11 @@ AppDomain.CurrentDomain.UnhandledException += (_, e) =>
 
 try
 {
+    if (OperatingSystem.IsMacOS())
+    {
+        Directory.CreateDirectory(Storage.Root);
+        Directory.SetCurrentDirectory(Storage.Root);
+    }
     AppLog.Info("启动 AimForge");
 
     var configuration = new ConfigurationBuilder()
@@ -50,7 +55,9 @@ catch (Exception ex)
 
 static void ShowError(string message)
 {
-    MessageBoxW(IntPtr.Zero, message, "AimForge", 0x10);
+    Environment.ExitCode = 1;
+    if (OperatingSystem.IsWindows()) MessageBoxW(IntPtr.Zero, message, "AimForge", 0x10);
+    else Console.Error.WriteLine(message);
 }
 
 [DllImport("user32.dll", CharSet = CharSet.Unicode)]

@@ -63,8 +63,9 @@ public static class ProjectedSceneRenderer
         var yaw = camera.Yaw;
         var pitch = camera.Pitch;
 
+        var view = new Projection(yaw, pitch, hFov, aspect, screenW, screenH);
         overlay.DrawRect(0, screenH * 0.5f, screenW, screenH * 0.5f, Floor);
-        if (TryProjectQuad(yaw, pitch, hFov, aspect, screenW, screenH,
+        if (TryProjectQuad(view,
             new(-12, 4, 18), new(12, 4, 18), new(12, 0, 18), new(-12, 0, 18),
             out var tl, out var tr, out var br, out var bl))
         {
@@ -89,7 +90,7 @@ public static class ProjectedSceneRenderer
 
             DrawBox(overlay, target.Center, target.HalfExtents,
                 new UiVector4(target.Color.X, target.Color.Y, target.Color.Z, 1f),
-                yaw, pitch, hFov, aspect, screenW, screenH);
+                view);
         }
     }
 
@@ -104,8 +105,9 @@ public static class ProjectedSceneRenderer
     {
         var yaw = camera.Yaw + scene.TraceOffset.X;
         var pitch = Math.Clamp(camera.Pitch + scene.TraceOffset.Y, -89f, 89f);
+        var view = new Projection(yaw, pitch, hFov, aspect, screenW, screenH);
         overlay.DrawRect(0, screenH * 0.5f, screenW, screenH * 0.5f, Floor);
-        if (TryProjectQuad(yaw, pitch, hFov, aspect, screenW, screenH,
+        if (TryProjectQuad(view,
             new(-7, 3.5f, 8), new(7, 3.5f, 8), new(7, 0, 8), new(-7, 0, 8),
             out var tl, out var tr, out var br, out var bl))
         {
@@ -126,17 +128,17 @@ public static class ProjectedSceneRenderer
                 overlay.DrawScreenQuad(a, a + Vector2.UnitX, b + Vector2.UnitX, b, SideWall);
             }
         }
-        if (scene.SprayOrigin.Z > 0 && TryProject(yaw, pitch, hFov, aspect, screenW, screenH,
+        if (scene.SprayOrigin.Z > 0 && TryProject(view,
             Eye + scene.SprayOrigin * 8, out var cx, out var cy, out var depth))
         {
             var radius = screenW * 0.5f * AimForge.Core.Training.Modes.RecoilTrainingMode.Radius /
                 (depth * MathF.Tan(hFov * MathF.PI / 360));
             DrawRing(overlay, new(cx, cy), radius);
         }
-        DrawGuideTicks(overlay, scene, yaw, pitch, hFov, aspect, screenW, screenH);
+        DrawGuideTicks(overlay, scene, view);
         foreach (var mark in scene.BulletMarks)
         {
-            if (!TryProject(yaw, pitch, hFov, aspect, screenW, screenH, mark.Position,
+            if (!TryProject(view, mark.Position,
                 out var x, out var y, out _)) continue;
             overlay.DrawRect(x - 4, y - 4, 8, 8, Floor);
             overlay.DrawRect(x - 2, y - 2, 4, 4, GroupColor(mark.Shot));
@@ -144,22 +146,24 @@ public static class ProjectedSceneRenderer
     }
 
     private static void DrawGuideTicks(OverlayRenderer overlay, TrainingSceneState scene,
-        float yaw, float pitch, float fov, float aspect, int width, int height)
+        in Projection view)
     {
         foreach (var point in scene.GuideTicks)
         {
-            if (TryProject(yaw, pitch, fov, aspect, width, height, point, out var x, out var y, out _))
+            if (TryProject(view, point, out var x, out var y, out _))
                 overlay.DrawRect(x - 7, y - 1, 14, 2, UiVector4.Accent);
         }
     }
 
+    private static readonly Vector2[] Circle = Enumerable.Range(1, 32)
+        .Select(i => MathF.Tau * i / 32f)
+        .Select(angle => new Vector2(MathF.Cos(angle), MathF.Sin(angle))).ToArray();
+
     private static void DrawRing(OverlayRenderer overlay, Vector2 center, float radius)
     {
         var prev = Vector2.UnitX;
-        for (var i = 1; i <= 32; i++)
+        foreach (var unit in Circle)
         {
-            var angle = i * MathF.Tau / 32f;
-            var unit = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
             overlay.DrawScreenQuad(center + prev * radius, center + unit * radius,
                 center + unit * (radius + 2), center + prev * (radius + 2), UiVector4.Accent);
             prev = unit;
@@ -168,11 +172,11 @@ public static class ProjectedSceneRenderer
     }
 
     private static void DrawBox(OverlayRenderer overlay, Vector3 center, Vector3 halfExtents,
-        UiVector4 color, float yaw, float pitch, float hFov, float aspect, int screenW, int screenH)
+        UiVector4 color, in Projection view)
     {
         var x = Vector3.UnitX * halfExtents.X;
         var y = Vector3.UnitY * halfExtents.Y;
-        if (!TryProjectQuad(yaw, pitch, hFov, aspect, screenW, screenH,
+        if (!TryProjectQuad(view,
             center - x + y, center + x + y, center + x - y, center - x - y,
             out var tl, out var tr, out var br, out var bl)) return;
         overlay.DrawScreenQuad(tl, tr, br, bl, color);
@@ -181,27 +185,27 @@ public static class ProjectedSceneRenderer
     }
 
     private static bool TryProjectQuad(
-        float yaw, float pitch, float hFov, float aspect, int screenW, int screenH,
+        in Projection view,
         Vector3 a, Vector3 b, Vector3 c, Vector3 d,
         out Vector2 tl, out Vector2 tr, out Vector2 br, out Vector2 bl)
     {
         tl = tr = br = bl = default;
-        if (!TryProject(yaw, pitch, hFov, aspect, screenW, screenH, a, out tl.X, out tl.Y, out _))
+        if (!TryProject(view, a, out tl.X, out tl.Y, out _))
         {
             return false;
         }
 
-        if (!TryProject(yaw, pitch, hFov, aspect, screenW, screenH, b, out tr.X, out tr.Y, out _))
+        if (!TryProject(view, b, out tr.X, out tr.Y, out _))
         {
             return false;
         }
 
-        if (!TryProject(yaw, pitch, hFov, aspect, screenW, screenH, c, out br.X, out br.Y, out _))
+        if (!TryProject(view, c, out br.X, out br.Y, out _))
         {
             return false;
         }
 
-        if (!TryProject(yaw, pitch, hFov, aspect, screenW, screenH, d, out bl.X, out bl.Y, out _))
+        if (!TryProject(view, d, out bl.X, out bl.Y, out _))
         {
             return false;
         }
@@ -209,27 +213,43 @@ public static class ProjectedSceneRenderer
         return true;
     }
 
+    private readonly struct Projection
+    {
+        public readonly Vector3 Forward, Right, Up;
+        public readonly float TanHalfH, TanHalfV;
+        public readonly int Width, Height;
+
+        public Projection(float yaw, float pitch, float fov, float aspect, int width, int height)
+        {
+            Forward = AimMath.ForwardFromAngles(yaw, pitch);
+            Right = Vector3.Normalize(Vector3.Cross(Forward, Vector3.UnitY));
+            Up = Vector3.Cross(Right, Forward);
+            TanHalfH = MathF.Tan(fov * MathF.PI / 360f);
+            TanHalfV = TanHalfH / aspect;
+            Width = width;
+            Height = height;
+        }
+    }
+
     private static bool TryProject(
-        float yaw, float pitch, float hFov, float aspect,
-        int screenW, int screenH, Vector3 world,
+        in Projection view, Vector3 world,
         out float sx, out float sy, out float depth)
     {
         sx = sy = 0f;
-        var forward = AimMath.ForwardFromAngles(yaw, pitch);
-        var right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY));
-        var up = Vector3.Cross(right, forward);
+        var screenW = view.Width;
+        var screenH = view.Height;
         var delta = world - Eye;
 
-        depth = Vector3.Dot(delta, forward);
+        depth = Vector3.Dot(delta, view.Forward);
         if (depth < 0.05f)
         {
             return false;
         }
 
-        var rx = Vector3.Dot(delta, right);
-        var uy = Vector3.Dot(delta, up);
-        var tanHalfH = MathF.Tan(hFov * MathF.PI / 360f);
-        var tanHalfV = tanHalfH / aspect;
+        var rx = Vector3.Dot(delta, view.Right);
+        var uy = Vector3.Dot(delta, view.Up);
+        var tanHalfH = view.TanHalfH;
+        var tanHalfV = view.TanHalfV;
 
         var ndcX = rx / (depth * tanHalfH);
         var ndcY = uy / (depth * tanHalfV);

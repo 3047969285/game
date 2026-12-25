@@ -14,7 +14,7 @@ public static class AppLog
                 return _path;
             }
 
-            var dir = Path.Combine(AppContext.BaseDirectory, "data");
+            var dir = Path.Combine(Storage.Root, "data");
             Directory.CreateDirectory(dir);
             _path = Path.Combine(dir, "aimforge.log");
             return _path;
