@@ -25,7 +25,8 @@ public sealed unsafe class OverlayRenderer : IDisposable
     private readonly ILogger? _logger;
     private uint _colorProgram;
     private uint _texProgram;
-    private int _colorLoc;
+    private readonly float[] _batch = new float[256 * 6 * 6];
+    private int _used;
     private int _texColorLoc;
     private int _texSamplerLoc;
     private uint _colorVao;
@@ -55,6 +56,7 @@ public sealed unsafe class OverlayRenderer : IDisposable
 
     public void End()
     {
+        FlushColors();
         _gl.BindVertexArray(0);
         _gl.UseProgram(0);
         _gl.Disable(EnableCap.Blend);
@@ -72,9 +74,7 @@ public sealed unsafe class OverlayRenderer : IDisposable
         WritePointNdc(verts, 8, br.X, br.Y);
         WritePointNdc(verts, 10, bl.X, bl.Y);
 
-        _gl.UseProgram(_colorProgram);
-        _gl.Uniform4(_colorLoc, color.X, color.Y, color.Z, color.W);
-        DrawColorVerts(verts);
+        QueueColors(verts, color);
     }
 
     private void WritePointNdc(Span<float> verts, int offset, float px, float py)
@@ -88,9 +88,7 @@ public sealed unsafe class OverlayRenderer : IDisposable
         Span<float> verts = stackalloc float[12];
         WriteRectNdc(verts, x, y, w, h);
 
-        _gl.UseProgram(_colorProgram);
-        _gl.Uniform4(_colorLoc, color.X, color.Y, color.Z, color.W);
-        DrawColorVerts(verts);
+        QueueColors(verts, color);
     }
 
     public void DrawRectOutline(float x, float y, float w, float h, float thickness, Vector4 color)
@@ -118,6 +116,7 @@ public sealed unsafe class OverlayRenderer : IDisposable
             x0, y1, 0f, 1f
         ];
 
+        FlushColors();
         _gl.UseProgram(_texProgram);
         _gl.Uniform4(_texColorLoc, color.X, color.Y, color.Z, color.W);
         _gl.ActiveTexture(TextureUnit.Texture0);
@@ -144,18 +143,35 @@ public sealed unsafe class OverlayRenderer : IDisposable
     private float ToNdcX(float px) => px / _screenW * 2f - 1f;
     private float ToNdcY(float py) => 1f - py / _screenH * 2f;
 
-    private void DrawColorVerts(ReadOnlySpan<float> verts)
+    private void QueueColors(ReadOnlySpan<float> verts, Vector4 color)
     {
+        if (_used + 36 > _batch.Length) FlushColors();
+        for (var i = 0; i < 12; i += 2)
+        {
+            _batch[_used++] = verts[i];
+            _batch[_used++] = verts[i + 1];
+            _batch[_used++] = color.X;
+            _batch[_used++] = color.Y;
+            _batch[_used++] = color.Z;
+            _batch[_used++] = color.W;
+        }
+    }
+
+    private void FlushColors()
+    {
+        if (_used == 0) return;
+        _gl.UseProgram(_colorProgram);
         _gl.BindVertexArray(_colorVao);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _colorVbo);
-        fixed (float* ptr = verts)
-        {
-            _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(verts.Length * sizeof(float)), ptr, BufferUsageARB.StreamDraw);
-        }
-
+        fixed (float* ptr = _batch)
+            _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(_used * sizeof(float)), ptr, BufferUsageARB.StreamDraw);
+        const uint stride = 6 * sizeof(float);
         _gl.EnableVertexAttribArray(0);
-        _gl.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, 2 * sizeof(float), (void*)0);
-        _gl.DrawArrays(PrimitiveType.Triangles, 0, 6);
+        _gl.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, stride, (void*)0);
+        _gl.EnableVertexAttribArray(1);
+        _gl.VertexAttribPointer(1, 4, VertexAttribPointerType.Float, false, stride, (void*)(2 * sizeof(float)));
+        _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)(_used / 6));
+        _used = 0;
     }
 
     private void DrawTexVerts(ReadOnlySpan<float> verts)
@@ -181,10 +197,10 @@ public sealed unsafe class OverlayRenderer : IDisposable
             """
             #version 330 core
             layout(location = 0) in vec2 aPos;
-            uniform vec4 uColor;
+            layout(location = 1) in vec4 aColor;
             out vec4 vColor;
             void main() {
-                vColor = uColor;
+                vColor = aColor;
                 gl_Position = vec4(aPos, 0.0, 1.0);
             }
             """,
@@ -221,7 +237,6 @@ public sealed unsafe class OverlayRenderer : IDisposable
             }
             """);
 
-        _colorLoc = _gl.GetUniformLocation(_colorProgram, "uColor");
         _texColorLoc = _gl.GetUniformLocation(_texProgram, "uColor");
         _texSamplerLoc = _gl.GetUniformLocation(_texProgram, "uTex");
 

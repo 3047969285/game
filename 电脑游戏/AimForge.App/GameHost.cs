@@ -37,9 +37,20 @@ public sealed class GameHost : IDisposable
     private Vector2 _lastMousePos;
     private bool _mouseInitialized;
     private bool _prevFireDown;
+    private bool _queuedClick;
+    private bool _waitRelease;
+    private bool _focused = true;
+    private bool _keysReady;
+    private readonly Action _paintHud;
+    private readonly HashSet<Key> _held = new();
+    private readonly RangeAudio _audio = new();
+    private int _lastShots;
+    private int _lastHits;
+    private float _flash;
+    private bool _hit;
     private int _weaponIndex;
     private float _lastDelta;
-    private AppScreen _lastScreen = AppScreen.MainMenu;
+
     private string? _loadError;
 
     public GameHost(
@@ -48,6 +59,7 @@ public sealed class GameHost : IDisposable
         GlSceneRenderer renderer,
         ILogger<GameHost> logger)
     {
+        _paintHud = PaintHud;
         _options = options.Value;
         _training = training;
         _renderer = renderer;
@@ -59,9 +71,11 @@ public sealed class GameHost : IDisposable
     {
         var options = WindowOptions.Default with
         {
-            Title = "AimForge — CS2 / 无畏契约练枪",
+            Title = "AimForge — CS:GO / 无畏契约练枪",
             Size = new Vector2D<int>(_options.WindowWidth, _options.WindowHeight),
             VSync = _options.VSync,
+            FramesPerSecond = 0,
+            UpdatesPerSecond = 0,
             PreferredDepthBufferBits = 24,
             ShouldSwapAutomatically = true,
             IsVisible = true,
@@ -69,11 +83,21 @@ public sealed class GameHost : IDisposable
         };
 
         _window = Window.Create(options);
+        _window.FocusChanged += focused =>
+        {
+            _focused = focused;
+            _mouseInitialized = false;
+            _waitRelease = true;
+            _queuedClick = false;
+            _held.Clear();
+            if (!focused && _ui?.Screen == AppScreen.Training) ReturnToMenu();
+        };
         _window.Load += OnLoad;
         _window.Update += OnUpdate;
         _window.Render += OnRender;
         _window.Closing += OnClosing;
         _window.Run();
+        if (_loadError != null) throw new InvalidOperationException(_loadError);
     }
 
     private void OnLoad()
@@ -87,6 +111,16 @@ public sealed class GameHost : IDisposable
             _ui.PrewarmMenuStrings();
             _input = window.CreateInput();
             _mouse = _input.Mice.FirstOrDefault();
+            if (_mouse != null) _mouse.MouseDown += (_, button) =>
+            {
+                if (_focused && button == MouseButton.Left) _queuedClick = true;
+            };
+            foreach (var keyboard in _input.Keyboards)
+            {
+                keyboard.KeyDown += HandleKey;
+                keyboard.KeyUp += (_, key, _) => _held.Remove(key);
+            }
+            _keysReady = true;
             UpdateCursorMode();
             AppLog.Info($"窗口 {window.Size.X}x{window.Size.Y}  framebuffer {window.FramebufferSize.X}x{window.FramebufferSize.Y}");
             _logger.LogInformation("AimForge 已启动");
@@ -96,67 +130,80 @@ public sealed class GameHost : IDisposable
             _loadError = ex.Message;
             AppLog.Error("OnLoad 失败", ex);
             _logger.LogError(ex, "初始化失败");
+            _window?.Close();
         }
     }
 
     private void OnUpdate(double deltaSeconds)
     {
-        if (_ui is null)
+        if (!_focused || _ui is null || !_keysReady) return;
+        _lastDelta = (float)deltaSeconds;
+        _flash = Math.Max(0, _flash - _lastDelta);
+        var down = _mouse?.IsButtonPressed(MouseButton.Left) ?? false;
+        var pressed = _queuedClick || (down && !_prevFireDown);
+        _queuedClick = false;
+        _prevFireDown = down;
+        if (!down) _waitRelease = false;
+        if (_ui.Screen == AppScreen.MainMenu)
         {
+            var (x, y) = GetMousePosition();
+            var size = _window!.FramebufferSize;
+            _ui.HandleMenuInput(size.X, size.Y, x, y, pressed, down, _settings);
+            if (_ui.Screen == AppScreen.Training) StartTraining();
             return;
         }
 
-        _lastDelta = (float)deltaSeconds;
+        PollMouse();
+        var input = new TrainingFrameInput
+        {
+            DeltaSeconds = _lastDelta,
+            CameraYaw = _camera.Yaw,
+            CameraPitch = _camera.Pitch,
+            PrimaryFireDown = down && !_waitRelease,
+            PrimaryFirePressed = pressed && !_waitRelease,
+            Settings = _settings,
+            SelectedWeapon = _weapons[_weaponIndex]
+        };
+        var result = _training.Tick(input);
+        _scene = result.Scene;
+        var firing = _scene.SceneKind == SceneKind.SprayWall
+            ? _scene.Shots > _lastShots : input.PrimaryFirePressed;
+        if (firing)
+        {
+            _hit = result.Hud.Hits > _lastHits;
+            _audio.Play(input.SelectedWeapon, _hit);
+            _flash = 0.065f;
+        }
+        _lastShots = _scene.Shots;
+        _lastHits = result.Hud.Hits;
+    }
+
+    private void StartTraining()
+    {
+        _ui!.Screen = AppScreen.Training;
+        _training.SelectMode(_ui.SelectedMode);
+        _weaponIndex = _settings.Profile.Kind == GameProfileKind.Valorant ? 2 : 0;
+        Restart();
         UpdateCursorMode();
-        ProcessKeyboard();
+    }
 
-        var w = Math.Max(1, _window!.FramebufferSize.X);
-        var h = Math.Max(1, _window.FramebufferSize.Y);
-        var (mx, my) = GetMousePosition();
-        var fireDown = _mouse?.IsButtonPressed(MouseButton.Left) ?? false;
-        var firePressed = fireDown && !_prevFireDown;
-        _prevFireDown = fireDown;
+    private void Restart()
+    {
+        _camera.Reset();
+        _training.ResetActiveMode();
+        _lastShots = _lastHits = 0;
+        _flash = 0;
+        _scene = new TrainingSceneState();
+        _queuedClick = false;
+        _mouseInitialized = false;
+        _waitRelease = true;
+    }
 
-        if (_ui.Screen == AppScreen.MainMenu)
-        {
-            _ui.HandleMenuInput(w, h, mx, my, firePressed, fireDown, _settings);
-            _fps.Tick();
-        }
-        else
-        {
-            PollMouse();
-
-            var input = new TrainingFrameInput
-            {
-                DeltaSeconds = _lastDelta,
-                CameraYaw = _camera.Yaw,
-                CameraPitch = _camera.Pitch,
-                PrimaryFireDown = fireDown,
-                PrimaryFirePressed = firePressed,
-                Settings = _settings,
-                SelectedWeapon = _weapons[_weaponIndex]
-            };
-
-            var result = _training.Tick(input);
-            _scene = result.Scene;
-
-            if (result.RecoilYawDelta != 0f || result.RecoilPitchDelta != 0f)
-            {
-                _camera.ApplyRecoilKick(result.RecoilYawDelta, result.RecoilPitchDelta);
-            }
-
-            _fps.Tick();
-        }
-
-        if (_lastScreen != _ui.Screen && _ui.Screen == AppScreen.Training)
-        {
-            _training.SelectMode(_ui.SelectedMode);
-            _camera.Reset();
-            _training.ResetActiveMode();
-            _mouseInitialized = false;
-        }
-
-        _lastScreen = _ui.Screen;
+    private void ReturnToMenu()
+    {
+        _ui!.Screen = AppScreen.MainMenu;
+        UpdateCursorMode();
+        _training.FlushStatsAsync().GetAwaiter().GetResult();
     }
 
     private void PollMouse()
@@ -183,97 +230,33 @@ public sealed class GameHost : IDisposable
         _lastMousePos = pos;
     }
 
-    private void ProcessKeyboard()
+    private void HandleKey(IKeyboard keyboard, Key key, int scan)
     {
-        if (_input is null || _ui is null)
+        if (!_focused || !_held.Add(key) || _ui is null) return;
+        if (key == Key.Escape)
         {
+            if (_ui.Screen == AppScreen.Training) ReturnToMenu();
+            else _window!.Close();
             return;
         }
-
-        foreach (var keyboard in _input.Keyboards)
-        {
-            if (!keyboard.IsKeyPressed(Key.Escape))
-            {
-                continue;
-            }
-
-            if (_ui.Screen == AppScreen.Training)
-            {
-                _ui.Screen = AppScreen.MainMenu;
-                _training.FlushStatsAsync().GetAwaiter().GetResult();
-            }
-            else
-            {
-                _window!.Close();
-            }
-
-            return;
-        }
-
         if (_ui.Screen == AppScreen.MainMenu)
         {
-            ProcessMenuKeyboard();
+            if (key is Key.Enter or Key.KeypadEnter) StartTraining();
+            else if (key == Key.Number1) _settings.ApplyProfileDefaults(GameProfile.Csgo);
+            else if (key == Key.Number2) _settings.ApplyProfileDefaults(GameProfile.Valorant);
+            else if (key is >= Key.F1 and <= Key.F5)
+                _ui.SelectedMode = (TrainingModeKind)(key - Key.F1);
+            else if (key is Key.Left or Key.Right)
+                _settings.InGameSensitivity = Math.Clamp(
+                    _settings.InGameSensitivity + (key == Key.Left ? -0.001f : 0.001f), 0.001f, 5f);
             return;
         }
-
-        if (_ui.Screen != AppScreen.Training)
+        if (key == Key.Tab && _ui.SelectedMode == TrainingModeKind.Recoil)
         {
-            return;
+            _weaponIndex ^= 1;
+            Restart();
         }
-
-        foreach (var keyboard in _input.Keyboards)
-        {
-            if (keyboard.IsKeyPressed(Key.R))
-            {
-                _camera.Reset();
-                _training.ResetActiveMode();
-            }
-            else if (keyboard.IsKeyPressed(Key.Tab))
-            {
-                _weaponIndex = (_weaponIndex + 1) % _weapons.Length;
-            }
-        }
-    }
-
-    private void ProcessMenuKeyboard()
-    {
-        foreach (var keyboard in _input!.Keyboards)
-        {
-            if (keyboard.IsKeyPressed(Key.Enter) || keyboard.IsKeyPressed(Key.KeypadEnter))
-            {
-                _ui!.Screen = AppScreen.Training;
-                return;
-            }
-
-            if (keyboard.IsKeyPressed(Key.Number1))
-            {
-                _settings.ApplyProfileDefaults(GameProfile.Cs2);
-            }
-            else if (keyboard.IsKeyPressed(Key.Number2))
-            {
-                _settings.ApplyProfileDefaults(GameProfile.Valorant);
-            }
-            else if (keyboard.IsKeyPressed(Key.F1))
-            {
-                _ui!.SelectedMode = TrainingModeKind.Flick;
-            }
-            else if (keyboard.IsKeyPressed(Key.F2))
-            {
-                _ui!.SelectedMode = TrainingModeKind.Tracking;
-            }
-            else if (keyboard.IsKeyPressed(Key.F3))
-            {
-                _ui!.SelectedMode = TrainingModeKind.Recoil;
-            }
-            else if (keyboard.IsKeyPressed(Key.F4))
-            {
-                _ui!.SelectedMode = TrainingModeKind.PreAim;
-            }
-            else if (keyboard.IsKeyPressed(Key.F5))
-            {
-                _ui!.SelectedMode = TrainingModeKind.Reaction;
-            }
-        }
+        else if (key == Key.R) Restart();
     }
 
     private (float X, float Y) GetMousePosition()
@@ -313,65 +296,49 @@ public sealed class GameHost : IDisposable
     {
         try
         {
-            if (_loadError is not null)
-            {
-                _renderer.RenderMenuBackdrop(_window!);
-                _renderer.RenderUi(_window!, () =>
-                {
-                    var w = Math.Max(1, _window!.FramebufferSize.X);
-                    var h = Math.Max(1, _window.FramebufferSize.Y);
-                    _renderer.Overlay.DrawRect(0, 0, w, h, UI.Vector4.MenuBg);
-                    _renderer.Overlay.DrawRect(40, 40, w - 80, 80, UI.Vector4.Red);
-                    _renderer.Overlay.DrawRect(40, 140, w - 80, 200, UI.Vector4.Panel);
-                });
-                return;
-            }
-
+            if (_loadError != null) return;
             if (_ui is null)
             {
                 _renderer.RenderMenuBackdrop(_window!);
                 return;
             }
 
+            _fps.Tick();
             var training = _ui.Screen == AppScreen.Training;
-            var w = Math.Max(1, _window!.FramebufferSize.X);
-            var h = Math.Max(1, _window.FramebufferSize.Y);
-
             if (training)
             {
-                _renderer.RenderClear(_window);
-                _renderer.RenderProjectedScene(_window, _scene, _camera, _settings);
+                _renderer.RenderClear(_window!);
+                _renderer.RenderProjectedScene(_window!, _scene, _camera, _settings);
                 _renderer.RenderCrosshair();
             }
             else
             {
-                _renderer.RenderMenuBackdrop(_window);
+                _renderer.RenderMenuBackdrop(_window!);
             }
 
-            _renderer.RenderUi(_window, () =>
-            {
-                if (training)
-                {
-                    _ui.RenderTrainingHud(
-                        _training.Hud,
-                        _fps,
-                        _options.TargetFpsMinimum,
-                        _settings,
-                        _weapons[_weaponIndex],
-                        w,
-                        h);
-                }
-                else
-                {
-                    _ui.RenderMainMenu(_settings, w, h);
-                }
-            });
+            _renderer.RenderUi(_window!, _paintHud);
         }
         catch (Exception ex)
         {
             AppLog.Error("OnRender 失败", ex);
             _logger.LogError(ex, "渲染失败");
+            _loadError = ex.Message;
+            _window?.Close();
         }
+    }
+
+    private void PaintHud()
+    {
+        var w = Math.Max(1, _window!.FramebufferSize.X);
+        var h = Math.Max(1, _window.FramebufferSize.Y);
+        if (_ui!.Screen != AppScreen.Training)
+        {
+            _ui.RenderMainMenu(_settings, w, h);
+            return;
+        }
+        _ui.DrawFeedback(_scene, _flash, w, h, _weapons[_weaponIndex], _hit);
+        _ui.RenderTrainingHud(_training.Hud, _fps, _options.TargetFpsMinimum,
+            _settings, _weapons[_weaponIndex], w, h);
     }
 
     private void OnClosing()
@@ -383,6 +350,7 @@ public sealed class GameHost : IDisposable
 
     public void Dispose()
     {
+        _audio.Dispose();
         _input?.Dispose();
         _window?.Close();
     }

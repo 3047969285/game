@@ -35,7 +35,7 @@ public sealed class FlickTrainingMode : TrainingModeBase
 
         if (input.PrimaryFirePressed)
         {
-            if (AimMath.IsOnTarget(input.CameraYaw, input.CameraPitch, EyePosition, _targetPosition))
+            if (OnPlate(input, _targetPosition))
             {
                 RegisterHit((float)_spawnTimer!.Elapsed.TotalMilliseconds);
                 StatusLine = $"命中 {LastMetricMs:0} ms";

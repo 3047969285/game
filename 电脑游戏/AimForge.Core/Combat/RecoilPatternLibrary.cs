@@ -1,90 +1,42 @@
+using System.Globalization;
+
 namespace AimForge.Core.Combat;
 
 public static class RecoilPatternLibrary
 {
-    private static readonly Dictionary<WeaponKind, RecoilPattern> Patterns = Build();
-
-    public static RecoilPattern Get(WeaponKind weapon) =>
-        Patterns.TryGetValue(weapon, out var pattern)
-            ? pattern
-            : Patterns[WeaponKind.Ak47];
-
     public static IReadOnlyList<WeaponKind> SupportedWeapons { get; } =
         [WeaponKind.Ak47, WeaponKind.M4A4, WeaponKind.Vandal, WeaponKind.Phantom];
 
-    private static Dictionary<WeaponKind, RecoilPattern> Build()
+    private static readonly Dictionary<WeaponKind, RecoilPattern> Patterns = new()
     {
-        return new Dictionary<WeaponKind, RecoilPattern>
-        {
-            [WeaponKind.Ak47] = new(
-                WeaponKind.Ak47,
-                BuildAkPattern(),
-                0.1f),
-            [WeaponKind.M4A4] = new(
-                WeaponKind.M4A4,
-                BuildM4Pattern(),
-                0.09f),
-            [WeaponKind.Vandal] = new(
-                WeaponKind.Vandal,
-                BuildVandalPattern(),
-                0.1f),
-            [WeaponKind.Phantom] = new(
-                WeaponKind.Phantom,
-                BuildPhantomPattern(),
-                0.09f)
-        };
-    }
+        [WeaponKind.Ak47] = ReadCsgo(WeaponKind.Ak47, 0.1f),
+        [WeaponKind.M4A4] = ReadCsgo(WeaponKind.M4A4, 0.09f),
+        [WeaponKind.Vandal] = new(WeaponKind.Vandal, [], 1f / 9.75f, 25),
+        [WeaponKind.Phantom] = new(WeaponKind.Phantom, [], 1f / 11f, 30)
+    };
 
-    // Community-aligned simplified patterns (degrees per shot).
-    private static IReadOnlyList<RecoilStep> BuildAkPattern()
+    public static RecoilPattern Get(WeaponKind weapon) => Patterns[weapon];
+
+    private static RecoilPattern ReadCsgo(WeaponKind weapon, float period)
     {
+        var assembly = typeof(RecoilPatternLibrary).Assembly;
+        using var stream = assembly.GetManifestResourceStream($"AimForge.Core.Combat.Data.{weapon}.csv")
+            ?? throw new InvalidDataException($"Missing {weapon} reference");
+        using var reader = new StreamReader(stream);
         var steps = new List<RecoilStep>(30);
-        for (var i = 0; i < 30; i++)
+        if (reader.ReadLine() != "shot,x,y") throw new InvalidDataException();
+        while (reader.ReadLine() is { } line)
         {
-            var yaw = i < 10 ? -0.15f : i < 20 ? 0.25f : -0.35f;
-            var pitch = i < 8 ? 0.55f : i < 18 ? 0.42f : 0.28f;
+            var row = line.Split(',');
+            if (row.Length != 3 || int.Parse(row[0], CultureInfo.InvariantCulture) != steps.Count)
+                throw new InvalidDataException(line);
+            // CSV x is positive left. AimForge yaw increases to the right.
+            var yaw = -float.Parse(row[1], CultureInfo.InvariantCulture);
+            var pitch = float.Parse(row[2], CultureInfo.InvariantCulture);
+            if (!float.IsFinite(yaw) || !float.IsFinite(pitch)) throw new InvalidDataException(line);
             steps.Add(new RecoilStep(yaw, pitch));
         }
-
-        return steps;
-    }
-
-    private static IReadOnlyList<RecoilStep> BuildM4Pattern()
-    {
-        var steps = new List<RecoilStep>(30);
-        for (var i = 0; i < 30; i++)
-        {
-            var yaw = i < 12 ? 0.08f : -0.12f;
-            var pitch = i < 15 ? 0.38f : 0.25f;
-            steps.Add(new RecoilStep(yaw, pitch));
-        }
-
-        return steps;
-    }
-
-    private static IReadOnlyList<RecoilStep> BuildVandalPattern()
-    {
-        var steps = new List<RecoilStep>(25);
-        for (var i = 0; i < 25; i++)
-        {
-            var yaw = i < 8 ? 0f : i < 16 ? 0.18f : -0.22f;
-            var pitch = i < 10 ? 0.48f : 0.32f;
-            steps.Add(new RecoilStep(yaw, pitch));
-        }
-
-        return steps;
-    }
-
-    private static IReadOnlyList<RecoilStep> BuildPhantomPattern()
-    {
-        var steps = new List<RecoilStep>(30);
-        for (var i = 0; i < 30; i++)
-        {
-            var yaw = i < 14 ? 0.05f : -0.1f;
-            var pitch = i < 12 ? 0.35f : 0.22f;
-            steps.Add(new RecoilStep(yaw, pitch));
-        }
-
-        return steps;
+        if (steps.Count != 30) throw new InvalidDataException();
+        return new RecoilPattern(weapon, steps.AsReadOnly(), period, steps.Count);
     }
 }

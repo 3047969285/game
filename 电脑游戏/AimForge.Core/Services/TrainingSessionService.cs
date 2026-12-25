@@ -13,7 +13,7 @@ public sealed class TrainingSessionService : ITrainingSessionService
     private readonly ILogger<TrainingSessionService> _logger;
     private TrainingModeKind _activeKind = TrainingModeKind.Flick;
     private TrainingHudState _hud = TrainingHudState.Empty;
-    private string _lastProfileName = GameProfile.Cs2.DisplayName;
+    private string _lastProfileName = GameProfile.Csgo.DisplayName;
 
     public TrainingSessionService(
         ITrainingModeRegistry registry,
@@ -77,12 +77,14 @@ public sealed class TrainingSessionService : ITrainingSessionService
             };
 
             await _statsRepository.SaveSessionAsync(record, cancellationToken).ConfigureAwait(false);
+            var saved = _hud;
+            _hud = TrainingHudState.Empty;
 
             var bests = await _statsRepository.LoadPersonalBestsAsync(cancellationToken).ConfigureAwait(false);
-            if (_hud.LastMetricMs > 0f &&
-                (!bests.BestMetricMsByMode.TryGetValue(_activeKind, out var best) || _hud.LastMetricMs < best))
+            if (saved.LastMetricMs > 0f &&
+                (!bests.BestMetricMsByMode.TryGetValue(_activeKind, out var best) || saved.LastMetricMs < best))
             {
-                bests.BestMetricMsByMode[_activeKind] = _hud.LastMetricMs;
+                bests.BestMetricMsByMode[_activeKind] = saved.LastMetricMs;
                 await _statsRepository.SavePersonalBestsAsync(bests, cancellationToken).ConfigureAwait(false);
             }
         }

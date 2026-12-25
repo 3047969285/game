@@ -48,17 +48,19 @@ public abstract class TrainingModeBase : ITrainingMode
             BestMetricMs == float.MaxValue ? 0f : BestMetricMs,
             DetailLine);
 
+    protected static bool OnPlate(in TrainingFrameInput input, Vector3 center)
+    {
+        var direction = AimMath.ForwardFromAngles(input.CameraYaw, input.CameraPitch);
+        if (direction.Z <= 0) return false;
+        var point = EyePosition + direction * ((center.Z - EyePosition.Z) / direction.Z);
+        return MathF.Abs(point.X - center.X) <= TargetHalfExtents.X &&
+               MathF.Abs(point.Y - center.Y) <= TargetHalfExtents.Y;
+    }
+
     protected static TargetSnapshot MakeTarget(Vector3 center, Vector3 color, bool active = true) =>
         new(center, TargetHalfExtents, color, active);
 
-    protected TrainingFrameResult CreateResult(float recoilYaw = 0f, float recoilPitch = 0f) =>
-        new()
-        {
-            Scene = Scene,
-            Hud = BuildHud(),
-            RecoilYawDelta = recoilYaw,
-            RecoilPitchDelta = recoilPitch
-        };
+    protected TrainingFrameResult CreateResult() => new() { Scene = Scene, Hud = BuildHud() };
 
     protected void RegisterHit(float metricMs)
     {

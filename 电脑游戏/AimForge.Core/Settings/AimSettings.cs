@@ -2,7 +2,7 @@ namespace AimForge.Core.Settings;
 
 public sealed class AimSettings
 {
-    public GameProfile Profile { get; set; } = GameProfile.Cs2;
+    public GameProfile Profile { get; set; } = GameProfile.Csgo;
     public int MouseDpi { get; set; } = 800;
     public float InGameSensitivity { get; set; } = 1.0f;
     public float HorizontalFov { get; set; } = 90f;
@@ -13,7 +13,14 @@ public sealed class AimSettings
     public float CmPer360 =>
         Edpi <= 0f
             ? 0f
-            : 2.54f * 360f / (Edpi * Profile.YawMultiplier * 1000f / MouseDpi);
+            : 2.54f * 360f / (Edpi * Profile.YawMultiplier);
+
+    public float ViewFov(float aspect)
+    {
+        if (Profile.Kind == GameProfileKind.Valorant) return HorizontalFov;
+        var half = MathF.Tan(HorizontalFov * MathF.PI / 360f);
+        return MathF.Atan(half * aspect * 0.75f) * 360f / MathF.PI;
+    }
 
     public void ApplyProfileDefaults(GameProfile profile)
     {
@@ -29,7 +36,6 @@ public sealed class AimSettings
             return 0f;
         }
 
-        var deltaInches = deltaCounts / MouseDpi;
-        return deltaInches * InGameSensitivity * Profile.YawMultiplier * 360f;
+        return deltaCounts * InGameSensitivity * Profile.YawMultiplier;
     }
 }

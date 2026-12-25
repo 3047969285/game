@@ -1,9 +1,7 @@
 namespace AimForge.Core.Training;
 
-public sealed class TrainingFrameResult
+public readonly struct TrainingFrameResult
 {
-    public float RecoilYawDelta { get; init; }
-    public float RecoilPitchDelta { get; init; }
-    public TrainingSceneState Scene { get; init; } = null!;
-    public TrainingHudState Hud { get; init; } = TrainingHudState.Empty;
+    public required TrainingSceneState Scene { get; init; }
+    public required TrainingHudState Hud { get; init; }
 }

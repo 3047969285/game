@@ -5,98 +5,170 @@ namespace AimForge.Core.Training.Modes;
 
 public sealed class RecoilTrainingMode : TrainingModeBase
 {
-    private const float WallZ = 8f;
-    private const float WallHeight = 3.5f;
-    private const int MaxMarks = 64;
+    public const float WallZ = 8f;
+    public const float Radius = 0.2f;
+    private RecoilPattern? _pattern;
+    private int _shot;
+    private double _elapsed;
+    private double _reload;
+    private double _nextRound;
+    private int _magazine;
+    private bool _held;
+    private double _sum;
+    private bool _finished;
+    private Vector2 _previous;
+    private double _horizontal, _vertical;
 
-    private float _fireCooldown;
-    private int _shotIndex;
-    private float _sprayDeviationAccumulator;
-    private int _sprayShots;
-    private float _sprayPitchOrigin;
-
-    public RecoilTrainingMode() : base(TrainingModeKind.Recoil, "压枪 Spray Wall")
-    {
-        Reset();
-    }
+    public RecoilTrainingMode() : base(TrainingModeKind.Recoil, "连射训练") => Reset();
 
     public override void Reset()
     {
-        Hits = 0;
-        Misses = 0;
-        BestMetricMs = float.MaxValue;
-        LastMetricMs = 0f;
-        _fireCooldown = 0f;
-        _shotIndex = 0;
-        _sprayDeviationAccumulator = 0f;
-        _sprayShots = 0;
-        _sprayPitchOrigin = 0f;
+        Hits = Misses = _shot = 0;
+        _sum = _elapsed = _reload = _nextRound = 0;
+        _magazine = 0;
+        _horizontal = _vertical = 0;
+        _held = false;
+        _pattern = null;
+        _finished = false;
         Scene.ResetSprayWall();
         Scene.BulletMarks.Clear();
-        StatusLine = "压枪墙就绪";
-        DetailLine = "Tab 切换武器 | 按住左键";
+        StatusLine = "对准靶心，按住左键";
+        DetailLine = string.Empty;
     }
 
     public override TrainingFrameResult Update(in TrainingFrameInput input)
     {
         var pattern = RecoilPatternLibrary.Get(input.SelectedWeapon);
-        var recoilYaw = 0f;
-        var recoilPitch = 0f;
-
-        _fireCooldown -= input.DeltaSeconds;
-
-        if (input.PrimaryFireDown && _fireCooldown <= 0f)
+        if (_pattern != pattern)
         {
-            if (_shotIndex == 0)
-            {
-                _sprayPitchOrigin = input.CameraPitch;
-                Scene.BulletMarks.Clear();
-            }
-
-            var step = pattern.Steps[Math.Min(_shotIndex, pattern.Steps.Count - 1)];
-            recoilYaw = step.YawDegrees;
-            recoilPitch = step.PitchDegrees;
-            _fireCooldown = pattern.SecondsPerShot;
-            _shotIndex++;
-
-            var forward = AimMath.ForwardFromAngles(input.CameraYaw, input.CameraPitch);
-            var hitPoint = EyePosition + forward * WallZ;
-            var deviation = MathF.Abs(input.CameraPitch - _sprayPitchOrigin);
-
-            _sprayDeviationAccumulator += deviation;
-            _sprayShots++;
-            LastMetricMs = deviation;
-
-            if (Scene.BulletMarks.Count >= MaxMarks)
-            {
-                Scene.BulletMarks.RemoveAt(0);
-            }
-
-            Scene.BulletMarks.Add(new BulletMarkSnapshot(new Vector3(
-                Math.Clamp(hitPoint.X, -6f, 6f),
-                Math.Clamp(hitPoint.Y, 0.5f, WallHeight),
-                WallZ - 0.02f)));
-
-            if (deviation < 4f)
-            {
-                Hits++;
-            }
-            else
-            {
-                Misses++;
-            }
-
-            StatusLine = $"第 {_shotIndex} 发";
+            Reset();
+            _pattern = pattern;
+            if (!pattern.HasTrace) StatusLine = "按住连射 · 松开停火";
+            DetailLine = pattern.HasTrace ? "CS:GO 64 tick 模型 · 单次连射" : "仅节奏 · 无实测弹道";
         }
-        else if (!input.PrimaryFireDown && _shotIndex > 0)
+        if (!pattern.HasTrace) return Rhythm(input, pattern);
+        if (_finished) return CreateResult();
+
+        var aim = new Vector2(input.CameraYaw, input.CameraPitch);
+        if (!input.PrimaryFireDown && !input.PrimaryFirePressed)
         {
-            _shotIndex = 0;
-            StatusLine = "连发结束";
+            if (_shot > 0) Finish();
+            return CreateResult();
         }
 
-        var avgDev = _sprayShots == 0 ? 0f : _sprayDeviationAccumulator / _sprayShots;
-        DetailLine = $"武器 {input.SelectedWeapon} | 平均偏差 {avgDev:0.00}°";
+        if (_shot == 0)
+        {
+            _previous = aim;
+            var origin = AimMath.ForwardFromAngles(aim.X, aim.Y);
+            if (!OnWall(origin))
+            {
+                StatusLine = "请对准靶墙";
+                return CreateResult();
+            }
+            Scene.SprayOrigin = origin;
+        }
+        var before = _elapsed;
+        if (_shot > 0) _elapsed += Math.Max(0, input.DeltaSeconds);
+        while (_shot < pattern.Capacity && Deadline(pattern, _shot) <= _elapsed + 1e-7)
+        {
+            var at = Deadline(pattern, _shot);
+            var t = _elapsed <= before ? 1f : (float)Math.Clamp((at - before) / (_elapsed - before), 0, 1);
+            var sample = Vector2.Lerp(_previous, aim, t);
+            Record(sample, pattern.Steps[_shot]);
+            _shot++;
+            Scene.Shots = _shot;
+            StatusLine = $"{_shot} / {pattern.Capacity} 发";
+        }
+        UpdateTrace(pattern);
+        _previous = aim;
+        if (_shot == pattern.Capacity) Finish();
+        return CreateResult();
+    }
 
-        return CreateResult(recoilYaw, recoilPitch);
+    private TrainingFrameResult Rhythm(in TrainingFrameInput input, RecoilPattern pattern)
+    {
+        var dt = Math.Max(0, input.DeltaSeconds);
+        _elapsed += dt;
+        if (_reload > 0)
+        {
+            _reload = Math.Max(0, _reload - dt);
+            Scene.ReloadProgress = (float)(1 - _reload / 2.5);
+            if (_reload > 1e-7) return CreateResult();
+            _reload = 0;
+            _magazine = Scene.Shots = 0;
+            Scene.ReloadProgress = 0;
+            StatusLine = "已装填";
+            _held = false;
+        }
+        if (!input.PrimaryFireDown && !input.PrimaryFirePressed)
+        {
+            _held = false;
+            return CreateResult();
+        }
+        if (!_held) _nextRound = Math.Max(_elapsed, _nextRound);
+        _held = true;
+        while (_nextRound <= _elapsed + 1e-7)
+        {
+            _nextRound += pattern.SecondsPerShot;
+            Scene.Shots = ++_magazine;
+            StatusLine = $"{_magazine} / {pattern.Capacity} 发";
+            if (_magazine < pattern.Capacity) continue;
+            _reload = Math.Max(double.Epsilon, 2.5 - (_elapsed - (_nextRound - pattern.SecondsPerShot)));
+            StatusLine = "换弹 2.5 秒";
+            break;
+        }
+        return CreateResult();
+    }
+
+    // CS:GO reference is exported on the first 64 Hz tick at or after each deadline.
+    public static double Deadline(RecoilPattern pattern, int index)
+    {
+        double time = index * (double)pattern.SecondsPerShot;
+        return pattern.HasTrace ? Math.Ceiling(time * 64 - 1e-5) / 64 : time;
+    }
+
+    // Continuous training cursor between reference samples, not a game camera model.
+    private void UpdateTrace(RecoilPattern pattern)
+    {
+        var last = pattern.Steps[_shot - 1];
+        var start = new Vector2(last.YawDegrees, last.PitchDegrees);
+        Scene.TraceOffset = start;
+        if (_shot >= pattern.Capacity) return;
+        var next = pattern.Steps[_shot];
+        var previous = Deadline(pattern, _shot - 1);
+        var t = (float)Math.Clamp((_elapsed - previous) / (Deadline(pattern, _shot) - previous), 0, 1);
+        Scene.TraceOffset = Vector2.Lerp(start, new Vector2(next.YawDegrees, next.PitchDegrees), t);
+    }
+
+    private static bool OnWall(Vector3 ray)
+    {
+        if (ray.Z <= 0) return false;
+        var hit = EyePosition + ray * (WallZ / ray.Z);
+        return MathF.Abs(hit.X) <= 7 && hit.Y is >= 0 and <= 3.5f;
+    }
+
+    private void Record(Vector2 aim, RecoilStep step)
+    {
+        var ray = AimMath.ForwardFromAngles(aim.X + step.YawDegrees, aim.Y + step.PitchDegrees);
+        var error = AimMath.AngularDistanceDegrees(Scene.SprayOrigin, ray);
+        _sum += error;
+        var right = Vector3.Normalize(Vector3.Cross(Scene.SprayOrigin, Vector3.UnitY));
+        var up = Vector3.Cross(right, Scene.SprayOrigin);
+        var forward = Vector3.Dot(ray, Scene.SprayOrigin);
+        _horizontal += Math.Atan2(Vector3.Dot(right, ray), forward) * 180 / Math.PI;
+        _vertical += Math.Atan2(Vector3.Dot(up, ray), forward) * 180 / Math.PI;
+        if (error <= MathF.Atan(Radius / WallZ) * 180 / MathF.PI) Hits++;
+        else Misses++;
+        if (OnWall(ray))
+            Scene.BulletMarks.Add(new BulletMarkSnapshot(EyePosition + ray * (WallZ / ray.Z), _shot + 1));
+        DetailLine = $"64 tick 模型 · 平均偏差 {_sum / (_shot + 1):0.00}°";
+    }
+
+    private void Finish()
+    {
+        _finished = true;
+        Scene.TraceOffset = default;
+        StatusLine = $"{_shot} 发 · 均偏 {_sum / _shot:0.00}° · R 再练";
+        DetailLine = $"水平 {_horizontal / _shot:+0.00;-0.00;0}°  垂直 {_vertical / _shot:+0.00;-0.00;0}°";
     }
 }

@@ -4,6 +4,10 @@ namespace AimForge.Core.Training;
 
 public sealed class TrainingSceneState
 {
+    public Vector3 SprayOrigin { get; set; } = Vector3.UnitZ;
+    public Vector2 TraceOffset { get; set; }
+    public float ReloadProgress { get; set; }
+    public int Shots { get; set; }
     public SceneKind SceneKind { get; set; } = SceneKind.TrainingRoom;
     public List<TargetSnapshot> Targets { get; } = new(4);
     public List<BulletMarkSnapshot> BulletMarks { get; } = new(64);
@@ -18,6 +22,10 @@ public sealed class TrainingSceneState
     public void ResetSprayWall()
     {
         SceneKind = SceneKind.SprayWall;
+        ReloadProgress = 0;
+        TraceOffset = default;
+        Shots = 0;
+        SprayOrigin = Vector3.UnitZ;
         Targets.Clear();
     }
 }
@@ -46,10 +54,12 @@ public readonly struct TargetSnapshot
 
 public readonly struct BulletMarkSnapshot
 {
-    public BulletMarkSnapshot(Vector3 position)
+    public BulletMarkSnapshot(Vector3 position, int shot)
     {
         Position = position;
+        Shot = shot;
     }
 
+    public int Shot { get; }
     public Vector3 Position { get; }
 }

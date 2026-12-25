@@ -13,16 +13,17 @@ public sealed unsafe class FontAtlas : IDisposable
     private readonly GL _gl;
     private readonly Font _font;
     private readonly Font _titleFont;
-    private readonly Dictionary<string, TextGlyph> _glyphs = new();
+    private readonly Dictionary<(Font, string), TextGlyph> _glyphs = new();
     private readonly Graphics _measureGraphics;
+    private readonly Bitmap _measureBitmap = new(1, 1);
+    private readonly Queue<(Font, string)> _order = new();
 
     public FontAtlas(GL gl)
     {
         _gl = gl;
         _font = CreateFont("Microsoft YaHei UI", 20f);
         _titleFont = CreateFont("Microsoft YaHei UI", 32f, FontStyle.Bold);
-        var measureBitmap = new Bitmap(1, 1);
-        _measureGraphics = Graphics.FromImage(measureBitmap);
+        _measureGraphics = Graphics.FromImage(_measureBitmap);
         _measureGraphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
     }
 
@@ -48,7 +49,7 @@ public sealed unsafe class FontAtlas : IDisposable
             return;
         }
 
-        var key = $"{font.Size}:{font.Style}:{text}";
+        var key = (font, text);
         var glyph = GetOrCreate(key, text, font);
         overlay.DrawTexturedRect(x, y, glyph.Width, glyph.Height, glyph.TextureId, color);
     }
@@ -57,18 +58,20 @@ public sealed unsafe class FontAtlas : IDisposable
     {
         foreach (var label in labels)
         {
-            GetOrCreate($"20:{FontStyle.Regular}:{label}", label, _font);
+            GetOrCreate((_font, label), label, _font);
         }
     }
 
-    private TextGlyph GetOrCreate(string key, string text, Font font)
+    private TextGlyph GetOrCreate((Font, string) key, string text, Font font)
     {
         if (_glyphs.TryGetValue(key, out var glyph))
         {
             return glyph;
         }
 
-        var format = StringFormat.GenericTypographic;
+        if (_order.Count >= 384 && _glyphs.Remove(_order.Dequeue(), out var oldest))
+            _gl.DeleteTexture(oldest.TextureId);
+        using var format = StringFormat.GenericTypographic;
         var size = _measureGraphics.MeasureString(text, font, 4096, format);
         var width = Math.Max(1, (int)Math.Ceiling(size.Width));
         var height = Math.Max(1, (int)Math.Ceiling(size.Height));
@@ -107,6 +110,7 @@ public sealed unsafe class FontAtlas : IDisposable
         }
 
         glyph = new TextGlyph(textureId, width, height);
+        _order.Enqueue(key);
         _glyphs[key] = glyph;
         return glyph;
     }
@@ -120,6 +124,7 @@ public sealed unsafe class FontAtlas : IDisposable
 
         _glyphs.Clear();
         _measureGraphics.Dispose();
+        _measureBitmap.Dispose();
         _font.Dispose();
         _titleFont.Dispose();
     }

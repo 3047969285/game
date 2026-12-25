@@ -9,6 +9,8 @@ public sealed class FpsTracker
     private int _frameCount;
     private double _accumulatedSeconds;
 
+    public double FrameMs { get; private set; }
+    private double _peak;
     public double CurrentFps { get; private set; }
     public double AverageFps { get; private set; }
     public double MinFps { get; private set; } = double.MaxValue;
@@ -24,6 +26,7 @@ public sealed class FpsTracker
             return;
         }
 
+        _peak = Math.Max(_peak, delta);
         _frameCount++;
         _accumulatedSeconds += delta;
         CurrentFps = 1d / delta;
@@ -35,6 +38,8 @@ public sealed class FpsTracker
 
         if (_accumulatedSeconds >= 0.25d)
         {
+            FrameMs = _peak * 1000;
+            _peak = 0;
             AverageFps = _frameCount / _accumulatedSeconds;
             _frameCount = 0;
             _accumulatedSeconds = 0d;

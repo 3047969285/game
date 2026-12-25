@@ -429,7 +429,7 @@
       "Ultz.Native.GLFW/3.4.0": {
         "native": {
           "runtimes/win-x64/native/glfw3.dll": {
-            "fileVersion": "3.4.0.0"
+            "fileVersion": "0.0.0.0"
           }
         }
       },

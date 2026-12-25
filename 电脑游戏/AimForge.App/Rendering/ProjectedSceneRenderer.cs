@@ -17,11 +17,16 @@ public static class ProjectedSceneRenderer
     private static readonly Vector3 Eye = new(0f, 1.65f, 0f);
 
     private static readonly UiVector4 Sky = new(0.14f, 0.16f, 0.21f, 1f);
-    private static readonly UiVector4 Floor = new(0.28f, 0.30f, 0.34f, 1f);
-    private static readonly UiVector4 Wall = new(0.68f, 0.71f, 0.76f, 1f);
+    private static readonly UiVector4 Floor = new(0.105f, 0.13f, 0.17f, 1f);
+    private static readonly UiVector4 Wall = new(0.19f, 0.235f, 0.29f, 1f);
     private static readonly UiVector4 WallEdge = new(0.52f, 0.55f, 0.60f, 1f);
     private static readonly UiVector4 SideWall = new(0.22f, 0.24f, 0.28f, 1f);
-    private static readonly UiVector4 Mark = new(0.95f, 0.78f, 0.15f, 1f);
+    public static UiVector4 GroupColor(int shot) => shot switch
+    {
+        <= 10 => new(0.34f, 0.86f, 1f, 1f),
+        <= 20 => UiVector4.Yellow,
+        _ => new(1f, 0.44f, 0.38f, 1f)
+    };
 
     public static void Draw(
         OverlayRenderer overlay,
@@ -34,7 +39,7 @@ public static class ProjectedSceneRenderer
         overlay.DrawRect(0, 0, screenW, screenH, Sky);
 
         var aspect = (float)screenW / screenH;
-        var hFov = settings.HorizontalFov;
+        var hFov = settings.ViewFov(aspect);
 
         if (scene.SceneKind == SceneKind.SprayWall)
         {
@@ -58,37 +63,21 @@ public static class ProjectedSceneRenderer
         var yaw = camera.Yaw;
         var pitch = camera.Pitch;
 
-        overlay.DrawRect(0, 0, screenW * 0.12f, screenH, SideWall);
-        overlay.DrawRect(screenW * 0.88f, 0, screenW * 0.12f, screenH, SideWall);
-
-        if (TryProjectQuad(
-                yaw, pitch, hFov, aspect, screenW, screenH,
-                new Vector3(-12f, 0f, 18f), new Vector3(12f, 0f, 18f),
-                new Vector3(12f, 4f, 18f), new Vector3(-12f, 4f, 18f),
-                out var tl, out var tr, out var br, out var bl))
+        overlay.DrawRect(0, screenH * 0.5f, screenW, screenH * 0.5f, Floor);
+        if (TryProjectQuad(yaw, pitch, hFov, aspect, screenW, screenH,
+            new(-12, 4, 18), new(12, 4, 18), new(12, 0, 18), new(-12, 0, 18),
+            out var tl, out var tr, out var br, out var bl))
         {
-            var floorY = Math.Max(tl.Y, tr.Y);
-            if (floorY < screenH)
-            {
-                overlay.DrawRect(0, floorY, screenW, screenH - floorY, Floor);
-            }
-
             overlay.DrawScreenQuad(tl, tr, br, bl, Wall);
-            overlay.DrawRectOutline(
-                Math.Min(tl.X, bl.X), Math.Min(tl.Y, tr.Y),
-                Math.Max(tr.X, br.X) - Math.Min(tl.X, bl.X),
-                Math.Max(bl.Y, br.Y) - Math.Min(tl.Y, tr.Y),
-                3f, WallEdge);
-        }
-        else
-        {
-            overlay.DrawRect(0, screenH * 0.45f, screenW, screenH * 0.55f, Floor);
-            var pw = screenW * 0.72f;
-            var ph = screenH * 0.42f;
-            var px = (screenW - pw) * 0.5f;
-            var py = screenH * 0.12f;
-            overlay.DrawRect(px, py, pw, ph, Wall);
-            overlay.DrawRectOutline(px, py, pw, ph, 3f, WallEdge);
+            for (int i = 1; i < 12; i++)
+            {
+                var t = i / 12f;
+                var a = Vector2.Lerp(tl, tr, t);
+                var b = Vector2.Lerp(bl, br, t);
+                overlay.DrawScreenQuad(a, a + Vector2.UnitX, b + Vector2.UnitX, b, Floor);
+            }
+            var rail = new Vector2(0, 3);
+            overlay.DrawScreenQuad(tl, tr, tr + rail, tl + rail, UiVector4.Accent);
         }
 
         foreach (var target in scene.Targets)
@@ -113,59 +102,71 @@ public static class ProjectedSceneRenderer
         int screenW,
         int screenH)
     {
-        var yaw = camera.Yaw;
-        var pitch = camera.Pitch;
-
+        var yaw = camera.Yaw + scene.TraceOffset.X;
+        var pitch = Math.Clamp(camera.Pitch + scene.TraceOffset.Y, -89f, 89f);
         overlay.DrawRect(0, screenH * 0.5f, screenW, screenH * 0.5f, Floor);
-
-        if (TryProjectQuad(
-                yaw, pitch, hFov, aspect, screenW, screenH,
-                new Vector3(-7f, 0f, 8f), new Vector3(7f, 0f, 8f),
-                new Vector3(7f, 3.5f, 8f), new Vector3(-7f, 3.5f, 8f),
-                out var tl, out var tr, out var br, out var bl))
+        if (TryProjectQuad(yaw, pitch, hFov, aspect, screenW, screenH,
+            new(-7, 3.5f, 8), new(7, 3.5f, 8), new(7, 0, 8), new(-7, 0, 8),
+            out var tl, out var tr, out var br, out var bl))
         {
             overlay.DrawScreenQuad(tl, tr, br, bl, Wall);
+            for (int i = 1; i < 7; i++)
+            {
+                var a = Vector2.Lerp(tl, bl, i / 7f);
+                var b = Vector2.Lerp(tr, br, i / 7f);
+                overlay.DrawScreenQuad(a, b, b + Vector2.UnitY, a + Vector2.UnitY, SideWall);
+            }
+            var edge = new Vector2(0, 3);
+            overlay.DrawScreenQuad(tl, tr, tr + edge, tl + edge, WallEdge);
+            overlay.DrawScreenQuad(bl, br, br + edge, bl + edge, Floor);
+            for (int i = 1; i < 28; i++)
+            {
+                var a = Vector2.Lerp(tl, tr, i / 28f);
+                var b = Vector2.Lerp(bl, br, i / 28f);
+                overlay.DrawScreenQuad(a, a + Vector2.UnitX, b + Vector2.UnitX, b, SideWall);
+            }
         }
-        else
+        if (scene.SprayOrigin.Z > 0 && TryProject(yaw, pitch, hFov, aspect, screenW, screenH,
+            Eye + scene.SprayOrigin * 8, out var cx, out var cy, out var depth))
         {
-            var pw = screenW * 0.65f;
-            var ph = screenH * 0.55f;
-            overlay.DrawRect((screenW - pw) * 0.5f, screenH * 0.15f, pw, ph, Wall);
+            var radius = screenW * 0.5f * AimForge.Core.Training.Modes.RecoilTrainingMode.Radius /
+                (depth * MathF.Tan(hFov * MathF.PI / 360));
+            DrawRing(overlay, new(cx, cy), radius);
         }
-
         foreach (var mark in scene.BulletMarks)
         {
-            DrawBox(overlay, mark.Position, new Vector3(0.04f, 0.04f, 0.01f), Mark,
-                yaw, pitch, hFov, aspect, screenW, screenH);
+            if (!TryProject(yaw, pitch, hFov, aspect, screenW, screenH, mark.Position,
+                out var x, out var y, out _)) continue;
+            overlay.DrawRect(x - 4, y - 4, 8, 8, Floor);
+            overlay.DrawRect(x - 2, y - 2, 4, 4, GroupColor(mark.Shot));
         }
     }
 
-    private static void DrawBox(
-        OverlayRenderer overlay,
-        Vector3 center,
-        Vector3 halfExtents,
-        UiVector4 color,
-        float yaw,
-        float pitch,
-        float hFov,
-        float aspect,
-        int screenW,
-        int screenH)
+    private static void DrawRing(OverlayRenderer overlay, Vector2 center, float radius)
     {
-        if (!TryProject(yaw, pitch, hFov, aspect, screenW, screenH, center, out var cx, out var cy, out var depth))
+        var prev = Vector2.UnitX;
+        for (var i = 1; i <= 32; i++)
         {
-            return;
+            var angle = i * MathF.Tau / 32f;
+            var unit = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+            overlay.DrawScreenQuad(center + prev * radius, center + unit * radius,
+                center + unit * (radius + 2), center + prev * (radius + 2), UiVector4.Accent);
+            prev = unit;
         }
+        overlay.DrawRect(center.X - 2, center.Y - 2, 4, 4, UiVector4.White);
+    }
 
-        var tanHalfH = MathF.Tan(hFov * MathF.PI / 360f);
-        var tanHalfV = tanHalfH / aspect;
-        var w = halfExtents.X * 2f / (depth * tanHalfH) * screenW;
-        var h = halfExtents.Y * 2f / (depth * tanHalfV) * screenH;
-        w = Math.Clamp(w, 12f, screenW * 0.4f);
-        h = Math.Clamp(h, 20f, screenH * 0.5f);
-
-        overlay.DrawRect(cx - w * 0.5f, cy - h * 0.5f, w, h, color);
-        overlay.DrawRectOutline(cx - w * 0.5f, cy - h * 0.5f, w, h, 2f, UiVector4.White);
+    private static void DrawBox(OverlayRenderer overlay, Vector3 center, Vector3 halfExtents,
+        UiVector4 color, float yaw, float pitch, float hFov, float aspect, int screenW, int screenH)
+    {
+        var x = Vector3.UnitX * halfExtents.X;
+        var y = Vector3.UnitY * halfExtents.Y;
+        if (!TryProjectQuad(yaw, pitch, hFov, aspect, screenW, screenH,
+            center - x + y, center + x + y, center + x - y, center - x - y,
+            out var tl, out var tr, out var br, out var bl)) return;
+        overlay.DrawScreenQuad(tl, tr, br, bl, color);
+        var mid = (tl + br) * 0.5f;
+        overlay.DrawRect(mid.X - 2, mid.Y - 2, 4, 4, UiVector4.White);
     }
 
     private static bool TryProjectQuad(

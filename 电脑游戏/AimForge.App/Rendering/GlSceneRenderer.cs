@@ -16,6 +16,7 @@ public sealed class GlSceneRenderer : IDisposable
 
     private GL? _gl;
     private uint _crosshairVao;
+    private uint _crosshairVbo;
     private uint _crosshairProgram;
     private OverlayRenderer? _overlay;
 
@@ -118,9 +119,9 @@ public sealed class GlSceneRenderer : IDisposable
         float size = 0.012f;
         float[] lines = [-size, 0f, size, 0f, 0f, -size, 0f, size];
         _crosshairVao = gl.GenVertexArray();
-        var vbo = gl.GenBuffer();
+        _crosshairVbo = gl.GenBuffer();
         gl.BindVertexArray(_crosshairVao);
-        gl.BindBuffer(BufferTargetARB.ArrayBuffer, vbo);
+        gl.BindBuffer(BufferTargetARB.ArrayBuffer, _crosshairVbo);
         fixed (float* ptr = lines)
         {
             gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(lines.Length * sizeof(float)), ptr, BufferUsageARB.StaticDraw);
@@ -172,6 +173,8 @@ public sealed class GlSceneRenderer : IDisposable
 
         _overlay?.Dispose();
         _gl.DeleteVertexArray(_crosshairVao);
+        _gl.DeleteBuffer(_crosshairVbo);
         _gl.DeleteProgram(_crosshairProgram);
+        _gl = null;
     }
 }

@@ -16,8 +16,9 @@ public static class AimMath
 
     public static float AngularDistanceDegrees(Vector3 fromDirection, Vector3 toDirection)
     {
-        var dot = Math.Clamp(Vector3.Dot(Vector3.Normalize(fromDirection), Vector3.Normalize(toDirection)), -1f, 1f);
-        return RadiansToDegrees(MathF.Acos(dot));
+        var from = Vector3.Normalize(fromDirection);
+        var to = Vector3.Normalize(toDirection);
+        return RadiansToDegrees(MathF.Atan2(Vector3.Cross(from, to).Length(), Vector3.Dot(from, to)));
     }
 
     public static float AngularDistanceToPoint(

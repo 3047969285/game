@@ -43,12 +43,13 @@ public class AimSettingsTests
 public class RecoilPatternLibraryTests
 {
     [Fact]
-    public void AllSupportedWeapons_HavePatterns()
+    public void AllSupportedWeapons_HaveTimingAndOnlyCsgoHasTrace()
     {
         foreach (var weapon in RecoilPatternLibrary.SupportedWeapons)
         {
             var pattern = RecoilPatternLibrary.Get(weapon);
-            Assert.NotEmpty(pattern.Steps);
+            Assert.Equal(weapon is WeaponKind.Ak47 or WeaponKind.M4A4, pattern.HasTrace);
+            Assert.Equal(pattern.HasTrace ? 30 : 0, pattern.Steps.Count);
             Assert.True(pattern.SecondsPerShot > 0f);
         }
     }

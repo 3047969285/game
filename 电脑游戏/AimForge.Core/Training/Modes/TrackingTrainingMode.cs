@@ -13,7 +13,8 @@ public sealed class TrackingTrainingMode : TrainingModeBase
     private float _direction = 1f;
     private float _speed = 4.5f;
     private float _scoreAccumulator;
-    private int _scoreSamples;
+    private float _scoreSamples;
+    private float _summaryTimer;
 
     public TrackingTrainingMode() : base(TrainingModeKind.Tracking, "跟枪 Tracking")
     {
@@ -28,6 +29,7 @@ public sealed class TrackingTrainingMode : TrainingModeBase
         LastMetricMs = 0f;
         _scoreAccumulator = 0f;
         _scoreSamples = 0;
+        _summaryTimer = 0;
         _targetPosition = new Vector3(-TrackHalfWidth, TrackY, WallZ - 0.35f);
         _direction = 1f;
         StatusLine = "跟住移动靶";
@@ -36,9 +38,10 @@ public sealed class TrackingTrainingMode : TrainingModeBase
 
     public override TrainingFrameResult Update(in TrainingFrameInput input)
     {
-        _targetPosition += new Vector3(_direction * _speed * input.DeltaSeconds, 0f, 0f);
-        if (_targetPosition.X > TrackHalfWidth || _targetPosition.X < -TrackHalfWidth)
+        _targetPosition += new Vector3(_direction * _speed * (input.DeltaSeconds % (4 * TrackHalfWidth / _speed)), 0f, 0f);
+        while (_targetPosition.X > TrackHalfWidth || _targetPosition.X < -TrackHalfWidth)
         {
+            _targetPosition.X = MathF.CopySign(2 * TrackHalfWidth, _targetPosition.X) - _targetPosition.X;
             _direction *= -1f;
         }
 
@@ -49,13 +52,12 @@ public sealed class TrackingTrainingMode : TrainingModeBase
             _targetPosition);
 
         var sampleScore = Math.Clamp(100f - angularDistance * 18f, 0f, 100f);
-        _scoreAccumulator += sampleScore;
-        _scoreSamples++;
-        LastMetricMs = angularDistance;
+        _scoreAccumulator += sampleScore * input.DeltaSeconds;
+        _scoreSamples += input.DeltaSeconds;
 
         if (input.PrimaryFirePressed)
         {
-            if (angularDistance <= 2.5f)
+            if (OnPlate(input, _targetPosition))
             {
                 Hits++;
                 StatusLine = $"稳定 {sampleScore:0}%";
@@ -68,7 +70,12 @@ public sealed class TrackingTrainingMode : TrainingModeBase
         }
 
         var avgScore = _scoreSamples == 0 ? 0f : _scoreAccumulator / _scoreSamples;
-        DetailLine = $"平均贴合 {avgScore:0}% | 角距 {angularDistance:0.1}°";
+        _summaryTimer -= input.DeltaSeconds;
+        if (_summaryTimer <= 0)
+        {
+            DetailLine = $"平均贴合 {avgScore:0}% | 角距 {angularDistance:0.0}°";
+            _summaryTimer = 0.1f;
+        }
 
         Scene.ResetRoom();
         Scene.Targets.Add(MakeTarget(_targetPosition, TrackingColor));

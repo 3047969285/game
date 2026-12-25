@@ -41,6 +41,14 @@ public sealed class ReactionTrainingMode : TrainingModeBase
         switch (_phase)
         {
             case Phase.Waiting:
+                if (input.PrimaryFirePressed)
+                {
+                    RegisterMiss();
+                    StatusLine = "抢跑";
+                    _phase = Phase.Cooldown;
+                    _timer = 0.6f;
+                    break;
+                }
                 _timer -= input.DeltaSeconds;
                 StatusLine = _timer > 0.5f ? "等待…" : "集中注意力";
                 if (_timer <= 0f)
@@ -56,7 +64,7 @@ public sealed class ReactionTrainingMode : TrainingModeBase
             case Phase.Shown:
                 if (input.PrimaryFirePressed)
                 {
-                    if (AimMath.IsOnTarget(input.CameraYaw, input.CameraPitch, EyePosition, _targetPosition, 2.5f))
+                    if (OnPlate(input, _targetPosition))
                     {
                         RegisterHit((float)_reactionTimer!.Elapsed.TotalMilliseconds);
                         StatusLine = $"反应 {LastMetricMs:0} ms";

@@ -36,8 +36,6 @@ public sealed class PreAimTrainingMode : TrainingModeBase
 
     public override TrainingFrameResult Update(in TrainingFrameInput input)
     {
-        var scenario = PreAimScenarioLibrary.All[_scenarioIndex];
-
         switch (_phase)
         {
             case Phase.WaitingPeek:
@@ -46,7 +44,7 @@ public sealed class PreAimTrainingMode : TrainingModeBase
                 {
                     _phase = Phase.TargetVisible;
                     _visibleTimer = Stopwatch.StartNew();
-                    StatusLine = $"{scenario.Name} — peek!";
+                    StatusLine = $"{PreAimScenarioLibrary.All[_scenarioIndex].Name} — peek!";
                 }
 
                 break;
@@ -54,7 +52,7 @@ public sealed class PreAimTrainingMode : TrainingModeBase
             case Phase.TargetVisible:
                 if (input.PrimaryFirePressed)
                 {
-                    if (AimMath.IsOnTarget(input.CameraYaw, input.CameraPitch, EyePosition, _targetPosition, 2.2f))
+                    if (OnPlate(input, _targetPosition))
                     {
                         RegisterHit((float)_visibleTimer!.Elapsed.TotalMilliseconds);
                         StatusLine = $"预瞄命中 {LastMetricMs:0} ms";
@@ -77,7 +75,7 @@ public sealed class PreAimTrainingMode : TrainingModeBase
             Scene.Targets.Add(MakeTarget(_targetPosition, TargetColor));
         }
 
-        DetailLine = $"场景 {_scenarioIndex + 1}/{PreAimScenarioLibrary.All.Count} {scenario.Name}";
+        DetailLine = $"场景 {_scenarioIndex + 1}/{PreAimScenarioLibrary.All.Count} {PreAimScenarioLibrary.All[_scenarioIndex].Name}";
         return CreateResult();
     }
 
